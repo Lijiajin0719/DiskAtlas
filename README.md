@@ -14,7 +14,6 @@
   <a href="#da-examples">查询示例</a> &nbsp;·&nbsp;
   <a href="#da-cleanup">磁盘整理</a> &nbsp;·&nbsp;
   <a href="#da-utilities">AI 空间与后台</a> &nbsp;·&nbsp;
-  <a href="#da-dialogs">窗口与主题</a> &nbsp;·&nbsp;
   <a href="#da-keys">快捷键</a> &nbsp;·&nbsp;
   <a href="#da-storage">数据与恢复</a> &nbsp;·&nbsp;
   <a href="#da-build">构建</a>
@@ -244,17 +243,6 @@ ext:xlsx,ods date:7d sort:-modified
   <br><sub>后台管理：完整窗口，列表展示示例进程、启动来源和主窗口状态</sub>
 </p>
 
-<a name="da-dialogs"></a>
-
-## 窗口与主题
-
-「对照与收藏」、任务表单、报告和确认窗口采用同一套标题栏、间距和按钮样式。内容较长时可滚动查看，确认和取消放在操作区末尾。需要 Windows 接管的界面（例如系统目录选择和管理员授权）保留系统样式。
-
-<p align="center">
-  <a href="docs/images/09-operation-dialog.png"><img src="docs/images/09-operation-dialog.png" width="440" alt="操作确认：先核对范围，再决定是否执行"></a>
-  <a href="docs/images/10-tag-dialog.png"><img src="docs/images/10-tag-dialog.png" width="440" alt="标签编辑：输入和操作分区"></a>
-</p>
-
 <a name="da-keys"></a>
 
 ## 快捷键
@@ -323,7 +311,8 @@ ext:xlsx,ods date:7d sort:-modified
 - **只编译，不打包：** `.\build.ps1 -SkipPublish`。
 - **另存到其他目录：** `.\build.ps1 -Output .\out`，产物为 `out\DiskAtlas.exe`。
 
-### 命令行自检与离线查询
+<details>
+<summary><strong>命令行自检与离线查询</strong></summary>
 
 ```powershell
 .\dist\DiskAtlas.exe --selftest
@@ -334,3 +323,5 @@ ext:xlsx,ods date:7d sort:-modified
 - **`--search`** 查询已有的 `index.daidx`，不会新建索引。`-n` 指定最多返回多少条，默认 20 条，限制在 1–500 条；结果保存为 `search.txt`。
 
 两条命令都不请求管理员权限。报告写入当前数据目录（默认 `%LOCALAPPDATA%\DiskAtlas`），再次运行会覆盖对应文件。
+
+</details>

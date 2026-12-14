@@ -14,7 +14,6 @@
   <a href="#da-examples">Search examples</a> &nbsp;·&nbsp;
   <a href="#da-cleanup">Disk cleanup</a> &nbsp;·&nbsp;
   <a href="#da-utilities">AI storage &amp; background apps</a> &nbsp;·&nbsp;
-  <a href="#da-dialogs">Dialogs and themes</a> &nbsp;·&nbsp;
   <a href="#da-keys">Shortcuts</a> &nbsp;·&nbsp;
   <a href="#da-storage">Data and recovery</a> &nbsp;·&nbsp;
   <a href="#da-build">Build</a>
@@ -244,17 +243,6 @@ Under **搜索洞察** (Search insights), **空间增长** shows which folders h
   <br><sub>Full Background Manager window showing sample processes, startup sources, and window states</sub>
 </p>
 
-<a name="da-dialogs"></a>
-
-## Dialogs and themes
-
-Compare and Collect, task forms, reports, and confirmation dialogs use the same title bar, spacing, and button styles. Longer forms scroll, with confirmation and cancellation at the end of the form. Windows still handles system folder pickers and administrator prompts.
-
-<p align="center">
-  <a href="docs/images/09-operation-dialog.png"><img src="docs/images/09-operation-dialog.png" width="440" alt="Operation confirmation: review the scope before proceeding"></a>
-  <a href="docs/images/10-tag-dialog.png"><img src="docs/images/10-tag-dialog.png" width="440" alt="Tag editor: fields and actions in separate sections"></a>
-</p>
-
 <a name="da-keys"></a>
 
 ## Shortcuts
@@ -323,7 +311,8 @@ The script restores dependencies, builds Release, and produces `dist\DiskAtlas.e
 - **Compile without publishing:** `.\build.ps1 -SkipPublish`.
 - **Choose another output directory:** `.\build.ps1 -Output .\out` writes `out\DiskAtlas.exe`.
 
-### Command-line self-test and offline search
+<details>
+<summary><strong>Command-line self-test and offline search</strong></summary>
 
 ```powershell
 .\dist\DiskAtlas.exe --selftest
@@ -334,3 +323,5 @@ The script restores dependencies, builds Release, and produces `dist\DiskAtlas.e
 - **`--search`** queries the saved `index.daidx` without building a new index. `-n` controls the result limit (default 20, capped to 1–500). Results are saved as `search.txt`.
 
 Neither command requests administrator rights. Reports go to the active data directory, `%LOCALAPPDATA%\DiskAtlas` by default. Each run overwrites the corresponding report.
+
+</details>
