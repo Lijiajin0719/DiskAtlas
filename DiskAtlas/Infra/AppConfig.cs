@@ -277,6 +277,10 @@ public sealed class AppConfig
 
     public bool MinimizeToTray { get; set; } = true;
 
+    public bool AiSearchOtherFixedDrives { get; set; } = true;
+
+    public bool BackgroundAutoRefresh { get; set; } = true;
+
     public bool ShowHiddenFiles { get; set; }
 
     public bool ShowSystemFiles { get; set; } = true;
@@ -387,6 +391,8 @@ public sealed class AppConfig
             WindowHeight = WindowHeight,
             WindowMaximized = WindowMaximized,
             MinimizeToTray = MinimizeToTray,
+            AiSearchOtherFixedDrives = AiSearchOtherFixedDrives,
+            BackgroundAutoRefresh = BackgroundAutoRefresh,
             ShowHiddenFiles = ShowHiddenFiles,
             ShowSystemFiles = ShowSystemFiles,
             ChineseSearchAssist = ChineseSearchAssist,
@@ -595,6 +601,8 @@ public sealed class AppConfig
         ColumnOrder = other.ColumnOrder is null ? null : new List<string>(other.ColumnOrder);
         ColumnWidths = other.ColumnWidths is null ? null : new Dictionary<string, int>(other.ColumnWidths);
         MinimizeToTray = other.MinimizeToTray;
+        AiSearchOtherFixedDrives = other.AiSearchOtherFixedDrives;
+        BackgroundAutoRefresh = other.BackgroundAutoRefresh;
         ShowHiddenFiles = other.ShowHiddenFiles;
         ShowSystemFiles = other.ShowSystemFiles;
         ChineseSearchAssist = other.ChineseSearchAssist;

@@ -80,6 +80,8 @@ public sealed class MainForm : Form
     private readonly InsightsPage _insightsPage;
     private readonly SettingsPage _settingsPage;
     private readonly LogPage _logPage;
+    private AgentStoragePage? _agentStoragePage;
+    private BackgroundPage? _backgroundPage;
 
     private bool _allowClose;
     private bool _inExit;
@@ -291,6 +293,8 @@ public sealed class MainForm : Form
             case InsightsPage insights: insights.ApplyTheme(); break;
             case SettingsPage settings: settings.ApplyTheme(); break;
             case LogPage log: log.ApplyTheme(); break;
+            case AgentStoragePage agents: agents.ApplyTheme(); break;
+            case BackgroundPage background: background.ApplyTheme(); break;
         }
     }
 
@@ -365,7 +369,8 @@ public sealed class MainForm : Form
 
     public void ShowPage(string key)
     {
-        _shell.Service.Touch();
+        if (key is not ("agents" or "background"))
+            _shell.Service.Touch();
 
         // Reset the geometry-transition counter; a stale freeze flag would leave the new page's columns undraggable.
         Ui.ResetColumnTransitions();
@@ -412,6 +417,7 @@ public sealed class MainForm : Form
 
     private void SwapPage(string key)
     {
+        EnsureUtilityPage(key);
         Control? target = null;
         foreach (Control page in _host.Controls)
         {
@@ -479,6 +485,20 @@ public sealed class MainForm : Form
 
     }
 
+    private void EnsureUtilityPage(string key)
+    {
+        Control? page = key switch
+        {
+            "agents" when _agentStoragePage is null => _agentStoragePage = new AgentStoragePage(_shell),
+            "background" when _backgroundPage is null => _backgroundPage = new BackgroundPage(_shell),
+            _ => null,
+        };
+        if (page is null) return;
+
+        AddPage(_host, page);
+        ApplyPageTheme(page);
+    }
+
     /// <summary>Opens the Insights page on a given view (keys in InsightsPage.ShowTab).</summary>
     public void ShowInsightsTab(string key)
     {
@@ -507,6 +527,8 @@ public sealed class MainForm : Form
         InsightsPage => "insight",
         SettingsPage => "settings",
         LogPage => "log",
+        AgentStoragePage => "agents",
+        BackgroundPage => "background",
         _ => string.Empty,
     };
 
@@ -537,6 +559,11 @@ public sealed class MainForm : Form
             ShowPage(pages[e.KeyCode - Keys.D1]);
             e.Handled = true;
         }
+        else if (e.Modifiers == Keys.Control && e.KeyCode is Keys.D9 or Keys.D0)
+        {
+            ShowPage(e.KeyCode == Keys.D9 ? "agents" : "background");
+            e.Handled = e.SuppressKeyPress = true;
+        }
         else if (e.Control && e.Shift && e.KeyCode == Keys.E)
         {
             // Export lives on a shortcut, not a toolbar button, to keep the search box wide at 1024px;
@@ -565,9 +592,19 @@ public sealed class MainForm : Form
         }
         else if (e.KeyCode == Keys.F5)
         {
-            // Sync reads the USN journal and must run in the background; the status bar reports it.
-            _shell.Service.RequestSync();
-            UpdateStatus("正在后台同步索引增量…", _shell.Service.Phase);
+            switch (_activePage)
+            {
+                case AgentStoragePage agents:
+                    agents.RefreshNow();
+                    break;
+                case BackgroundPage background:
+                    background.RefreshNow();
+                    break;
+                default:
+                    _shell.Service.RequestSync();
+                    UpdateStatus("正在后台同步索引增量…", _shell.Service.Phase);
+                    break;
+            }
             e.Handled = true;
         }
         else if (e.KeyCode == Keys.F1 || (e.Shift && e.KeyCode == Keys.OemQuestion))

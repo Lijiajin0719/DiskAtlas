@@ -8,7 +8,8 @@
     <Nullable>enable</Nullable>
     <AssemblyName>DiskAtlas</AssemblyName>
     <RootNamespace>DiskAtlas</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>DiskAtlas</Product>
     <Company>DiskAtlas</Company>
     <Copyright>DiskAtlas</Copyright>
@@ -45,6 +46,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets\AgentIcons\*.png;Assets\AgentIcons\NOTICE.txt" />
     <EmbeddedResource Include="Assets\app.ico">
       <LogicalName>DiskAtlas.Assets.app.ico</LogicalName>
     </EmbeddedResource>
@@ -52,6 +54,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DiskAtlas.Tests" />
+    <InternalsVisibleTo Include="DiskAtlas.UtilitiesSmoke" />
   </ItemGroup>
 
 </Project>

@@ -3,12 +3,13 @@ namespace DiskAtlas.UI;
 /// <summary>Groups a page's command rows into cards with the same gutters as SearchPage.</summary>
 internal sealed class NightPageCards : Panel
 {
-    private readonly CardPanel _card = new() { Name="PageCommandCard", ShowBorder=true };
+    private readonly CardPanel _card;
     private readonly List<Control> _rows = new();
     private readonly List<(Control Host,int Top,int Bottom)> _bodies = new();
     private bool _busy;
-    private NightPageCards(Control page, Control[] rows)
+    private NightPageCards(Control page, Control[] rows, bool smoothCorners = false)
     {
+        _card = new CardPanel { Name = "PageCommandCard", SmoothCorners = smoothCorners };
         Name="PageCommandBand"; Dock=DockStyle.Top; TabStop=false; DoubleBuffered=true;
         Controls.Add(_card);
         foreach(var row in rows) AddRow(row);
@@ -18,6 +19,7 @@ internal sealed class NightPageCards : Panel
         ApplyColors(); Arrange();
     }
     internal static NightPageCards Install(Control page, params Control[] rows)=>new(page,rows);
+    internal static NightPageCards InstallSmooth(Control page, params Control[] rows) => new(page, rows, true);
     private DetailPaneButton? _inspector;
     internal void SetInspector(DetailPaneButton button){
         _inspector=button;_card.Controls.Add(button);button.BringToFront();Arrange();
@@ -113,7 +115,10 @@ internal sealed class NightPageCards : Panel
         try{
             int D(int n)=>n==0?0:Math.Max(1,LogicalToDeviceUnits(n));
             int edge=D(Width<D(580)?9:12),top=D(12),gap=D(10),w=Math.Max(1,Width-edge*2);
-            if(_card.Radius!=D(Theme.RadiusCard))_card.Radius=D(Theme.RadiusCard);var line=new Padding(1);if(_card.Padding!=line)_card.Padding=line;
+            int radius = _card.SmoothCorners ? Theme.RadiusCard : D(Theme.RadiusCard);
+            if (_card.Radius != radius) _card.Radius = radius;
+            var line = _card.SmoothCorners ? new Padding(D(10), D(3), D(10), D(3)) : new Padding(1);
+            if (_card.Padding != line) _card.Padding = line;
             if(_card.Left!=edge||_card.Top!=top||_card.Width!=w)_card.SetBounds(edge,top,w,Math.Max(1,_card.Height));
             foreach(var (host,t,b) in _bodies) {
                 var pad=new Padding(edge,D(t),edge,D(b));
@@ -122,11 +127,13 @@ internal sealed class NightPageCards : Panel
             var last=_rows.LastOrDefault(r=>r.Visible);
             foreach(var row in _rows){
                 NormalizeTools(row);
-                var old=row.Padding;var pad=new Padding(D(14),old.Top,D(14)+(row==last&&_inspector!=null?_inspector.CommandSide+D(10):0),old.Bottom);
+                var old=row.Padding;
+                int inset = _card.SmoothCorners ? D(4) : D(14);
+                var pad=new Padding(inset,old.Top,inset+(row==last&&_inspector!=null?_inspector.CommandSide+D(10):0),old.Bottom);
                 if(row.Padding!=pad)row.Padding=pad;
             }
             _card.PerformLayout();
-            int inn=2+_rows.Where(row=>row.Visible).Sum(row=>row.Height);
+            int inn=line.Vertical+_rows.Where(row=>row.Visible).Sum(row=>row.Height);
             if(_card.Height!=inn)_card.Height=inn;
             PlaceInspector();
             int h=top+inn+gap;if(Height!=h)Height=h;

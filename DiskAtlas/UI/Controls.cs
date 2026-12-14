@@ -362,6 +362,7 @@ public sealed class SidebarNav : Panel
         ("search","文件检索",AppIcon.Search), ("recent","近期文件",AppIcon.Clock),
         ("duplicates","重复候选",AppIcon.Copy), ("cleanup","清理建议",AppIcon.Broom),
         ("stats","分类统计",AppIcon.Chart), ("insight","搜索洞察",AppIcon.Target),
+        ("agents","AI 空间",AppIcon.AgentStorage), ("background","后台管理",AppIcon.BackgroundApps),
         ("settings","设置",AppIcon.Gear), ("log","运行日志",AppIcon.Doc)
     };
 
@@ -380,6 +381,8 @@ public sealed class SidebarNav : Panel
         _list.FlowDirection = FlowDirection.TopDown; _list.WrapContents = false;
         _list.AutoScroll = true; _list.TabStop = false;
         _list.Paint += OnListPaint;
+        _list.Scroll += (_, _) => SlideIndicator();
+        _list.MouseWheel += (_, _) => SlideIndicator();
         Controls.Add(_list);
         foreach (var (key, label, icon) in Pages)
         {
@@ -508,12 +511,14 @@ public sealed class SidebarNav : Panel
         get => _activeKey;
         set
         {
+            bool changed = !string.Equals(_activeKey, value, StringComparison.Ordinal);
             _activeKey = value;
             foreach (var b in _links)
             {
                 b.CurrentPage = Equals(b.Tag, value);
                 b.AccessibleDescription = b.CurrentPage ? "当前页面" : "转到该页面";
                 b.Invalidate();
+                if (changed && b.CurrentPage && _list.Visible) _list.ScrollControlIntoView(b);
             }
             SlideIndicator();
         }
@@ -525,7 +530,7 @@ public sealed class SidebarNav : Panel
         int h = Px(20);
         foreach (var b in _links)
         {
-            if (b.CurrentPage) return b.Top + _list.AutoScrollPosition.Y + (b.Height - h) / 2d;
+            if (b.CurrentPage) return b.Top + (b.Height - h) / 2d;
         }
         return _indY;
     }

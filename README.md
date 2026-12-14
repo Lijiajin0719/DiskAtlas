@@ -13,17 +13,32 @@
   <a href="#da-compare">对照与收藏</a> &nbsp;·&nbsp;
   <a href="#da-examples">查询示例</a> &nbsp;·&nbsp;
   <a href="#da-cleanup">磁盘整理</a> &nbsp;·&nbsp;
+  <a href="#da-utilities">AI 空间与后台</a> &nbsp;·&nbsp;
   <a href="#da-dialogs">窗口与主题</a> &nbsp;·&nbsp;
   <a href="#da-keys">快捷键</a> &nbsp;·&nbsp;
   <a href="#da-storage">数据与恢复</a> &nbsp;·&nbsp;
   <a href="#da-build">构建</a>
 </p>
 
-**把线索叠进同一条查询。** 记得名字的一部分，就输入 `物料明细` 或 `report`，不必加 `*`；只记得后缀，就用 `*.xlsx` 匹配文件名。关键词和通配符都能继续加目录、日期或大小条件，需要时再用 `content:` 查符合条件的文件正文。
+DiskAtlas 是一款 Windows 本地文件检索与磁盘整理工具。用本机索引快速定位文件，再对照工作目录和备份、核对重复副本，或查看 AI 应用的会话与缓存。
+
+<table width="100%">
+<tr><td>
+<p><strong>🚀 1.1.0 更新</strong></p>
+<ul>
+<li><strong><a href="#da-ai-space">AI 空间</a></strong>：列出本机识别到的 AI Agent，可逐个查看它们的会话、缓存和配置。</li>
+<li><strong><a href="#da-background">后台管理</a></strong>：看清哪些程序还在运行、哪些会随登录启动，并调整有权限的第三方服务的启动方式。</li>
+</ul>
+</td></tr>
+</table>
+
+## 用法示例与实测
+
+**关键词和通配符。** 记得名字的一部分，就输入 `物料明细` 或 `report`，不必加 `*`；只记得后缀，就用 `*.xlsx` 匹配文件名。关键词和通配符都能继续加目录、日期或大小条件，需要时再用 `content:` 查符合条件的文件正文。
 
 **把一句话变成可复用的查询。** 在「对照与收藏」写下「最近 7 天 大于 10 MB 的图片」，DiskAtlas 会生成搜索指令，可以直接运行，也可以复制后修改。查完还可以对照两次结果，看看哪些路径出现了、哪些不再命中。
 
-**按时间找回最近修改的表格。** 下面这条查询只列出过去七天改过的 XLSX 和 ODS，最近修改的排在最前面。
+**按时间找回最近修改的文件。** 下面这条查询只列出过去七天改过的 XLSX 和 ODS，最近修改的排在最前面。
 
 ```text
 ext:xlsx,ods date:7d sort:-modified
@@ -128,7 +143,7 @@ ext:xlsx,ods date:7d sort:-modified
 要找刚下载的文件，打开 **近期文件**，选文件夹和时间段。默认按修改时间查，勾选「按创建时间」可以换个角度。知道路径却搜不到，先核对「设置 → 索引范围」和排除目录；结果为空时可点「诊断一个路径…」。
 
 <p align="center">
-  <a href="docs/images/04-recent.png"><img src="docs/images/04-recent.png" width="980" alt="近期文件页展示最近七天的文件，以及文件夹和时间筛选项"></a>
+  <a href="docs/images/04-recent.png"><img src="docs/images/04-recent.png" width="980" alt="近期文件页展示本周的文件，以及文件夹和时间筛选项"></a>
 </p>
 
 <details>
@@ -197,6 +212,38 @@ ext:xlsx,ods date:7d sort:-modified
   <br><sub>重复候选 · 清理建议</sub>
 </p>
 
+<a name="da-utilities"></a>
+
+## AI 空间与后台管理
+
+<a name="da-ai-space"></a>
+
+### AI 空间
+
+**这里只列 AI Agent，不是普通程序清单。** 结合已安装程序、运行信息、文件索引和固定磁盘的有限补查，可辨认 WorkBuddy、OpenCode、TRAE、Gemini CLI、Qoder 等 AI Agent，并区分已找到程序、仅发现数据和待确认候选。每个应用首次统计完成后，切回来直接显示缓存，不会清空表格或再读盘；需要更新时点「重新扫描」。支持的明文会话仅在点击预览时读取，不读取凭据内容。未覆盖的布局可以手动指定目录，只读检查。
+
+**拖动小灰条调整宽度。** 把鼠标移到「本机应用」与文件列表之间的灰色手柄，按住向左或向右拖。应用列表和右侧表格会在拖动中同步排版，不用等松手；拖动也不会触发重新扫描。
+
+**清理建议 · 先看标记，再做决定。** 文件列表说明哪些可暂存、哪些需先阅读、哪些不宜处理。通过检查的文件移到暂存区后可原位恢复；**暂存不会释放空间**。只允许在再次确认后永久删除已暂存且通过复检的缓存，不对会话、数据库或凭据提供永久删除按钮。列表中的右键菜单可定位、复制路径或执行当前文件允许的操作。
+
+<p align="center">
+  <a href="docs/images/16-ai-storage.png"><img src="docs/images/16-ai-storage.png" width="900" alt="AI 空间完整窗口，包含主导航、AI Agent 列表、灰色分隔手柄和示例文件详情"></a>
+  <br><sub>AI 空间：拖动中间的小灰条即可调整宽度。图中为示例数据。</sub>
+</p>
+
+<a name="da-background"></a>
+
+### 后台管理
+
+**区分正在运行和下次是否启动。** 可查看当前进程、没有可见主窗口的程序、登录项和 Windows 服务。能可靠匹配时显示主窗口或父进程状态；匹配不了就标作未知，而不是把后台进程当成失效进程。
+
+**启动方式 · 登录项和服务各找各的入口。** 「Windows 登录启动项」控制应用是否在登录时自启，关闭后仍可手动打开。「Windows 服务」管理服务的自动、手动或禁用。只有通过校验且有权限的第三方服务能在软件内修改，并在本次会话中撤销；更改不会结束运行中的服务。右键菜单提供定位、详情和该项适用的设置入口。跨盘补查和后台定时刷新可在设置页分别关闭。
+
+<p align="center">
+  <a href="docs/images/17-background.png"><img src="docs/images/17-background.png" width="900" alt="后台管理：完整窗口，列表展示示例进程、启动来源和主窗口状态"></a>
+  <br><sub>后台管理：完整窗口，列表展示示例进程、启动来源和主窗口状态</sub>
+</p>
+
 <a name="da-dialogs"></a>
 
 ## 窗口与主题
@@ -222,7 +269,8 @@ ext:xlsx,ods date:7d sort:-modified
 | :--- | :--- | :--- |
 | 主窗口 | `Ctrl+F` / `Ctrl+K` · `Ctrl+,` | 聚焦搜索框 · 打开设置 |
 | 主窗口 | `Ctrl+1` 至 `Ctrl+8` | 依次打开文件检索、近期文件、分类统计、清理建议、重复候选、搜索洞察、设置、运行日志 |
-| 主窗口 | `F5` · `Ctrl+Shift+R` | 请求增量同步 · 重建索引 |
+| 主窗口 | `Ctrl+9` · `Ctrl+0` | 打开 AI 空间 · 打开后台管理 |
+| 主窗口 | `F5` · `Ctrl+Shift+R` | 刷新当前工具页或请求增量同步 · 重建索引 |
 | 主窗口 | `Ctrl+Shift+B` · `Ctrl+Q` | 显示或隐藏悬浮球 · 退出程序 |
 | 主窗口 | `F1` / `?` · `Esc` | 查看快捷键 · 逐层关闭浮层、清空输入或返回检索 |
 | 搜索框 | `Ctrl+Shift+L` | 打开对照与收藏 |
@@ -264,22 +312,25 @@ ext:xlsx,ods date:7d sort:-modified
 
 ## 从源码构建
 
-在 Windows x64 上安装 .NET 8 SDK，在仓库根目录运行：
+在 Windows x64 上安装 .NET 8 SDK，然后在仓库根目录运行：
 
 ```powershell
 .\build.ps1
 ```
 
-[构建脚本](build.ps1) 会还原依赖、构建 Release 并将自包含的单文件程序发布到 `dist\DiskAtlas.exe`。只编译用 `.\build.ps1 -SkipPublish`，自定义输出目录用 `.\build.ps1 -Output .\out`。也可用 [build.bat](build.bat)。
+脚本会还原依赖、编译 Release，并生成 `dist\DiskAtlas.exe`。这是一个自包含的 Windows x64 单文件程序，无需安装或单独安装 .NET。也可运行 `build.bat` 生成同一产物。
 
-<details>
-<summary><strong>命令行自检与离线查询</strong></summary>
+- **只编译，不打包：** `.\build.ps1 -SkipPublish`。
+- **另存到其他目录：** `.\build.ps1 -Output .\out`，产物为 `out\DiskAtlas.exe`。
+
+### 命令行自检与离线查询
 
 ```powershell
 .\dist\DiskAtlas.exe --selftest
 .\dist\DiskAtlas.exe --search "ext:pdf date:7d" -n 20
 ```
 
-这两个入口不请求管理员权限。`--search` 读取已经保存的索引，默认返回 20 项，`-n` 范围为 1–500。结果写入数据目录的 `selftest.txt` 和 `search.txt`，再次运行会覆盖对应文件。
+- **`--selftest`** 运行内置自检，报告保存为 `selftest.txt`。
+- **`--search`** 查询已有的 `index.daidx`，不会新建索引。`-n` 指定最多返回多少条，默认 20 条，限制在 1–500 条；结果保存为 `search.txt`。
 
-</details>
+两条命令都不请求管理员权限。报告写入当前数据目录（默认 `%LOCALAPPDATA%\DiskAtlas`），再次运行会覆盖对应文件。

@@ -17,6 +17,8 @@ public sealed class SettingsPage : UserControl
 
     private CheckBox _autoStart = new();
     private CheckBox _minimizeToTray = new();
+    private CheckBox _aiSearchOtherFixedDrives = new();
+    private CheckBox _backgroundAutoRefresh = new();
     private HotkeyCaptureBox _hotkey = new();
     private Label _hotkeyStatus = new();
     private CheckBox _floatingEnabled = new();
@@ -108,6 +110,22 @@ public sealed class SettingsPage : UserControl
     public SettingsCardGrid CardGrid => _grid;
 
     public bool IsTwoColumnLayout => _grid.IsTwoColumn;
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (!Visible || _loading || _config is null) return;
+        _loading = true;
+        try
+        {
+            _aiSearchOtherFixedDrives.Checked = _config.AiSearchOtherFixedDrives;
+            _backgroundAutoRefresh.Checked = _config.BackgroundAutoRefresh;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -219,6 +237,7 @@ public sealed class SettingsPage : UserControl
         BuildSearchCard();
         BuildAppearanceCard();
         BuildStartupCard();
+        BuildUtilityCards();
         BuildColumnsCard();
         BuildStorageCard();
         BuildRulesCard();
@@ -592,6 +611,31 @@ public sealed class SettingsPage : UserControl
         _grid.PerformLayout();
     }
 
+
+    private void BuildUtilityCards()
+    {
+        var ai = AddCard("AI 空间", AppIcon.AgentStorage, rightColumn: true);
+        _aiSearchOtherFixedDrives = AddCheckRow(ai, "在其他本地固定磁盘识别应用",
+            "仅在进入页面后的首次扫描或手动重新扫描时生效，不读取对话正文。");
+        _aiSearchOtherFixedDrives.Name = "SettingsAiSearchOtherFixedDrives";
+        _aiSearchOtherFixedDrives.CheckedChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _config.AiSearchOtherFixedDrives = _aiSearchOtherFixedDrives.Checked;
+            _shell.SaveConfig();
+        };
+
+        var background = AddCard("后台管理", AppIcon.Bolt, rightColumn: true);
+        _backgroundAutoRefresh = AddCheckRow(background, "打开后台管理时自动刷新",
+            "只在该页面显示时定期更新。关闭后仍可手动刷新，启动项不受影响。");
+        _backgroundAutoRefresh.Name = "SettingsBackgroundAutoRefresh";
+        _backgroundAutoRefresh.CheckedChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _config.BackgroundAutoRefresh = _backgroundAutoRefresh.Checked;
+            _shell.SaveConfig();
+        };
+    }
 
     private void BuildColumnsCard()
     {
@@ -1482,6 +1526,8 @@ public sealed class SettingsPage : UserControl
     {
         _autoStart.Checked = _config.AutoStart;
         _minimizeToTray.Checked = _config.MinimizeToTray;
+        _aiSearchOtherFixedDrives.Checked = _config.AiSearchOtherFixedDrives;
+        _backgroundAutoRefresh.Checked = _config.BackgroundAutoRefresh;
         _hotkey.SetValueSilently(_config.GlobalHotkey);
         UpdateHotkeyStatus();
         _floatingEnabled.Checked = _config.FloatingWindowEnabled;

@@ -13,17 +13,32 @@
   <a href="#da-compare">Compare and collect</a> &nbsp;·&nbsp;
   <a href="#da-examples">Search examples</a> &nbsp;·&nbsp;
   <a href="#da-cleanup">Disk cleanup</a> &nbsp;·&nbsp;
+  <a href="#da-utilities">AI storage &amp; background apps</a> &nbsp;·&nbsp;
   <a href="#da-dialogs">Dialogs and themes</a> &nbsp;·&nbsp;
   <a href="#da-keys">Shortcuts</a> &nbsp;·&nbsp;
   <a href="#da-storage">Data and recovery</a> &nbsp;·&nbsp;
   <a href="#da-build">Build</a>
 </p>
 
-**Combine the clues you have.** Type `report` or `物料明细` to match part of a filename, or use `*.xlsx` to match a filename pattern. Add a folder, date, or size filter to either kind of search. Use `content:` when you need to look inside the files that pass those filters.
+DiskAtlas is a Windows app for finding files and making sense of disk usage. Search a local index, check a working folder against its backup, verify duplicate copies, or see how much space AI conversations and caches use.
+
+<table width="100%">
+<tr><td>
+<p><strong>🚀 New in 1.1.0</strong></p>
+<ul>
+<li><strong><a href="#da-ai-space">AI Storage</a></strong>: See which AI agents DiskAtlas detects on this PC and browse their conversations, caches, and settings.</li>
+<li><strong><a href="#da-background">Background Manager</a></strong>: See what is running and what starts at sign-in. Change startup modes for eligible third-party services.</li>
+</ul>
+</td></tr>
+</table>
+
+## Examples and benchmarks
+
+**Keywords and wildcards.** Type `report` or `物料明细` to match part of a filename, or use `*.xlsx` to match a filename pattern. Add a folder, date, or size filter to either kind of search. Use `content:` when you need to look inside the files that pass those filters.
 
 **Turn a phrase into a query you can reuse.** In Compare and collect, enter a Chinese phrase such as `最近 7 天 大于 10 MB 的图片` (images over 10 MB edited in the past week). Run the generated query or copy it and refine it. You can then compare two result sets to see which paths appeared or dropped out.
 
-**Find recently edited spreadsheets.** The query below lists XLSX and ODS files modified in the past seven days, newest first.
+**Find recently modified files.** The query below lists XLSX and ODS files modified in the past seven days, newest first.
 
 ```text
 ext:xlsx,ods date:7d sort:-modified
@@ -128,7 +143,7 @@ Replace the example path with your own. `path:` matches a path fragment. With **
 To find a recent download, choose its folder and a date range in **近期文件** (Recent files). The default is modification time. Choose **按创建时间** for creation time. If a known file is missing, check **设置 → 索引范围** and excluded folders. When a search returns no results, **诊断一个路径…** checks a specific path.
 
 <p align="center">
-  <a href="docs/images/04-recent.png"><img src="docs/images/04-recent.png" width="980" alt="Recent files with a seven-day range and folder filter"></a>
+  <a href="docs/images/04-recent.png"><img src="docs/images/04-recent.png" width="980" alt="Recent files with this week selected and a folder filter"></a>
 </p>
 
 <details>
@@ -197,6 +212,38 @@ Under **搜索洞察** (Search insights), **空间增长** shows which folders h
   <br><sub>Duplicate candidates and cleanup suggestions</sub>
 </p>
 
+<a name="da-utilities"></a>
+
+## AI storage and background apps
+
+<a name="da-ai-space"></a>
+
+### AI Storage (AI 空间)
+
+**This list is for AI agents, not all installed programs.** Find agents such as WorkBuddy, OpenCode, TRAE, Gemini CLI, and Qoder using Windows app information, the file index, and a bounded check of fixed drives. Programs, data-only results, and unverified candidates are labeled separately. Once an app has been scanned, switching back shows its cached inventory without clearing the table or checking the disk again. Use Rescan when you want to refresh it. Supported conversations are read locally only when you request a preview. A custom folder can be inspected in read-only mode.
+
+**Drag the gray handle to resize.** The app list and file table reflow as you drag the handle between them. Resizing does not start another scan.
+
+**Cleanup recommendations.** Each row shows whether to hold the file, review it first, or leave it alone. Eligible files can be held and restored. Holding a file does not free disk space. Only a verified cache file already in the holding area can be permanently removed after a second confirmation. Other entries, including conversations and credentials, are not offered permanent deletion. Right-click a row to see the actions available for it.
+
+<p align="center">
+  <a href="docs/images/16-ai-storage.png"><img src="docs/images/16-ai-storage.png" width="900" alt="Full AI Storage window with navigation, the AI agent list, gray resize handle, and sample file details"></a>
+  <br><sub>AI Storage with sample data. Drag the gray handle in the middle to resize the panes.</sub>
+</p>
+
+<a name="da-background"></a>
+
+### Background Manager (后台管理)
+
+**Separate what is running from what starts later.** Review running processes, programs without visible windows, registered logon entries, and Windows services. DiskAtlas labels the main window or an associated parent when it can match them reliably. An unknown association does not mean the process is safe to stop.
+
+**Logon apps and services are separate.** Windows Startup Apps controls what runs at sign-in; disabling an entry does not prevent opening the app manually. Windows Services controls automatic, manual, and disabled service modes. DiskAtlas can change those modes and undo its change within the same session for verified third-party services when Windows allows it, without stopping the running service. Right-click for details, file locations, and the appropriate Windows panel. Settings has separate controls for fixed-drive discovery and periodic background refresh.
+
+<p align="center">
+  <a href="docs/images/17-background.png"><img src="docs/images/17-background.png" width="900" alt="Full Background Manager window showing sample processes, startup sources, and window states"></a>
+  <br><sub>Full Background Manager window showing sample processes, startup sources, and window states</sub>
+</p>
+
 <a name="da-dialogs"></a>
 
 ## Dialogs and themes
@@ -222,7 +269,8 @@ Click the floating button to open quick search. Leave the query blank to see up 
 | :--- | :--- | :--- |
 | Main window | `Ctrl+F` / `Ctrl+K` · `Ctrl+,` | Focus search · Open settings |
 | Main window | `Ctrl+1` to `Ctrl+8` | Search, recent files, statistics, cleanup, duplicates, insights, settings, and log, in that order |
-| Main window | `F5` · `Ctrl+Shift+R` | Request incremental sync · Rebuild index |
+| Main window | `Ctrl+9` · `Ctrl+0` | Open AI storage · Open Background apps |
+| Main window | `F5` · `Ctrl+Shift+R` | Refresh the current utility or request incremental sync · Rebuild index |
 | Main window | `Ctrl+Shift+B` · `Ctrl+Q` | Toggle floating button · Quit |
 | Main window | `F1` / `?` · `Esc` | Show shortcuts · Dismiss a layer, clear input, or return to search |
 | Search box | `Ctrl+Shift+L` | Compare and collect |
@@ -264,22 +312,25 @@ DiskAtlas reads and verifies the saved index at startup. Building an index, filt
 
 ## Build from source
 
-Install the .NET 8 SDK on Windows x64 and run this in the repository root:
+Install the .NET 8 SDK on Windows x64, then run this from the repository root:
 
 ```powershell
 .\build.ps1
 ```
 
-The [build script](build.ps1) restores dependencies, builds Release, and publishes a self-contained executable to `dist\DiskAtlas.exe`. Use `.\build.ps1 -SkipPublish` to build without publishing, or `.\build.ps1 -Output .\out` to choose another destination. [build.bat](build.bat) also publishes the executable.
+The script restores dependencies, builds Release, and produces `dist\DiskAtlas.exe`. This is a self-contained, single-file Windows x64 executable. No installer or separate .NET installation is required to run it. `build.bat` produces the same executable in `dist`.
 
-<details>
-<summary><strong>Command-line self-test and offline search</strong></summary>
+- **Compile without publishing:** `.\build.ps1 -SkipPublish`.
+- **Choose another output directory:** `.\build.ps1 -Output .\out` writes `out\DiskAtlas.exe`.
+
+### Command-line self-test and offline search
 
 ```powershell
 .\dist\DiskAtlas.exe --selftest
 .\dist\DiskAtlas.exe --search "ext:pdf date:7d" -n 20
 ```
 
-Neither command requests elevation. `--search` reads the saved index and returns up to 20 results by default. `-n` accepts 1–500. The commands write `selftest.txt` and `search.txt` in the data directory, replacing the previous output.
+- **`--selftest`** runs the built-in checks and saves the report as `selftest.txt`.
+- **`--search`** queries the saved `index.daidx` without building a new index. `-n` controls the result limit (default 20, capped to 1–500). Results are saved as `search.txt`.
 
-</details>
+Neither command requests administrator rights. Reports go to the active data directory, `%LOCALAPPDATA%\DiskAtlas` by default. Each run overwrites the corresponding report.

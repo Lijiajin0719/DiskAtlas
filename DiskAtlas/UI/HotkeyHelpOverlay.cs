@@ -20,9 +20,10 @@ public sealed class HotkeyHelpOverlay : DeskDialog
     {
         ("Ctrl + K / Ctrl + F", "打开文件检索并聚焦搜索框"),
         ("Ctrl + ,", "索引与设置页"),
-        ("Ctrl + 1 ~ Ctrl + 8", "切换 8 个页面"),
+        ("Ctrl + 1 ~ Ctrl + 8", "切换检索、统计、设置等页面"),
+        ("Ctrl + 9 / Ctrl + 0", "打开 AI 空间 / 后台管理"),
         ("Ctrl + Q", "退出"),
-        ("F5", "立即增量同步并刷新"),
+        ("F5", "刷新 AI 空间或后台管理；其他页面同步索引"),
         ("Ctrl + Shift + R", "后台全盘重建索引"),
         ("Ctrl + Shift + B", "显示 / 隐藏悬浮球"),
         ("F1 / ?", "打开本快捷键速查"),

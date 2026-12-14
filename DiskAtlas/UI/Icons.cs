@@ -37,6 +37,8 @@ public enum AppIcon
     ChevronDown,
     Open,
     Save,
+    AgentStorage,
+    BackgroundApps,
 }
 
 /// <summary>Draws icons on a 24x24 design grid, scaled into the target rectangle.</summary>
@@ -376,6 +378,22 @@ public static class Icons
                         open.AddLine(12f, 20f, 12f, 12f);
                         g.DrawPath(pen, open);
                     }
+                    break;
+                case AppIcon.AgentStorage:
+                    g.DrawPath(pen, RoundedRect(3.5f, 8f, 17f, 12f, 2.5f));
+                    g.DrawLine(pen, 6.5f, 15.5f, 9f, 15.5f);
+                    g.DrawLine(pen, 6.5f, 12.5f, 11f, 12.5f);
+                    g.DrawLine(pen, 16.5f, 10.5f, 16.5f, 16f);
+                    g.DrawLine(pen, 13.75f, 13.25f, 19.25f, 13.25f);
+                    g.DrawLine(pen, 7f, 4.5f, 17f, 4.5f);
+                    break;
+                case AppIcon.BackgroundApps:
+                    g.DrawPath(pen, RoundedRect(3.5f, 4.5f, 17f, 13f, 2.5f));
+                    g.DrawLine(pen, 7.5f, 20.5f, 16.5f, 20.5f);
+                    g.DrawLines(pen, new[] {
+                        new PointF(6.5f, 11.5f), new PointF(9f, 11.5f), new PointF(10.5f, 8.5f),
+                        new PointF(13f, 14.5f), new PointF(14.5f, 11.5f), new PointF(17.5f, 11.5f),
+                    });
                     break;
                 case AppIcon.Save:
                     g.DrawPath(pen, RoundedRect(4.5f, 4f, 15f, 16f, 2f));

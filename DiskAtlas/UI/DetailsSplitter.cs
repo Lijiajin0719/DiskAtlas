@@ -12,6 +12,7 @@ public sealed class DetailsSplitter : Control
     private int _startX;
     private int _startWidth;
 
+    internal bool ResizeLeftPane { get; init; }
     public Func<int>? GetWidth { get; set; }
 
     public event Action? ResetRequested;
@@ -55,7 +56,10 @@ public sealed class DetailsSplitter : Control
         ApplyMetrics();
     }
 
-    private void ApplyMetrics() => Width = Math.Max(1, LogicalToDeviceUnits(SplitterWidth));
+    private void ApplyMetrics()
+    {
+        if (!ResizeLeftPane) Width = Math.Max(1, LogicalToDeviceUnits(SplitterWidth));
+    }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -67,9 +71,8 @@ public sealed class DetailsSplitter : Control
         int width = Math.Max(2,LogicalToDeviceUnits(active ? 3 : 2));
         int height = Math.Min(Height,LogicalToDeviceUnits(36));
         if (height <= width) return;
-        // Ink is rasterized on integer pixel centers. Count the native one-pixel
-        // SplitContainer divider to the left when centering the entire gutter.
-        float x = (Width - 2) * .5f;
+        // Only the details host has an extra native splitter pixel on the left.
+        float x = (Width - (ResizeLeftPane ? 1 : 2)) * .5f;
         float y = (Height - 1 - height + width) * .5f;
         e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         // Neutral against both gutter backgrounds, with a 3.2:1 contrast at the core.
@@ -137,7 +140,7 @@ public sealed class DetailsSplitter : Control
         }
 
         _dragging = true;
-        WidthChanged?.Invoke(Math.Clamp(_startWidth - dx,
+        WidthChanged?.Invoke(ResizeLeftPane ? _startWidth + dx : Math.Clamp(_startWidth - dx,
             LogicalToDeviceUnits(MinPanelWidth), LogicalToDeviceUnits(MaxPanelWidth)));
     }
 
@@ -188,7 +191,7 @@ public sealed class DetailsSplitter : Control
         {
             int delta = Math.Max(1, LogicalToDeviceUnits(10)) * (e.KeyCode == Keys.Left ? 1 : -1);
             int current = GetWidth?.Invoke() ?? LogicalToDeviceUnits(DefaultPanelWidth);
-            KeyboardWidthRequested?.Invoke(Math.Clamp(current + delta,
+            KeyboardWidthRequested?.Invoke(ResizeLeftPane ? current - delta : Math.Clamp(current + delta,
                 LogicalToDeviceUnits(MinPanelWidth), LogicalToDeviceUnits(MaxPanelWidth)));
         }
         else { base.OnKeyDown(e); return; }

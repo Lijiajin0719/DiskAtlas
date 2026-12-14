@@ -9,6 +9,7 @@ namespace DiskAtlas.UI;
 public sealed class CardPanel : Panel
 {
     private int _radius = Theme.RadiusCard;
+    private CornerTiles? _cornerTiles;
 
     public CardPanel()
     {
@@ -31,12 +32,14 @@ public sealed class CardPanel : Panel
 
     public bool ShowBorder { get; set; } = true;
 
+    internal bool SmoothCorners { get; init; }
+
     protected override void OnResize(EventArgs eventargs)
     {
         base.OnResize(eventargs);
         // A stale smaller region clips growing content. Clear it once during a
         // resize burst, then round the final bounds after the last size change.
-        if (!IsHandleCreated) return;
+        if (SmoothCorners || !IsHandleCreated) return;
         if (Region != null) Region = null;
         _roundTimer ??= CreateRoundTimer();
         _roundTimer.Stop();
@@ -54,7 +57,11 @@ public sealed class CardPanel : Panel
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _roundTimer?.Dispose();
+        if (disposing)
+        {
+            _roundTimer?.Dispose();
+            _cornerTiles?.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -72,7 +79,7 @@ public sealed class CardPanel : Panel
 
     private void UpdateRegion()
     {
-        if (!IsHandleCreated || Width <= 0 || Height <= 0)
+        if (SmoothCorners || !IsHandleCreated || Width <= 0 || Height <= 0)
         {
             return;
         }
@@ -97,19 +104,108 @@ public sealed class CardPanel : Panel
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.Half;
 
-        using (var brush = new SolidBrush(BackColor))
+        using var brush = new SolidBrush(BackColor);
+        if (SmoothCorners)
+        {
+            PaintSmooth(g, brush, theme);
+        }
+        else
         {
             g.FillRectangle(brush, ClientRectangle);
-        }
-
-        if (ShowBorder)
-        {
-            using var pen = new Pen(theme.Border, 1f);
-            Theme.DrawRoundedRectangle(g, pen,
-                new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1)), _radius);
+            if (ShowBorder)
+            {
+                using var pen = new Pen(theme.Border);
+                Theme.DrawRoundedRectangle(g, pen,
+                    new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1)), _radius);
+            }
         }
 
         base.OnPaint(e);
+    }
+
+    private void PaintSmooth(Graphics g, Brush surface, Theme theme)
+    {
+        int width = Width, height = Height;
+        if (width < 1 || height < 1) return;
+        g.SmoothingMode = SmoothingMode.None;
+        g.PixelOffsetMode = PixelOffsetMode.None;
+        g.FillRectangle(surface, 0, 0, width, height);
+        var edge = ShowBorder ? theme.Border : BackColor;
+        if (ShowBorder)
+        {
+            using var border = new SolidBrush(edge);
+            g.FillRectangle(border, 0, 0, width, 1);
+            g.FillRectangle(border, 0, height - 1, width, 1);
+            g.FillRectangle(border, 0, 0, 1, height);
+            g.FillRectangle(border, width - 1, 0, 1, height);
+        }
+
+        int r = Math.Min(LogicalToDeviceUnits(_radius), Math.Min(width, height) / 2);
+        if (r <= 0) return;
+        var key = (r, Parent?.BackColor ?? theme.Background, BackColor, edge);
+        if (_cornerTiles is not { } tiles || tiles.Key != key)
+        {
+            _cornerTiles?.Dispose();
+            _cornerTiles = tiles = new CornerTiles(key);
+        }
+        tiles.Draw(g, width, height);
+    }
+
+    private sealed class CornerTiles : IDisposable
+    {
+        internal readonly (int Radius, Color Outside, Color Surface, Color Border) Key;
+        private readonly Bitmap[] _corners;
+
+        internal CornerTiles((int Radius, Color Outside, Color Surface, Color Border) key)
+        {
+            Key = key;
+            int r = key.Radius, outer = r * r * 64, inner = (r - 1) * (r - 1) * 64;
+            var topLeft = new Bitmap(r, r);
+            for (int y = 0; y < r; y++)
+            for (int x = 0; x < r; x++)
+            {
+                int fill = 0, edge = 0;
+                for (int dy = 1; dy < 8; dy += 2)
+                for (int dx = 1; dx < 8; dx += 2)
+                {
+                    int a = (r - x) * 8 - dx, b = (r - y) * 8 - dy;
+                    int distance = a * a + b * b;
+                    if (distance < inner) fill++;
+                    else if (distance < outer) edge++;
+                }
+                int outside = 16 - fill - edge;
+                int Blend(int back, int body, int border) => (back * outside + body * fill + border * edge + 8) / 16;
+                topLeft.SetPixel(x, y, Color.FromArgb(
+                    Blend(key.Outside.R, key.Surface.R, key.Border.R),
+                    Blend(key.Outside.G, key.Surface.G, key.Border.G),
+                    Blend(key.Outside.B, key.Surface.B, key.Border.B)));
+            }
+
+            // Mirror one raster so opposing corners use the same edge pixels.
+            _corners = [topLeft, Mirror(RotateFlipType.RotateNoneFlipX),
+                Mirror(RotateFlipType.RotateNoneFlipY), Mirror(RotateFlipType.Rotate180FlipNone)];
+
+            Bitmap Mirror(RotateFlipType flip)
+            {
+                var image = (Bitmap)topLeft.Clone();
+                image.RotateFlip(flip);
+                return image;
+            }
+        }
+
+        internal void Draw(Graphics g, int width, int height)
+        {
+            int r = Key.Radius;
+            g.DrawImageUnscaled(_corners[0], 0, 0);
+            g.DrawImageUnscaled(_corners[1], width - r, 0);
+            g.DrawImageUnscaled(_corners[2], 0, height - r);
+            g.DrawImageUnscaled(_corners[3], width - r, height - r);
+        }
+
+        public void Dispose()
+        {
+            foreach (var image in _corners) image.Dispose();
+        }
     }
 }
 

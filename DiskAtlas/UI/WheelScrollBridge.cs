@@ -53,6 +53,12 @@ public sealed class WheelScrollBridge : IMessageFilter
             return true;
         }
 
+        if (atCursor is AgentNavList agentList && !ReferenceEquals(receiver, agentList) && agentList.HandleWheel(delta))
+        {
+            Interlocked.Increment(ref Redirected);
+            return true;
+        }
+
         // receiver follows Windows' own dispatch; hit-testing is only the fallback when it fails.
         var hovered = receiver ?? atCursor;
         if (hovered is null)
