@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using Microsoft.Win32.SafeHandles;
 using DiskAtlas.Native;
 using System.Runtime.InteropServices;
@@ -176,7 +176,7 @@ public sealed class UsnJournal : IDisposable
         if (input.Length < ReadJournalInputSize)
         {
             throw new ArgumentException(
-                $"FSCTL_READ_USN_JOURNAL 入参至少需要 {ReadJournalInputSize} 字节，实际 {input.Length} 字节（不足会返回 1784/87）",
+                (L10n.IsEnglish ? $"FSCTL_READ_USN_JOURNAL needs at least {ReadJournalInputSize} input bytes; received {input.Length} (Windows returns 1784/87 for short input)." : $"FSCTL_READ_USN_JOURNAL 入参至少需要 {ReadJournalInputSize} 字节，实际 {input.Length} 字节（不足会返回 1784/87）"),
                 nameof(input));
         }
 

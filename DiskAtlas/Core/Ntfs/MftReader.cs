@@ -424,7 +424,7 @@ public sealed class NtfsReader
         int recordSize = _geo.MftRecordSize;
         long total = _geo.MftRecordCount;
         long records = 0;
-        if (total > MaxRecords) throw new IOException("MFT 超过直读容量，需要 USN 枚举。");
+        if (total > MaxRecords) throw new IOException(L10n.T("MFT 超过直读容量，需要 USN 枚举。", "The MFT is too large for a direct read. Use USN enumeration."));
         if (_geo.ClusterSize < recordSize)
             return ReadSpanningRecords(visitor, progress, ct);
         int batch = Math.Clamp((2*1024*1024)/recordSize,1,8192);
@@ -452,7 +452,7 @@ public sealed class NtfsReader
                     var buffer=buffers[slot];
                     // Only one outstanding read per physical drive. The parser owns the other buffer.
                     if (!ReadAt(_handle,address,buffer,out uint read) || read < take*recordSize)
-                        throw new IOException("MFT 读取不完整");
+                        throw new IOException(L10n.T("MFT 读取不完整", "Incomplete MFT read."));
                     parse.GetAwaiter().GetResult();
                     long first=records;
                     parse=Task.Run(() =>
@@ -474,7 +474,7 @@ public sealed class NtfsReader
         }
         finally { parse.GetAwaiter().GetResult(); }
         ct.ThrowIfCancellationRequested();
-        if(records<total) throw new IOException("MFT 片段不完整");
+        if(records<total) throw new IOException(L10n.T("MFT 片段不完整", "Incomplete MFT fragment."));
         progress?.Report(100);
         return records;
     }
@@ -498,7 +498,7 @@ public sealed class NtfsReader
         foreach (var run in _runs)
         {
             if (remaining == 0) break;
-            if (run.Clusters <= 0) throw new IOException("MFT 片段长度无效");
+            if (run.Clusters <= 0) throw new IOException(L10n.T("MFT 片段长度无效", "Invalid MFT fragment length."));
             long length = Math.Min(remaining, checked(run.Clusters * _geo.ClusterSize));
             for (long offset = 0; offset < length;)
             {
@@ -511,7 +511,7 @@ public sealed class NtfsReader
                     long address = checked(run.Lcn * _geo.ClusterSize + offset);
                     if (!Native.Win32.SetFilePointerEx(_handle, address, out _, 0) ||
                         !Native.Win32.ReadFile(_handle, block, (uint)take, out uint read, IntPtr.Zero) || read != take)
-                        throw new IOException("MFT 读取不完整");
+                        throw new IOException(L10n.T("MFT 读取不完整", "Incomplete MFT read."));
                 }
 
                 for (int pos = 0; pos < take;)
@@ -534,7 +534,7 @@ public sealed class NtfsReader
             }
         }
         ct.ThrowIfCancellationRequested();
-        if (remaining != 0 || filled != 0) throw new IOException("MFT 片段不完整");
+        if (remaining != 0 || filled != 0) throw new IOException(L10n.T("MFT 片段不完整", "Incomplete MFT fragment."));
         progress?.Report(100);
         return scanned;
     }

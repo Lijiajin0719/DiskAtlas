@@ -93,7 +93,7 @@ public static class DataDirSwitchApplier
         long needed = DataDirMigrator.MeasureBytes(source, pending.Mode);
         if (!DataDirMigrator.HasEnoughSpace(target, needed, out long free))
         {
-            return Fail(store, $"目标位置可用空间不足：需要约 {needed / (1024 * 1024)} MB，可用 {free / (1024 * 1024)} MB。");
+            return Fail(store, (L10n.IsEnglish ? $"Not enough space: about {needed / (1024 * 1024)} MB required; {free / (1024 * 1024)} MB available." : $"目标位置可用空间不足：需要约 {needed / (1024 * 1024)} MB，可用 {free / (1024 * 1024)} MB。"));
         }
 
         int fileCount = DataDirMigrator.CollectFiles(source, pending.Mode).Count;
@@ -104,7 +104,7 @@ public static class DataDirSwitchApplier
         }
         catch (Exception ex)
         {
-            return Fail(store, $"迁移失败：{ex.Message}");
+            return Fail(store, (L10n.IsEnglish ? $"Could not move the data: {ex.Message}" : $"迁移失败：{ex.Message}"));
         }
 
         bool targetIsDefault = SamePath(target, Paths.DefaultDataDir);
@@ -116,7 +116,7 @@ public static class DataDirSwitchApplier
         if (pending.DeleteSource && !SamePath(source, target) &&
             !DataDirMigrator.TryDeleteDirectory(source, out string deleteError))
         {
-            note = $"旧目录未能删除（{deleteError}），可稍后手动删除：{source}";
+            note = (L10n.IsEnglish ? $"Could not remove the old folder ({deleteError}). You may delete it manually later: {source}" : $"旧目录未能删除（{deleteError}），可稍后手动删除：{source}");
         }
 
         return new Result

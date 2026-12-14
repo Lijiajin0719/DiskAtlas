@@ -1,4 +1,4 @@
-﻿using System.Drawing.Drawing2D;
+using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using DiskAtlas.Core.Stats;
 
@@ -60,7 +60,7 @@ public abstract class ChartControl : Control
         long rest = _data.Where(d => d.Count > 0).Skip(_limit).Sum(d => d.Count);
         if (rest > 0)
         {
-            top.Add(new StatsRow { Key = "其他", Count = rest });
+            top.Add(new StatsRow { Key = "其他", Dimension = StatsDimension.Kind, Count = rest });
         }
         return top;
     }
@@ -111,7 +111,7 @@ public sealed class PieChartControl : ChartControl
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
 
-    public override string Title => "分布环形图";
+    public override string Title => L10n.T("分布环形图", "Donut chart");
 
     protected override void OnDataChanged() => Invalidate();
 
@@ -130,7 +130,7 @@ public sealed class PieChartControl : ChartControl
         _drawn = rows;
         if (rows.Count == 0)
         {
-            TextRenderer.DrawText(g, "暂无统计数据", theme.FontBody, ClientRectangle, theme.TextMuted,
+            TextRenderer.DrawText(g, L10n.T("暂无统计数据", "No statistics yet"), theme.FontBody, ClientRectangle, theme.TextMuted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             _pieBox = Rectangle.Empty;
             _legendCard = Rectangle.Empty;
@@ -186,7 +186,7 @@ public sealed class PieChartControl : ChartControl
             // right-aligned numbers lose their leading digits (",652,942").
             countCol = Math.Max(countCol, TextMetrics.Width(row.Count.ToString("N0"), countFont, noPadding: false));
             shareCol = Math.Max(shareCol, TextMetrics.Width($"{row.Count / total * 100.0:0.0}%", shareFont, noPadding: false));
-            nameCol = Math.Max(nameCol, TextMetrics.Width(row.Key, nameFont, noPadding: false));
+            nameCol = Math.Max(nameCol, TextMetrics.Width(row.DisplayKey, nameFont, noPadding: false));
         }
 
         countCol += 2;
@@ -258,12 +258,12 @@ public sealed class PieChartControl : ChartControl
 
         int maxText = Math.Max(20, holeBox.Width - 16);
         int centerY = holeBox.Y + holeBox.Height / 2;
-        TextRenderer.DrawText(g, "总对象", shareFont,
+        TextRenderer.DrawText(g, L10n.T("总对象", "Items"), shareFont,
             new Rectangle(holeBox.X, centerY - Ui.MeasureHeight(shareFont) - 8, holeBox.Width, Ui.MeasureHeight(shareFont)),
             theme.TextMuted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
         DrawFitting(g, $"{total:N0}", theme.FontSubtitle, holeBox, maxText, theme.TextPrimary, centerY - 2);
-        TextRenderer.DrawText(g, $"{rows.Count} 个分类", shareFont,
+        TextRenderer.DrawText(g, (L10n.IsEnglish ? $"{rows.Count} groups" : $"{rows.Count} 个分类"), shareFont,
             new Rectangle(holeBox.X, centerY + Ui.MeasureHeight(theme.FontSubtitle) + 2, holeBox.Width, Ui.MeasureHeight(shareFont)),
             theme.TextMuted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
@@ -324,7 +324,7 @@ public sealed class PieChartControl : ChartControl
             }
 
             var nameRect = new Rectangle(rowRect.X + dotCol, rowRect.Y, nameWidth, itemH);
-            TextRenderer.DrawText(g, row.Key, nameFont, nameRect, theme.TextPrimary,
+            TextRenderer.DrawText(g, row.DisplayKey, nameFont, nameRect, theme.TextPrimary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
@@ -353,7 +353,7 @@ public sealed class PieChartControl : ChartControl
             }
 
             var restName = new Rectangle(restRect.X + dotCol, restRect.Y, nameWidth, itemH);
-            TextRenderer.DrawText(g, $"其余 {rest.Count} 类", shareFont, restName, theme.TextSecondary,
+            TextRenderer.DrawText(g, (L10n.IsEnglish ? $"{rest.Count} more" : $"其余 {rest.Count} 类"), shareFont, restName, theme.TextSecondary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
@@ -442,17 +442,17 @@ public sealed class PieChartControl : ChartControl
         int index = _drawn.IndexOf(row);
         var spec = new HoverPopup.Spec
         {
-            Title = row.Key,
+            Title = row.DisplayKey,
             Accent = index >= 0 ? ColorAt(index) : Theme.Current.Primary,
-            Footer = "点击可连接到全部文件",
+            Footer = L10n.T("点击可连接到全部文件", "Click to filter files"),
         };
 
-        spec.Rows.Add(("对象数量", $"{row.Count:N0} 项"));
-        spec.Rows.Add(("占总量", $"{row.Count / total * 100.0:0.0}%"));
-        spec.Rows.Add(("占用空间", row.Bytes > 0 ? Ui.FormatSize(row.Bytes) : "大小未知"));
+        spec.Rows.Add((L10n.T("对象数量", "Items"), (L10n.IsEnglish ? $"{row.Count:N0} items" : $"{row.Count:N0} 项")));
+        spec.Rows.Add((L10n.T("占总量", "Share"), $"{row.Count / total * 100.0:0.0}%"));
+        spec.Rows.Add((L10n.T("占用空间", "Size"), row.Bytes > 0 ? Ui.FormatSize(row.Bytes) : L10n.T("大小未知", "Unknown size")));
         if (row.Unknown > 0)
         {
-            spec.Rows.Add(("其中大小未知", $"{row.Unknown:N0} 项"));
+            spec.Rows.Add((L10n.T("其中大小未知", "Unknown size"), (L10n.IsEnglish ? $"{row.Unknown:N0} items" : $"{row.Unknown:N0} 项")));
         }
 
         return spec;
@@ -532,7 +532,7 @@ public sealed class BarChartControl : ChartControl
     private readonly HoverPopup _tip = new();
     private int _hoverIndex = -1;
 
-    public override string Title => "分布柱状图";
+    public override string Title => L10n.T("分布柱状图", "Bar chart");
 
     public BarChartControl()
     {
@@ -551,7 +551,7 @@ public sealed class BarChartControl : ChartControl
         var rows = Rows();
         if (rows.Count == 0)
         {
-            TextRenderer.DrawText(g, "暂无统计数据", theme.FontBody, ClientRectangle, theme.TextMuted,
+            TextRenderer.DrawText(g, L10n.T("暂无统计数据", "No statistics yet"), theme.FontBody, ClientRectangle, theme.TextMuted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }
@@ -576,7 +576,7 @@ public sealed class BarChartControl : ChartControl
                     new Rectangle(padX - 8, y + 2, ClientSize.Width - padX * 2 + 16, rowHeight - 4), 7);
             }
 
-            TextRenderer.DrawText(g, row.Key, theme.FontBody,
+            TextRenderer.DrawText(g, row.DisplayKey, theme.FontBody,
                 new Rectangle(padX, y + (rowHeight - 18) / 2, labelWidth - 12, 18), theme.TextPrimary,
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
@@ -619,10 +619,10 @@ public sealed class BarChartControl : ChartControl
         {
             _tip.ShowAtCursor(new HoverPopup.Spec
             {
-                Title = row.Key,
+                Title = row.DisplayKey,
                 Accent = ColorAt(Math.Max(0, index)),
-                Rows = { ("对象数量", $"{row.Count:N0} 项"), ("占用空间", row.Bytes > 0 ? Ui.FormatSize(row.Bytes) : "大小未知") },
-                Footer = "点击可连接到全部文件",
+                Rows = { (L10n.T("对象数量", "Items"), (L10n.IsEnglish ? $"{row.Count:N0} items" : $"{row.Count:N0} 项")), (L10n.T("占用空间", "Size"), row.Bytes > 0 ? Ui.FormatSize(row.Bytes) : L10n.T("大小未知", "Unknown size")) },
+                Footer = L10n.T("点击可连接到全部文件", "Click to filter files"),
             });
         }
     }
@@ -661,7 +661,7 @@ public sealed class BarChartControl : ChartControl
 /// <summary>Treemap; tile area shows share.</summary>
 public sealed class TreeMapControl : ChartControl
 {
-    public override string Title => "分布树图";
+    public override string Title => L10n.T("分布树图", "Treemap");
 
     public TreeMapControl()
     {
@@ -680,7 +680,7 @@ public sealed class TreeMapControl : ChartControl
         var rows = Rows();
         if (rows.Count == 0)
         {
-            TextRenderer.DrawText(g, "暂无统计数据", theme.FontBody, ClientRectangle, theme.TextMuted,
+            TextRenderer.DrawText(g, L10n.T("暂无统计数据", "No statistics yet"), theme.FontBody, ClientRectangle, theme.TextMuted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }
@@ -701,7 +701,7 @@ public sealed class TreeMapControl : ChartControl
             if (rect.Width > 54 && rect.Height > 26)
             {
                 using var nameFont = Theme.MakeFont(theme.FontBody.FontFamily.Name, 8.5f, FontStyle.Bold);
-                TextRenderer.DrawText(g, row.Key, nameFont,
+                TextRenderer.DrawText(g, row.DisplayKey, nameFont,
                     new Rectangle(rect.X + 8, rect.Y + 5, rect.Width - 16, 18),
                     Color.White, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
@@ -835,7 +835,7 @@ public sealed class ActivityHeatmapControl : Control
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
     }
 
-    public string Title => "活动热力";
+    public string Title => L10n.T("活动热力", "Activity");
 
     /// <summary>Minimum height to draw everything at a given width, for the AutoScroll container.</summary>
     public int RequiredContentHeightForWidth(int width)
@@ -1008,7 +1008,7 @@ public sealed class ActivityHeatmapControl : Control
 
         if (_daily.Count == 0 && _totalEvents == 0)
         {
-            TextRenderer.DrawText(g, "暂无活动数据", theme.FontBody, ClientRectangle, theme.TextMuted,
+            TextRenderer.DrawText(g, L10n.T("暂无活动数据", "No activity yet"), theme.FontBody, ClientRectangle, theme.TextMuted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             _dayGrid = Rectangle.Empty;
             _hourGrid = Rectangle.Empty;
@@ -1017,15 +1017,15 @@ public sealed class ActivityHeatmapControl : Control
 
         float s = DeviceDpi > 0 ? DeviceDpi / 96f : 1f;
         ComputeGeometry(ClientSize.Width);
-        string[] dowLabels = { "一", "二", "三", "四", "五", "六", "日" };
-        string[] dowFull = { "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
+        string[] dowLabels = { L10n.T("一", "M"), L10n.T("二", "T"), L10n.T("三", "W"), L10n.T("四", "T"), L10n.T("五", "F"), L10n.T("六", "S"), L10n.T("日", "S") };
+        string[] dowFull = { L10n.T("周一", "Mon"), L10n.T("周二", "Tue"), L10n.T("周三", "Wed"), L10n.T("周四", "Thu"), L10n.T("周五", "Fri"), L10n.T("周六", "Sat"), L10n.T("周日", "Sun") };
         int right = ClientSize.Width - _pad;
 
-        DrawSectionHeader(g, theme, "最近 " + _daily.Count + " 天",
+        DrawSectionHeader(g, theme, L10n.T("最近 ", "Last ") + _daily.Count + L10n.T(" 天", " days"),
             _strip
-                ? $"{_daily[0].Day:MM-dd} → {_daily[^1].Day:MM-dd} · 点一格看当天变更"
-                : $"{_daily[0].Day:MM-dd} → {_daily[^1].Day:MM-dd} · 按周排列 · 点一格看当天变更",
-            _pad, right, _dayMax, "项/日");
+                ? (L10n.IsEnglish ? $"{_daily[0].Day:MM-dd} → {_daily[^1].Day:MM-dd} · Select a day for details" : $"{_daily[0].Day:MM-dd} → {_daily[^1].Day:MM-dd} · 点一格看当天变更")
+                : (L10n.IsEnglish ? $"{_daily[0].Day:MM-dd} → {_daily[^1].Day:MM-dd} · Weekly view · Select a day for details" : $"{_daily[0].Day:MM-dd} → {_daily[^1].Day:MM-dd} · 按周排列 · 点一格看当天变更"),
+            _pad, right, _dayMax, L10n.T("项/日", "items/day"));
 
         if (_strip)
         {
@@ -1076,7 +1076,7 @@ public sealed class ActivityHeatmapControl : Control
             string? lastMonth = null;
             for (int i = 0; i < _daily.Count; i++)
             {
-                string month = _daily[i].Day.ToString("M月");
+                string month = _daily[i].Day.ToString(L10n.T("M月", "MM"));
                 if (month == lastMonth)
                 {
                     continue;
@@ -1126,13 +1126,13 @@ public sealed class ActivityHeatmapControl : Control
             }
         }
 
-        DrawSectionHeader(g, theme, "星期 × 小时",
-            $"最近 {Math.Max(1, _daily.Count)} 天累计 · 点一格下钻该时段",
-            _hourTop, right, _hourMax, "项/格");
+        DrawSectionHeader(g, theme, L10n.T("星期 × 小时", "Day × hour"),
+            (L10n.IsEnglish ? $"Last {Math.Max(1, _daily.Count)} days · Select a time slot to see changes" : $"最近 {Math.Max(1, _daily.Count)} 天累计 · 点一格下钻该时段"),
+            _hourTop, right, _hourMax, L10n.T("项/格", "items/cell"));
 
         for (int h = 0; h < 24; h += 6)
         {
-            TextRenderer.DrawText(g, h + "时", theme.FontCaption,
+            TextRenderer.DrawText(g, h + L10n.T("时", ":00"), theme.FontCaption,
                 new Rectangle(_hourGrid.X + h * (_hourCellW + _gap), _tickTop,
                     (int)Math.Round(34 * s), _tickBandH),
                 theme.TextMuted,
@@ -1336,24 +1336,24 @@ public sealed class ActivityHeatmapControl : Control
                 Accent = Ramp(c.Total, _dayMax),
                 Rows =
                 {
-                    ("新建", $"{c.Created:N0} 项"),
-                    ("删除", $"{c.Deleted:N0} 项"),
-                    ("修改/改名", $"{c.Modified:N0} 项"),
+                    (L10n.T("新建", "Created"), (L10n.IsEnglish ? $"{c.Created:N0} items" : $"{c.Created:N0} 项")),
+                    (L10n.T("删除", "Deleted"), (L10n.IsEnglish ? $"{c.Deleted:N0} items" : $"{c.Deleted:N0} 项")),
+                    (L10n.T("修改/改名", "Edit / rename"), (L10n.IsEnglish ? $"{c.Modified:N0} items" : $"{c.Modified:N0} 项")),
                 },
-                Footer = "点击下钻该日变更记录",
+                Footer = L10n.T("点击下钻该日变更记录", "View changes on this day"),
             });
         }
         else if (hour >= 0)
         {
             int d = hour / 24;
             int h = hour % 24;
-            string[] dowNames = { "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
+            string[] dowNames = { L10n.T("周一", "Mon"), L10n.T("周二", "Tue"), L10n.T("周三", "Wed"), L10n.T("周四", "Thu"), L10n.T("周五", "Fri"), L10n.T("周六", "Sat"), L10n.T("周日", "Sun") };
             _tip.ShowAtCursor(new HoverPopup.Spec
             {
                 Title = $"{dowNames[d]} {h:00}:00–{h:00}:59",
                 Accent = Ramp(_weekHour[d, h], _hourMax),
-                Rows = { ("事件", $"{_weekHour[d, h]:N0} 项") },
-                Footer = "点击下钻该时段变更记录",
+                Rows = { (L10n.T("事件", "Events"), (L10n.IsEnglish ? $"{_weekHour[d, h]:N0} items" : $"{_weekHour[d, h]:N0} 项")) },
+                Footer = L10n.T("点击下钻该时段变更记录", "View changes in this hour"),
             });
         }
         else

@@ -1,4 +1,9 @@
-<h1 align="center"><img src="docs/images/logo.png" width="40" height="40" alt="DiskAtlas 雷达图标" align="absmiddle"> DiskAtlas</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.svg">
+    <img src="docs/images/wordmark-light.svg" width="170" height="40" alt="DiskAtlas">
+  </picture>
+</p>
 
 <p align="center">
   <strong>把磁盘变成一张可检索的地图</strong>
@@ -27,6 +32,7 @@ DiskAtlas 是一款 Windows 本地文件检索与磁盘整理工具。用本机�
 <ul>
 <li><strong><a href="#da-ai-space">AI 空间</a></strong>：列出本机识别到的 AI Agent，可逐个查看它们的会话、缓存和配置。</li>
 <li><strong><a href="#da-background">后台管理</a></strong>：看清哪些程序还在运行、哪些会随登录启动，并调整有权限的第三方服务的启动方式。</li>
+<li><strong>中英文切换</strong>：可在「设置 → 外观与悬浮窗 → 界面语言」选择简体中文或 English。重启后生效；搜索结果的文件名和路径保留原样。</li>
 </ul>
 </td></tr>
 </table>

@@ -36,11 +36,11 @@ public sealed partial class AgentStoragePage
         _reviewed = null;
         _rows = [];
         Ui.SetRowCount(_files, 0);
-        _files.EmptyTitle = scanning ? "正在统计文件" : "";
-        _files.EmptySubtitle = scanning ? "仅读取文件信息，不读取对话正文" : "";
+        _files.EmptyTitle = scanning ? L10n.T("正在统计文件", "Counting files") : "";
+        _files.EmptySubtitle = scanning ? L10n.T("仅读取文件信息，不读取对话正文", "Only file details are read, not chat text.") : "";
         _files.Invalidate();
         _locations.Enabled = Agent != null;
-        _summary.Text = scanning ? "统计中…" : "";
+        _summary.Text = scanning ? L10n.T("统计中…", "Counting…") : "";
         Detail();
     }
 
@@ -57,9 +57,9 @@ public sealed partial class AgentStoragePage
         _agents.Items.Clear();
         _syncing = false;
         ClearFiles();
-        _name.Text = "正在识别本机应用";
-        _folders.Text = "检查程序位置、本机索引和已知数据目录";
-        _apps.Text = "本机应用";
+        _name.Text = L10n.T("正在识别本机应用", "Finding local apps");
+        _folders.Text = L10n.T("检查程序位置、本机索引和已知数据目录", "Checking app locations, the local index, and known data folders.");
+        _apps.Text = L10n.T("本机应用", "Local apps");
         _add.Enabled = false;
         try
         {
@@ -76,12 +76,16 @@ public sealed partial class AgentStoragePage
                     (!a.ReadOnly || a.Roots.SequenceEqual(selected.Roots, StringComparer.OrdinalIgnoreCase)));
                 _agents.SelectedIndex = Math.Max(0, prior);
             }
-            else Empty("没有识别到本地数据", "可用「指定目录」检查自定义的应用数据目录");
+            else Empty(L10n.T("没有识别到本地数据",
+                "No local data found"), L10n.T("可用「指定目录」检查自定义的应用数据目录",
+                "Use Add folder to check a custom data folder."));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (AgentPaths.Expected(ex))
         {
-            if (_ready && !work.IsCancellationRequested) Empty("无法完成识别", "请检查目录访问权限后重新扫描");
+            if (_ready && !work.IsCancellationRequested) Empty(L10n.T("无法完成识别",
+                "Could not finish finding apps"), L10n.T("请检查目录访问权限后重新扫描",
+                "Check folder permissions and rescan."));
         }
         finally
         {
@@ -97,7 +101,8 @@ public sealed partial class AgentStoragePage
     private void UpdateProgress()
     {
         int total = _agents.Items.Count;
-        _apps.Text = _snapshots.Count == total ? $"本机应用  {total}" : $"本机应用  {_snapshots.Count}/{total}";
+        var title = L10n.T("本机应用", "Local apps");
+        _apps.Text = _snapshots.Count == total ? $"{title}  {total}" : $"{title}  {_snapshots.Count}/{total}";
     }
 
     // One serial prefetch. A user selection can take the second slot immediately.
@@ -133,7 +138,9 @@ public sealed partial class AgentStoragePage
         {
             if (!_ready || work.IsCancellationRequested) return;
             _snapshots[profile] = null;
-            if (Agent == profile) Empty("无法读取数据目录", "请检查访问权限后重新扫描");
+            if (Agent == profile) Empty(L10n.T("无法读取数据目录",
+                "Cannot read the data folder"), L10n.T("请检查访问权限后重新扫描",
+                "Check permissions and rescan."));
         }
         finally
         {
@@ -175,13 +182,13 @@ public sealed partial class AgentStoragePage
             else
             {
                 ClearFiles(false);
-                Empty("无法读取数据目录", "请检查访问权限后重新扫描");
+                Empty(L10n.T("无法读取数据目录", "Cannot read the data folder"), L10n.T("请检查访问权限后重新扫描", "Check permissions and rescan."));
             }
             return;
         }
         ClearFiles();
         _name.Text = agent.Name;
-        _folders.Text = agent.Roots.Length == 0 ? "未识别到本机数据目录" : string.Join("  ·  ", agent.Roots);
+        _folders.Text = agent.Roots.Length == 0 ? L10n.T("未识别到本机数据目录", "No local data folder found") : string.Join("  ·  ", agent.Roots);
         RunQueue();
     }
 
@@ -189,11 +196,15 @@ public sealed partial class AgentStoragePage
     {
         _all = data.View(agent.Id, _vault);
         _ordered = null;
-        string partial = data.Limited || data.Skipped > 0 ? "部分统计 · " : "";
+        string partial = data.Limited || data.Skipped > 0 ? L10n.T("部分统计 · ", "Partial · ") : "";
         _name.Text = $"{agent.Name}   {partial}{Ui.FormatSize(data.Bytes)}";
-        _folders.Text = $"会话文件 {data.Chats:N0}   ·   缓存 {Ui.FormatSize(data.Cache)}   ·   暂存 {Ui.FormatSize(data.Held)}";
-        if (data.Limited) _folders.Text = $"已达 {AgentInventory.MaxFiles:N0} 项上限  ·  " + _folders.Text;
-        if (data.Skipped > 0) _folders.Text = $"跳过 {data.Skipped:N0} 项  ·  " + _folders.Text;
+        _folders.Text = L10n.IsEnglish
+            ? $"Chats: {data.Chats:N0}   ·   Cache: {Ui.FormatSize(data.Cache)}   ·   Held: {Ui.FormatSize(data.Held)}"
+            : $"会话文件 {data.Chats:N0}   ·   缓存 {Ui.FormatSize(data.Cache)}   ·   暂存 {Ui.FormatSize(data.Held)}";
+        if (data.Limited)
+            _folders.Text = (L10n.IsEnglish ? $"File limit: {AgentInventory.MaxFiles:N0}  ·  " : $"已达 {AgentInventory.MaxFiles:N0} 项上限  ·  ") + _folders.Text;
+        if (data.Skipped > 0)
+            _folders.Text = (L10n.IsEnglish ? $"Skipped: {data.Skipped:N0}  ·  " : $"跳过 {data.Skipped:N0} 项  ·  ") + _folders.Text;
         _unpack?.Cancel();
         ShowRows(_all, index, 2, true);
         if (_sort != 2 || !_descending || _filter.SelectedIndex != 0 || _search.Text.Trim().Length > 0)
@@ -209,7 +220,8 @@ public sealed partial class AgentStoragePage
         {
             var next = (source ?? current.Read(profile.Id, _vault, CancellationToken.None)).ToList();
             int index = next.IndexOf(file);
-            if (index < 0) throw new IOException("文件已处理，列表已变化，请重新扫描以核对状态。");
+            if (index < 0) throw new IOException(L10n.T("文件已处理，列表已变化，请重新扫描以核对状态。",
+                "The file was processed, but the list changed. Rescan to check its status."));
             if (replacement == null) next.RemoveAt(index);
             else next[index] = replacement;
             var rebuilt = AgentSnapshot.Create(new(next, current.Skipped, current.Limited), CancellationToken.None);

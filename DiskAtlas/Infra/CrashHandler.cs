@@ -52,16 +52,16 @@ public static class CrashHandler
             string logPath = Path.Combine(Infra.Paths.CrashDir, $"crash-{stamp}.log");
             var builder = new StringBuilder();
 
-            builder.AppendLine("DiskAtlas 崩溃报告（本地文件，不会上传）");
-            builder.AppendLine($"时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            builder.AppendLine($"终态: {terminating}");
-            builder.AppendLine($"版本: {Assembly.GetExecutingAssembly().GetName().Version}");
-            builder.AppendLine($"进程: {Environment.ProcessPath} (PID {Environment.ProcessId})");
-            builder.AppendLine($"管理员: {IsAdministrator()}");
+            builder.AppendLine(L10n.T("DiskAtlas 崩溃报告（本地文件，不会上传）", "DiskAtlas crash report (stored locally, not uploaded)"));
+            builder.AppendLine(L10n.T("时间: ", "Time: ") + $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            builder.AppendLine(L10n.T("终态: ", "Terminating: ") + terminating);
+            builder.AppendLine(L10n.T("版本: ", "Version: ") + Assembly.GetExecutingAssembly().GetName().Version);
+            builder.AppendLine(L10n.T("进程: ", "Process: ") + $"{Environment.ProcessPath} (PID {Environment.ProcessId})");
+            builder.AppendLine(L10n.T("管理员: ", "Administrator: ") + IsAdministrator());
             builder.AppendLine($"CLR: {RuntimeInformation.FrameworkDescription} / {RuntimeInformation.ProcessArchitecture}");
             builder.AppendLine($"OS: {RuntimeInformation.OSDescription}");
-            builder.AppendLine($"工作集: {Environment.WorkingSet / 1024 / 1024} MB");
-            builder.AppendLine($"线程数: {Process.GetCurrentProcess().Threads.Count}");
+            builder.AppendLine(L10n.T("工作集: ", "Working set: ") + $"{Environment.WorkingSet / 1024 / 1024} MB");
+            builder.AppendLine(L10n.T("线程数: ", "Thread count: ") + Process.GetCurrentProcess().Threads.Count);
             builder.AppendLine();
             builder.AppendLine(exception.ToString());
 
@@ -175,7 +175,7 @@ public static class AutoStart
         }
         catch (Exception ex)
         {
-            Log.Current.Warn($"设置开机自启失败: {ex.Message}");
+            Log.Current.Warn(L10n.T("设置开机自启失败: ", "Could not set startup at sign-in: ") + ex.Message);
         }
     }
 
@@ -255,7 +255,7 @@ public static class ShellLink
             shortcut.TargetPath = target;
             shortcut.WorkingDirectory = workingDirectory;
             shortcut.Arguments = arguments;
-            shortcut.Description = "DiskAtlas 快速文件检索";
+            shortcut.Description = L10n.T("DiskAtlas 快速文件检索", "DiskAtlas quick file search");
             shortcut.Save();
         }
         catch

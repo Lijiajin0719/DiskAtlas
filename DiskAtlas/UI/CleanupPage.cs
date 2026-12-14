@@ -20,12 +20,12 @@ public sealed class CleanupPage : UserControl
     private readonly FluentButton _scan = new();
     private readonly FluentButton _cancel = new();
     private readonly FluentButton _toggleSelect = new();
-    private readonly ThemedComboBox _scope = new(){AccessibleName="文件时间范围"};
+    private readonly ThemedComboBox _scope = new(){AccessibleName=L10n.T("文件时间范围", "File age")};
     private readonly FluentButton _delete = new();
     private readonly FluentButton _export = new();
     private readonly FluentButton _restore = new();
 
-    private readonly ThemedComboBox _riskFilter = new(){AccessibleName="风险级别"};
+    private readonly ThemedComboBox _riskFilter = new(){AccessibleName=L10n.T("风险级别", "Risk level")};
     private readonly ThemedTextBox _textFilter = new();
     private readonly FluentButton _pickFolder = new();
     private readonly PageStatusLabel _summary = new();
@@ -54,8 +54,8 @@ public sealed class CleanupPage : UserControl
     private CleanupMode _mode = CleanupMode.Rules;
     private int _savedRuleScroll = -1;
     private AppIcon _ruleEmptyIcon = AppIcon.Broom;
-    private string _ruleEmptyTitle = "尚未扫描";
-    private string _ruleEmptySubtitle = "点左上角“扫描全盘”开始分析：扫描只读，不会修改任何文件。";
+    private string _ruleEmptyTitle = L10n.T("尚未扫描", "Not scanned yet");
+    private string _ruleEmptySubtitle = L10n.T("点左上角“扫描全盘”开始分析：扫描只读，不会修改任何文件。", "Choose Scan all for a read-only scan. No files will change.");
 
     private Panel? _ruleHost;
     private Panel? _modesHost;
@@ -126,8 +126,8 @@ public sealed class CleanupPage : UserControl
         SuspendLayout();
 
         _header.Dock = DockStyle.Top;
-        _header.Title = "用途清理";
-        _header.Subtitle = "按规则引擎识别缓存、日志、临时文件与安装包；所有删除一律进入回收站";
+        _header.Title = L10n.T("用途清理", "Cleanup");
+        _header.Subtitle = L10n.T("按规则引擎识别缓存、日志、临时文件与安装包；所有删除一律进入回收站", "Find caches, logs, temporary files and installers. Removed files go to the Recycle Bin.");
         _header.Padding = new Padding(18, 12, 18, 6);
 
         // Mode row is always visible; the rule-mode toolbar shows only in Rules mode.
@@ -148,21 +148,21 @@ public sealed class CleanupPage : UserControl
         _topBar.Padding = new Padding(16, 10, 16, 10);
         _topBar.BackColor = _shell.Theme.Background;
 
-        _scan.Text = "扫描全盘";
+        _scan.Text = L10n.T("扫描全盘", "Scan all");
         _scan.Height = 32;
         _scan.Margin = new Padding(0, 0, 8, 6);
         _scan.Tone = FluentButton.ButtonTone.Primary;
         _scan.Cursor = Cursors.Hand;
         _scan.Click += OnScan;
 
-        _cancel.Text = "停止";
+        _cancel.Text = L10n.T("停止", "Stop");
         _cancel.Height = 32;
         _cancel.Margin = new Padding(0, 0, 12, 6);
         _cancel.Tone = FluentButton.ButtonTone.Neutral;
         _cancel.Enabled = false;
         _cancel.Click += (_, _) => StopScan();
 
-        _toggleSelect.Text = "全选";
+        _toggleSelect.Text = L10n.T("全选", "Select all");
         _toggleSelect.Height = 32;
         _toggleSelect.Margin = new Padding(0, 0, 12, 6);
         _toggleSelect.Tone = FluentButton.ButtonTone.Neutral;
@@ -172,13 +172,13 @@ public sealed class CleanupPage : UserControl
             bool target = !_allSelected;
             SetSelection(_ => target);
             _allSelected = target;
-            _toggleSelect.Text = target ? "全不选" : "全选";
+            _toggleSelect.Text = target ? L10n.T("全不选", "Clear all") : L10n.T("全选", "Select all");
             _toggleSelect.Invalidate();
         };
 
         _scope.Height = 32;
         _scope.Margin = new Padding(0, 0, 8, 6);
-        _scope.Items.AddRange(new object[] { "全部文件", "近期新增（7 天内）" });
+        _scope.Items.AddRange(new object[] { L10n.T("全部文件", "All files"), L10n.T("近期新增（7 天内）", "Last 7 days") });
         _scope.FitToContent();
         _scope.SelectedIndex = 0;
         _scope.SelectedIndexChanged += (_, _) =>
@@ -189,20 +189,20 @@ public sealed class CleanupPage : UserControl
             }
         };
 
-        _delete.Text = "删除到回收站";
+        _delete.Text = L10n.T("删除到回收站", "Move to Bin");
         _delete.Height = 32;
         _delete.Margin = new Padding(0, 0, 8, 6);
         _delete.Tone = FluentButton.ButtonTone.Danger;
         _delete.Cursor = Cursors.Hand;
         _delete.Click += OnDelete;
 
-        _export.Text = "导出清单";
+        _export.Text = L10n.T("导出清单", "Export");
         _export.Height = 32;
         _export.Margin = new Padding(0, 0, 8, 6);
         _export.Tone = FluentButton.ButtonTone.Neutral;
         _export.Click += OnExport;
 
-        _restore.Text = "从删除清单还原…";
+        _restore.Text = L10n.T("从删除清单还原…", "Restore from list…");
         _restore.Height = 32;
         _restore.Margin = new Padding(0, 0, 12, 6);
         _restore.Tone = FluentButton.ButtonTone.Neutral;
@@ -211,7 +211,7 @@ public sealed class CleanupPage : UserControl
         _riskFilter.Height = 32;
         _riskFilter.Margin = new Padding(0, 0, 8, 6);
         _riskFilter.DropDownStyle = ComboBoxStyle.DropDownList;
-        _riskFilter.Items.AddRange(new object[] { "全部风险", "安全", "低风险", "中风险", "高风险", "禁止删除" });
+        _riskFilter.Items.AddRange(new object[] { L10n.T("全部风险", "All risks"), L10n.T("安全", "Safe"), L10n.T("低风险", "Low"), L10n.T("中风险", "Medium"), L10n.T("高风险", "High"), L10n.T("禁止删除", "Protected") });
         _riskFilter.FitToContent();
         _riskFilter.SelectedIndex = 0;
         _riskFilter.SelectedIndexChanged += (_, _) => ApplyFilter();
@@ -220,11 +220,11 @@ public sealed class CleanupPage : UserControl
         _textFilter.Margin = new Padding(0, 0, 0, 6);
         _textFilter.Size = new Size(300, 32);
 
-        _pickFolder.Text = "浏览";
+        _pickFolder.Text = L10n.T("浏览", "Browse");
         _pickFolder.Height = 32;
         _pickFolder.Margin = new Padding(8, 0, 0, 6);
         _pickFolder.Click += (_, _) => PickFolder();
-        _textFilter.PlaceholderText = "按路径 / 分类过滤…";
+        _textFilter.PlaceholderText = L10n.T("按路径 / 分类过滤…", "Filter by path or category…");
         _textFilter.TextChanged += (_, _) =>
         {
             // Debounce: rebuilding a 130k-row filter on every keystroke freezes the UI.
@@ -256,8 +256,8 @@ public sealed class CleanupPage : UserControl
         _summary.Height = Ui.LineHeight(_shell.Theme.FontCaption, 12);
         _summary.TextAlign = ContentAlignment.MiddleLeft;
         _summary.AutoEllipsis = true;
-        Ui.SetSummary(_summary, "点“扫描全盘”开始分析",
-            "点击“扫描全盘”开始分析磁盘用途与清理建议（基于可配置 JSON 规则引擎与系统保护目录排查）");
+        Ui.SetSummary(_summary, L10n.T("点“扫描全盘”开始分析", "Choose Scan all to start"),
+            L10n.T("点击“扫描全盘”开始分析磁盘用途与清理建议（基于可配置 JSON 规则引擎与系统保护目录排查）", "Scan all checks files against your JSON rules and excludes protected system locations from deletion."));
         _summaryTip = Ui.UseFollowTip(_summary, () => _summary.Tag as string);
 
         _grid.Parent = this;
@@ -277,18 +277,18 @@ public sealed class CleanupPage : UserControl
         {
             CellTemplate = new CenteredCheckCell(),
             Name = "select",
-            HeaderText = "选",
+            HeaderText = L10n.T("选", "Pick"),
             FillWeight = 44,
             ReadOnly = false,
         };
         _grid.Columns.Add(select);
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "path", HeaderText = "路径", FillWeight = 400 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "category", HeaderText = "类别", FillWeight = 110 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "risk", HeaderText = "风险等级", FillWeight = 100 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "size", HeaderText = "大小", FillWeight = 100 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "modified", HeaderText = "修改时间", FillWeight = 160 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "advice", HeaderText = "清理建议", FillWeight = 200 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "rule", HeaderText = "命中规则", FillWeight = 150 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "path", HeaderText = L10n.T("路径", "Path"), FillWeight = 400 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "category", HeaderText = L10n.T("类别", "Category"), FillWeight = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "risk", HeaderText = L10n.T("风险等级", "Risk"), FillWeight = 100 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "size", HeaderText = L10n.T("大小", "Size"), FillWeight = 100 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "modified", HeaderText = L10n.T("修改时间", "Modified"), FillWeight = 160 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "advice", HeaderText = L10n.T("清理建议", "Advice"), FillWeight = 200 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "rule", HeaderText = L10n.T("命中规则", "Rule"), FillWeight = 150 });
         _selectColumnIndex = _grid.Columns.IndexOf(select);
 
         _grid.CellValueNeeded += OnCellValueNeeded;
@@ -309,8 +309,8 @@ public sealed class CleanupPage : UserControl
         _grid.CellPainting += PaintRiskBadge;
         _grid.CellContextMenuStripNeeded += (_, e) => e.ContextMenuStrip = RowMenu.Menu;
         _grid.EmptyIcon = AppIcon.Broom;
-        _grid.EmptyTitle = "尚未扫描";
-        _grid.EmptySubtitle = "点左上角“扫描全盘”开始分析：扫描只读，不会修改任何文件。";
+        _grid.EmptyTitle = L10n.T("尚未扫描", "Not scanned yet");
+        _grid.EmptySubtitle = L10n.T("点左上角“扫描全盘”开始分析：扫描只读，不会修改任何文件。", "Choose Scan all for a read-only scan. No files will change.");
 
         _gridCard.Dock = DockStyle.Fill;
         _gridCard.Padding = new Padding(1);
@@ -532,10 +532,10 @@ public sealed class CleanupPage : UserControl
         _cts = null;
         request.Cancel();
         SetBusy(false);
-        _grid.EmptyTitle = "扫描已停止";
-        _grid.EmptySubtitle = "点「扫描全盘」可重新分析。";
+        _grid.EmptyTitle = L10n.T("扫描已停止", "Scan stopped");
+        _grid.EmptySubtitle = L10n.T("点「扫描全盘」可重新分析。", "Choose Scan all to start again.");
         _grid.Invalidate();
-        Ui.SetSummary(_summary, "扫描已停止");
+        Ui.SetSummary(_summary, L10n.T("扫描已停止", "Scan stopped"));
     }
 
     private void OnScan(object? sender, EventArgs e)
@@ -544,7 +544,7 @@ public sealed class CleanupPage : UserControl
         if (_service.Engine.VolumeCount == 0)
         {
             if (_service.IsBusy && !_service.IndexLoaded) _waitingForIndex = true;
-            else Ui.ShowInfo(this, "索引为空，请先在托盘菜单或设置页“重建索引”。");
+            else Ui.ShowInfo(this, L10n.T("索引为空，请先在托盘菜单或设置页“重建索引”。", "The index is empty. Choose Rebuild index in Settings or from the tray menu."));
             return;
         }
 
@@ -561,14 +561,14 @@ public sealed class CleanupPage : UserControl
         _selectedCount = 0;
         _selectedBytes = 0;
         _allSelected = false;
-        _toggleSelect.Text = "全选";
+        _toggleSelect.Text = L10n.T("全选", "Select all");
 
         var progress = new Progress<double>(p =>
         {
             void UpdateProgress()
             {
                 if (_cts != request || token.IsCancellationRequested || IsDisposed || Disposing) return;
-                Ui.SetSummary(_summary, $"正在扫描… {p:0.0}%");
+                Ui.SetSummary(_summary, (L10n.IsEnglish ? $"Scanning… {p:0.0}%" : $"正在扫描… {p:0.0}%"));
                 Band.SetProgress(_bandOwner, p / 100d);
             }
             if (token.IsCancellationRequested || !IsHandleCreated) return;
@@ -583,7 +583,7 @@ public sealed class CleanupPage : UserControl
         int maxPerVolume = _config.EffectiveMaxResults;
         bool recent = _scope.SelectedIndex == 1;
         long minModified = recent ? DateTime.Now.AddDays(-7).ToFileTimeUtc() : 0;
-        Ui.SetSummary(_summary, recent ? "正在扫描近 7 天新增/修改的对象…" : "正在扫描全盘规则命中…");
+        Ui.SetSummary(_summary, recent ? L10n.T("正在扫描近 7 天新增/修改的对象…", "Checking files added or modified in the last 7 days…") : L10n.T("正在扫描全盘规则命中…", "Checking indexed files against cleanup rules…"));
 
         _ = Task.Run(() =>
         {
@@ -617,20 +617,20 @@ public sealed class CleanupPage : UserControl
                     if (_mode != CleanupMode.Rules) return;
                     if (error != null || rows == null || token.IsCancellationRequested)
                     {
-                        _grid.EmptyTitle = error == null ? "扫描已停止" : "扫描失败";
-                        _grid.EmptySubtitle = error ?? "点「扫描全盘」可重新分析。";
+                        _grid.EmptyTitle = error == null ? L10n.T("扫描已停止", "Scan stopped") : L10n.T("扫描失败", "Scan failed");
+                        _grid.EmptySubtitle = error ?? L10n.T("点「扫描全盘」可重新分析。", "Choose Scan all to start again.");
                         _grid.Invalidate();
-                        Ui.SetSummary(_summary, _grid.EmptyTitle, error == null ? null : "扫描失败：" + error);
+                        Ui.SetSummary(_summary, _grid.EmptyTitle, error == null ? null : L10n.T("扫描失败：", "Scan failed: ") + error);
                         return;
                     }
 
                     _allRows = rows;
                     LastScan = new CleanupScanSnapshot(rows.Count, bytes, DateTime.Now);
-                    string scopeLabel = recent ? "近 7 天" : "全部文件";
+                    string scopeLabel = recent ? L10n.T("近 7 天", "Last 7 days") : L10n.T("全部文件", "All files");
                     ApplyFilter();
                     if (_riskFilter.SelectedIndex <= 0 && string.IsNullOrWhiteSpace(_textFilter.Text))
-                        Ui.SetSummary(_summary, $"扫描完成：共 {rows.Count:N0} 条建议",
-                            $"扫描完成（{scopeLabel}）：共发现 {rows.Count:N0} 条建议");
+                        Ui.SetSummary(_summary, (L10n.IsEnglish ? $"Scan complete · {rows.Count:N0} suggestions" : $"扫描完成：共 {rows.Count:N0} 条建议"),
+                            (L10n.IsEnglish ? $"Scan complete ({scopeLabel}) · {rows.Count:N0} suggestions" : $"扫描完成（{scopeLabel}）：共发现 {rows.Count:N0} 条建议"));
                 }
             }
 
@@ -658,7 +658,7 @@ public sealed class CleanupPage : UserControl
         {
             using var dialog = new FolderBrowserDialog
             {
-                Description = "选择要清理的目录",
+                Description = L10n.T("选择要清理的目录", "Choose a folder to review"),
                 UseDescriptionForTitle = true,
                 ShowNewFolderButton = false,
             };
@@ -676,7 +676,7 @@ public sealed class CleanupPage : UserControl
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "选择文件夹失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("选择文件夹失败：", "Could not choose the folder: ") + ex.Message);
         }
     }
 
@@ -689,10 +689,10 @@ public sealed class CleanupPage : UserControl
         // Busy is shown by the result overlay, not a wait cursor; the page stays interactive.
         if (busy)
         {
-            _grid.EmptyTitle = "正在扫描…";
-            _grid.EmptySubtitle = "只读扫描，不会修改任何文件；结果会随扫描进度逐步出现。";
+            _grid.EmptyTitle = L10n.T("正在扫描…", "Scanning…");
+            _grid.EmptySubtitle = L10n.T("只读扫描，不会修改任何文件；结果会随扫描进度逐步出现。", "Results appear as the scan runs. No files will change.");
             _grid.Invalidate();
-            Band.Begin(_bandOwner, "正在分析磁盘用途…");
+            Band.Begin(_bandOwner, L10n.T("正在分析磁盘用途…", "Analyzing disk usage…"));
         }
         else
         {
@@ -720,8 +720,8 @@ public sealed class CleanupPage : UserControl
         {
             _rows = picked;
             RecomputeSelectionTotals();
-            _grid.EmptyTitle = _scannedOnce ? "没有符合条件的清理建议" : _ruleEmptyTitle;
-            _grid.EmptySubtitle = _scannedOnce ? "可以调整风险级别或筛选条件。" : _ruleEmptySubtitle;
+            _grid.EmptyTitle = _scannedOnce ? L10n.T("没有符合条件的清理建议", "No matching suggestions") : _ruleEmptyTitle;
+            _grid.EmptySubtitle = _scannedOnce ? L10n.T("可以调整风险级别或筛选条件。", "Try a different risk level or filter.") : _ruleEmptySubtitle;
             Ui.SetRowCount(_grid, Math.Min(_rows.Count, Ui.MaxDisplayRows));
             _grid.Invalidate();
             UpdateSummary();
@@ -768,7 +768,7 @@ public sealed class CleanupPage : UserControl
         }
 
         Band.ShowStop = false;
-        Band.Begin(_filterOwner, "正在过滤清单…");
+        Band.Begin(_filterOwner, L10n.T("正在过滤清单…", "Filtering…"));
         _ = Task.Run(() =>
         {
             List<CandidateVm>? picked = null;
@@ -784,7 +784,7 @@ public sealed class CleanupPage : UserControl
             {
                 if (generation != _filterGeneration || IsDisposed || Disposing) return;
                 _band?.End(_filterOwner);
-                if (picked == null) Ui.SetSummary(_summary, "筛选失败", "筛选失败：" + error);
+                if (picked == null) Ui.SetSummary(_summary, L10n.T("筛选失败", "Filter failed"), L10n.T("筛选失败：", "Filter failed: ") + error);
                 else Bind(picked);
             }
 
@@ -834,15 +834,15 @@ public sealed class CleanupPage : UserControl
     {
         int shown = Math.Min(_rows.Count, Ui.MaxDisplayRows);
         string more = _rows.Count > shown
-            ? $"，列表仅显示前 {shown:N0} 条（勾选/删除仍按完整清单统计；可用关键词或风险筛选缩小范围）"
+            ? (L10n.IsEnglish ? $". Showing the first {shown:N0}. Selection and removal apply to all matches. Narrow the list by keyword or risk" : $"，列表仅显示前 {shown:N0} 条（勾选/删除仍按完整清单统计；可用关键词或风险筛选缩小范围）")
             : string.Empty;
 
         // Only three key numbers here; totals and the display-limit explanation live in the tooltip.
         Ui.SetSummary(
             _summary,
-            $"共 {_rows.Count:N0} 条 · 已选 {_selectedCount:N0} 项 · 可释放 {Ui.FormatSize(_selectedBytes)}",
-            $"共 {_rows.Count:N0} 条建议（全盘 {_allRows.Count:N0} 条）{more} | 已勾选 {_selectedCount:N0} 项 | " +
-            $"可释放空间：{Ui.FormatSize(_selectedBytes)}");
+            (L10n.IsEnglish ? $"{_rows.Count:N0} items · {_selectedCount:N0} selected · {Ui.FormatSize(_selectedBytes)} reclaimable" : $"共 {_rows.Count:N0} 条 · 已选 {_selectedCount:N0} 项 · 可释放 {Ui.FormatSize(_selectedBytes)}"),
+            (L10n.IsEnglish ? $"{_rows.Count:N0} matches of {_allRows.Count:N0}{more} | Selected: {_selectedCount:N0} | " : $"共 {_rows.Count:N0} 条建议（全盘 {_allRows.Count:N0} 条）{more} | 已勾选 {_selectedCount:N0} 项 | ") +
+            (L10n.IsEnglish ? $"Reclaimable: {Ui.FormatSize(_selectedBytes)}" : $"可释放空间：{Ui.FormatSize(_selectedBytes)}"));
     }
 
     private void OnDelete(object? sender, EventArgs e)
@@ -851,12 +851,12 @@ public sealed class CleanupPage : UserControl
         var forbidden = _rows.Count(r => r.Selected && r.Suggestion.Protected);
         if (forbidden > 0)
         {
-            Ui.ShowError(this, $"有 {forbidden} 项位于系统保护目录（禁止删除），已自动跳过。");
+            Ui.ShowError(this, (L10n.IsEnglish ? $"Skipped {forbidden} items in protected system folders. They cannot be removed." : $"有 {forbidden} 项位于系统保护目录（禁止删除），已自动跳过。"));
         }
 
         if (selected.Count == 0)
         {
-            Ui.ShowInfo(this, "请先勾选要删除的项目（“删除到回收站”安全可恢复，不会永久删除）。");
+            Ui.ShowInfo(this, L10n.T("请先勾选要删除的项目（“删除到回收站”安全可恢复，不会永久删除）。", "Select items first. Move to Bin sends them to the Recycle Bin, not permanent deletion."));
             return;
         }
 
@@ -870,17 +870,17 @@ public sealed class CleanupPage : UserControl
         string manifest = string.Empty;
 
         // Recycle and index removal run on the thread pool; on the UI thread this froze the page for seconds.
-        Ui.RunBackground(this, Band, new object(), $"移入回收站（{paths.Count} 项）…", () =>
+        Ui.RunBackground(this, Band, new object(), (L10n.IsEnglish ? $"Moving {paths.Count} items to the Recycle Bin…" : $"移入回收站（{paths.Count} 项）…"), () =>
         {
             deleteResult = FileOps.RecycleToBin(paths);
-            manifest = deleteResult.Success ? _shell.WriteDeleteManifest(paths, "清理建议批量删除") : string.Empty;
-            _service.Operations.Record("批量删除到回收站", $"{paths.Count} 项",
+            manifest = deleteResult.Success ? _shell.WriteDeleteManifest(paths, L10n.T("清理建议批量删除", "Cleanup selection")) : string.Empty;
+            _service.Operations.Record(L10n.T("批量删除到回收站", "Move selection to Recycle Bin"), (L10n.IsEnglish ? $"{paths.Count} items" : $"{paths.Count} 项"),
                 deleteResult.Success ? "成功" : "部分失败",
-                (manifest.Length == 0 ? string.Empty : "清单：" + manifest + "；") + string.Join(" | ", deleteResult.Failed));
+                (manifest.Length == 0 ? string.Empty : L10n.T("清单：", "List: ") + manifest + L10n.T("；", "; ")) + string.Join(" | ", deleteResult.Failed));
 
             if (!deleteResult.Success)
             {
-                return "删除失败：" + deleteResult.Message;
+                return L10n.T("删除失败：", "Could not remove: ") + deleteResult.Message;
             }
 
             foreach (var row in selected)
@@ -888,14 +888,14 @@ public sealed class CleanupPage : UserControl
                 _service.Engine.RemoveUnder(row.Suggestion.Letter, row.Suggestion.Path);
             }
 
-            return $"已成功移入回收站 {paths.Count} 项";
+            return (L10n.IsEnglish ? $"Moved {paths.Count} items to the Recycle Bin" : $"已成功移入回收站 {paths.Count} 项");
         }, message =>
         {
             if (!deleteResult.Success)
             {
-                Ui.ShowError(this, "删除失败：" + deleteResult.Message + Environment.NewLine +
+                Ui.ShowError(this, L10n.T("删除失败：", "Could not remove: ") + deleteResult.Message + Environment.NewLine +
                                      string.Join(Environment.NewLine, deleteResult.Failed.Take(10)) + Environment.NewLine +
-                                     "这些项目已被保留，未做永久删除。");
+                                     L10n.T("这些项目已被保留，未做永久删除。", "These items were kept. Nothing was permanently deleted."));
                 return;
             }
 
@@ -905,15 +905,15 @@ public sealed class CleanupPage : UserControl
             Ui.SetSummary(_summary, message);
             // Success uses a toast; modals stay for errors and confirmations.
             string manifestPath = manifest;
-            _shell.ShowToast("已移入回收站",
-                $"已删除 {paths.Count} 项，可从回收站还原；清单已保存。",
-                "查看清单",
+            _shell.ShowToast(L10n.T("已移入回收站", "Moved to the Recycle Bin"),
+                (L10n.IsEnglish ? $"Moved {paths.Count} items to the Recycle Bin. The restore list has been saved." : $"已删除 {paths.Count} 项，可从回收站还原；清单已保存。"),
+                L10n.T("查看清单", "View list"),
                 () =>
                 {
                     OpResult open = FileOps.Open(manifestPath);
                     if (!open.Success)
                     {
-                        _shell.ShowToast("清单打开失败", open.Message, null, null,
+                        _shell.ShowToast(L10n.T("清单打开失败", "Could not open the list"), open.Message, null, null,
                             ToastWindow.ToastAccent.Danger, AppIcon.Warning);
                     }
                 },
@@ -925,7 +925,7 @@ public sealed class CleanupPage : UserControl
     {
         using var dialog = new SaveFileDialog
         {
-            Filter = "CSV 文件|*.csv|所有文件|*.*",
+            Filter = L10n.T("CSV 文件|*.csv|所有文件|*.*", "CSV files|*.csv|All files|*.*"),
             FileName = $"diskatlas-cleanup-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         };
@@ -933,18 +933,18 @@ public sealed class CleanupPage : UserControl
 
         try
         {
-            var lines = new List<string> { "路径,类别,风险,大小(字节),修改时间,建议,规则,是否受保护" };
+            var lines = new List<string> { L10n.T("路径,类别,风险,大小(字节),修改时间,建议,规则,是否受保护", "Path,Category,Risk,Size (bytes),Modified,Advice,Rule,Protected") };
             foreach (var row in _allRows)
             {
                 lines.Add($"\"{row.Path.Replace("\"", "\"\"")}\",{row.Category},\"{row.RiskLabel}\",{row.Suggestion.Size}," +
                           $"{row.Modified},\"{row.Advice.Replace("\"", "\"\"")}\",{row.Rule},{row.Suggestion.Protected}");
             }
             File.WriteAllLines(dialog.FileName, lines, System.Text.Encoding.UTF8);
-            Ui.SetSummary(_summary, "已导出", "已导出：" + dialog.FileName);
+            Ui.SetSummary(_summary, L10n.T("已导出", "Exported"), L10n.T("已导出：", "Exported: ") + dialog.FileName);
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "导出失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("导出失败：", "Could not export: ") + ex.Message);
         }
     }
 
@@ -1140,12 +1140,12 @@ public sealed class CleanupPage : UserControl
         }
 
         public string Path => Suggestion.Path;
-        public string Category => Suggestion.Category;
+        public string Category => RuleLabels.Display(Suggestion.Category);
         public string RiskLabel => RiskLevels.Label(Suggestion.Risk);
         public string Size => Suggestion.IsDirectory ? "—" : Ui.FormatSize(Suggestion.Size);
         public string Modified => Ui.FormatFileTime(Suggestion.Modified);
-        public string Advice => Suggestion.Advice;
-        public string Rule => Suggestion.Rule;
+        public string Advice => RuleLabels.Display(Suggestion.Advice);
+        public string Rule => RuleLabels.Display(Suggestion.Rule);
 
         public static CandidateVm From(CleanupSuggestion suggestion) => new() { Suggestion = suggestion };
     }

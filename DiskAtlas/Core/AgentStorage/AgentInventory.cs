@@ -8,24 +8,31 @@ internal enum AgentKind { Chat, Cache, Settings, Database, Log, Other }
 internal sealed record AgentFile(string Root, string Relative, string FullPath, long Size, DateTime Updated,
     DateTime Created, AgentKind Kind, bool Held = false)
 {
-    public string Category => Held ? "已暂存" : Kind switch
+    public string Category => Held ? L10n.T("已暂存", "Held files") : Kind switch
     {
-        AgentKind.Chat => "会话",
-        AgentKind.Cache => "缓存",
-        AgentKind.Settings => "配置与凭据",
-        AgentKind.Database => "数据库",
-        AgentKind.Log => "日志",
-        _ => "其他"
+        AgentKind.Chat => L10n.T("会话", "Chats"),
+        AgentKind.Cache => L10n.T("缓存", "Cache"),
+        AgentKind.Settings => L10n.T("配置与凭据", "Settings"),
+        AgentKind.Database => L10n.T("数据库", "Database"),
+        AgentKind.Log => L10n.T("日志", "Logs"),
+        _ => L10n.T("其他", "Other")
     };
 
-    public string Impact => Held ? "已移出原目录，仍占磁盘空间。可原位还原；要释放空间，请定位暂存文件后在资源管理器中处理。" : Kind switch
+    public string Impact => Held ? L10n.T("已移出原目录，仍占磁盘空间。可原位还原；要释放空间，请定位暂存文件后在资源管理器中处理。",
+        "Held files still take up space. Restore this file to its original folder or manage the held copy in File Explorer.") : Kind switch
     {
-        AgentKind.Chat => "移走可能导致历史记录无法打开、续聊或回退。不会同步清除云端或其他索引中的记录。",
-        AgentKind.Cache => "通常可重建。移走后可能重新下载或延长首次加载时间；不会按缓存规则处理会话。",
-        AgentKind.Settings => "可能保存账号、密钥、偏好或工具权限。移走可能导致退出登录或丢失配置，不读取内容。",
-        AgentKind.Database => "可能同时包含会话、索引与应用状态。请使用原应用管理，不直接编辑或移走。",
-        AgentKind.Log => "可能含诊断信息与上下文。故障排查时有用，请优先使用原应用的日志清理功能。",
-        _ => "可能包含工作区、附件、模型或其他应用数据。无法判断用途，不建议直接移走。"
+        AgentKind.Chat => L10n.T("移走可能导致历史记录无法打开、续聊或回退。不会同步清除云端或其他索引中的记录。",
+            "Moving a chat can prevent opening, resuming, or reverting its history. Cloud copies and other indexes are unaffected."),
+        AgentKind.Cache => L10n.T("通常可重建。移走后可能重新下载或延长首次加载时间；不会按缓存规则处理会话。",
+            "The app can usually rebuild this cache. Removing it may trigger a download or a slower first launch. Chats are handled separately."),
+        AgentKind.Settings => L10n.T("可能保存账号、密钥、偏好或工具权限。移走可能导致退出登录或丢失配置，不读取内容。",
+            "May contain accounts, keys, preferences, or tool permissions. Moving it can sign you out or reset settings. Its contents are not read."),
+        AgentKind.Database => L10n.T("可能同时包含会话、索引与应用状态。请使用原应用管理，不直接编辑或移走。",
+            "May store chats, indexes, and app state together. Manage it in the original app rather than editing or moving it."),
+        AgentKind.Log => L10n.T("可能含诊断信息与上下文。故障排查时有用，请优先使用原应用的日志清理功能。",
+            "May contain diagnostic details and context. Keep it for troubleshooting or use the app’s own log cleanup."),
+        _ => L10n.T("可能包含工作区、附件、模型或其他应用数据。无法判断用途，不建议直接移走。",
+            "May contain workspaces, attachments, models, or other app data. Its purpose is unclear, so leave it in place.")
     };
 }
 

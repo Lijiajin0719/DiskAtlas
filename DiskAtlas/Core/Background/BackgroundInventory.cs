@@ -17,7 +17,7 @@ internal static class BackgroundInventory
         var logins = ReadLogins(token, notices);
         var services = new List<BackgroundService>();
         try { ServiceInventory.Collect(services, token); }
-        catch (Win32Exception ex) { notices.Add($"服务清单不完整（{ex.NativeErrorCode}）"); }
+        catch (Win32Exception ex) { notices.Add((L10n.IsEnglish ? $"Incomplete service list ({ex.NativeErrorCode})" : $"服务清单不完整（{ex.NativeErrorCode}）")); }
         return new BackgroundSnapshot(processes, logins, services, notices);
     }
 
@@ -34,7 +34,7 @@ internal static class BackgroundInventory
                 }
                 return true;
             }, 0))
-            notices.Add("窗口状态不完整");
+            notices.Add(L10n.T("窗口状态不完整", "Some windows could not be checked"));
 
         long captured = DateTime.UtcNow.ToFileTimeUtc();
         using var snapshot = CreateToolhelp32Snapshot(2, 0);
@@ -65,7 +65,7 @@ internal static class BackgroundInventory
             result.Add(new BackgroundProcess(entry.Id, entry.ParentId, started, entry.Name, exe,
                 windows.Contains(entry.Id), working));
         } while (Process32NextW(snapshot, ref entry));
-        if (Marshal.GetLastWin32Error() != 18) notices.Add("部分进程未能枚举");
+        if (Marshal.GetLastWin32Error() != 18) notices.Add(L10n.T("部分进程未能枚举", "Some processes could not be listed"));
         return result;
     }
 
@@ -75,9 +75,9 @@ internal static class BackgroundInventory
         const string key = @"Software\Microsoft\Windows\CurrentVersion\Run";
         foreach (var (hive, view, source) in new[]
         {
-            (RegistryHive.CurrentUser, RegistryView.Registry64, "个人 · Run"),
-            (RegistryHive.LocalMachine, RegistryView.Registry64, "全局 · Run"),
-            (RegistryHive.LocalMachine, RegistryView.Registry32, "全局 · Run32")
+            (RegistryHive.CurrentUser, RegistryView.Registry64, L10n.T("个人 · Run", "User · Run")),
+            (RegistryHive.LocalMachine, RegistryView.Registry64, L10n.T("全局 · Run", "PC · Run")),
+            (RegistryHive.LocalMachine, RegistryView.Registry32, L10n.T("全局 · Run32", "PC · Run32"))
         })
         {
             try
@@ -94,12 +94,12 @@ internal static class BackgroundInventory
                 }
             }
             catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-            { notices.Add($"{source} 不完整"); }
+            { notices.Add((L10n.IsEnglish ? $"{source} list incomplete" : $"{source} 不完整")); }
         }
         foreach (var (folder, source) in new[]
         {
-            (Environment.SpecialFolder.Startup, "个人 · 启动目录"),
-            (Environment.SpecialFolder.CommonStartup, "全局 · 启动目录")
+            (Environment.SpecialFolder.Startup, L10n.T("个人 · 启动目录", "User · Startup")),
+            (Environment.SpecialFolder.CommonStartup, L10n.T("全局 · 启动目录", "PC · Startup"))
         })
         {
             try
@@ -116,7 +116,7 @@ internal static class BackgroundInventory
                 }
             }
             catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-            { notices.Add($"{source} 不完整"); }
+            { notices.Add((L10n.IsEnglish ? $"{source} list incomplete" : $"{source} 不完整")); }
         }
         return result;
     }

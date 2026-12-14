@@ -191,7 +191,7 @@ public sealed class QuickLookOverlay : DeskDialog
         var subtitle = Line("PreviewPath", Path.GetDirectoryName(_path) ?? "", theme.FontCaption, theme.TextMuted);
         var close = new FluentButton
         {
-            Name = "PreviewClose", Text = "关闭", Parent = footer, AutoFit = false
+            Name = "PreviewClose", Text = L10n.T("关闭", "Close"), Parent = footer, AutoFit = false
         };
         DialogStyle.Command(close);
         close.Click += (_, _) => CloseAndReturn();
@@ -207,8 +207,8 @@ public sealed class QuickLookOverlay : DeskDialog
             line.Parent = footer;
         }
         _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
-        _statusLabel.Text = "正在读取…";
-        _hintLabel.Text = "Esc / 空格 关闭";
+        _statusLabel.Text = L10n.T("正在读取…", "Reading…");
+        _hintLabel.Text = L10n.T("Esc / 空格 关闭", "Esc / Space to close");
         _hintLabel.TextAlign = ContentAlignment.MiddleRight;
 
         void Arrange()
@@ -390,7 +390,7 @@ public sealed class QuickLookOverlay : DeskDialog
 
         if (Directory.Exists(path))
         {
-            return PreviewContent.AsText("文件夹", DescribeDirectory(path));
+            return PreviewContent.AsText(L10n.T("文件夹", "Folder"), DescribeDirectory(path));
         }
 
         string ext = Path.GetExtension(path).ToLowerInvariant();
@@ -419,11 +419,11 @@ public sealed class QuickLookOverlay : DeskDialog
         {
             int files = Directory.EnumerateFiles(path).Take(200).Count();
             int dirs = Directory.EnumerateDirectories(path).Take(200).Count();
-            return $"这是一个文件夹：直接子项约 {files} 个文件、{dirs} 个文件夹。\n\n双击结果可以进入所在位置。";
+            return (L10n.IsEnglish ? $"This folder contains about {files} files and {dirs} subfolders.\n\nDouble-click the result to open its location." : $"这是一个文件夹：直接子项约 {files} 个文件、{dirs} 个文件夹。\n\n双击结果可以进入所在位置。");
         }
         catch (Exception ex)
         {
-            return "无法读取文件夹内容：" + ex.Message;
+            return L10n.T("无法读取文件夹内容：", "Could not read the folder: ") + ex.Message;
         }
     }
 
@@ -528,7 +528,7 @@ public sealed class QuickLookOverlay : DeskDialog
     private static PreviewContent LoadPortableExecutable(string path, long length)
     {
         var lines = new List<string>();
-        string machine = "未知";
+        string machine = L10n.T("未知", "Unknown");
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -567,11 +567,11 @@ public sealed class QuickLookOverlay : DeskDialog
             // Native binaries carry no managed metadata; a missing version is expected.
         }
 
-        lines.Add($"架构：{machine}");
-        lines.Add($"大小：{Ui.FormatSize(length)}");
-        lines.Add($"托管版本：{version}");
-        lines.Add($"扩展名：{Path.GetExtension(path)}");
-        return PreviewContent.AsText("可执行文件", string.Join(Environment.NewLine, lines));
+        lines.Add((L10n.IsEnglish ? $"Architecture: {machine}" : $"架构：{machine}"));
+        lines.Add((L10n.IsEnglish ? $"Size: {Ui.FormatSize(length)}" : $"大小：{Ui.FormatSize(length)}"));
+        lines.Add((L10n.IsEnglish ? $"Managed version: {version}" : $"托管版本：{version}"));
+        lines.Add((L10n.IsEnglish ? $"Extension: {Path.GetExtension(path)}" : $"扩展名：{Path.GetExtension(path)}"));
+        return PreviewContent.AsText(L10n.T("可执行文件", "Executable"), string.Join(Environment.NewLine, lines));
     }
 
     private static string ReadText(string path, CancellationToken token)
@@ -706,12 +706,12 @@ public sealed class QuickLookOverlay : DeskDialog
             _statusLabel.Text = content.Caption;
             if (content.Kind is not (PreviewKind.Image or PreviewKind.Archive))
             {
-                _hintLabel.Text = "Esc / 空格 关闭";
+                _hintLabel.Text = L10n.T("Esc / 空格 关闭", "Esc / Space to close");
             }
         }
         catch (Exception ex)
         {
-            _statusLabel.Text = "预览失败：" + ex.Message;
+            _statusLabel.Text = L10n.T("预览失败：", "Preview failed: ") + ex.Message;
         }
         finally
         {
@@ -798,7 +798,7 @@ public sealed class QuickLookOverlay : DeskDialog
 
         if (truncated)
         {
-            builder.Append($"…（仅预览前 {MaxHighlightLines} 行，完整内容请用编辑器打开）");
+            builder.Append((L10n.IsEnglish ? $"… (first {MaxHighlightLines} lines only; open in an editor to read the rest)" : $"…（仅预览前 {MaxHighlightLines} 行，完整内容请用编辑器打开）"));
         }
 
         box.Text = builder.ToString();
@@ -917,12 +917,12 @@ public sealed class QuickLookOverlay : DeskDialog
         };
         canvas.ZoomChanged += (scale, fit) =>
         {
-            _hintLabel.Text = "滚轮缩放　·　双击切换　·　Esc 关闭";
+            _hintLabel.Text = L10n.T("滚轮缩放　·　双击切换　·　Esc 关闭", "Wheel to zoom · Double-click to toggle · Esc to close");
         };
         canvas.ResetZoom();
 
         _body.Controls.Add(canvas);
-        _hintLabel.Text = "滚轮缩放　·　双击切换　·　Esc 关闭";
+        _hintLabel.Text = L10n.T("滚轮缩放　·　双击切换　·　Esc 关闭", "Wheel to zoom · Double-click to toggle · Esc to close");
     }
 
     private void RenderArchive(PreviewContent content)
@@ -931,8 +931,8 @@ public sealed class QuickLookOverlay : DeskDialog
         _body.Padding = new Padding(D(16), D(12), D(16), D(12));
         var grid = new BufferedGrid { Name = "PreviewArchive", Dock = DockStyle.Fill, TabStop = true };
         _body.Controls.Add(grid);
-        var name = new DataGridViewTextBoxColumn { Name = "entry", HeaderText = "名称", Width = D(520) };
-        var size = new DataGridViewTextBoxColumn { Name = "size", HeaderText = "大小", Width = D(128) };
+        var name = new DataGridViewTextBoxColumn { Name = "entry", HeaderText = L10n.T("名称", "Name"), Width = D(520) };
+        var size = new DataGridViewTextBoxColumn { Name = "size", HeaderText = L10n.T("大小", "Size"), Width = D(128) };
         grid.Columns.AddRange(name, size);
         Ui.StyleGrid(grid, theme);
         grid.AlternatingRowsDefaultCellStyle.Alignment = DataGridViewContentAlignment.NotSet;
@@ -949,8 +949,8 @@ public sealed class QuickLookOverlay : DeskDialog
             e.Value = e.ColumnIndex == 0 ? entry.Name : entry.IsDir ? "—" : Ui.FormatSize(entry.Size);
         };
         grid.RowCount = content.Archive.Count;
-        grid.AccessibleName = "压缩包目录";
-        _hintLabel.Text = content.Archive.Count >= 500 ? "显示前 500 项 · Esc 关闭" : "Esc / 空格 关闭";
+        grid.AccessibleName = L10n.T("压缩包目录", "Archive contents");
+        _hintLabel.Text = content.Archive.Count >= 500 ? L10n.T("显示前 500 项 · Esc 关闭", "First 500 entries · Esc to close") : L10n.T("Esc / 空格 关闭", "Esc / Space to close");
     }
 
     private void RenderHex(PreviewContent content)
@@ -1302,7 +1302,7 @@ public sealed class QuickLookOverlay : DeskDialog
 
         private void DrawZoomBadge(Graphics g, Theme theme)
         {
-            string text = _fitMode ? "适应窗口" : $"{Scale * 100:0}%";
+            string text = _fitMode ? L10n.T("适应窗口", "Fit to window") : $"{Scale * 100:0}%";
             var font = theme.FontMicro;
             var size = g.MeasureString(text, font);
             int w = (int)Math.Ceiling(size.Width) + LogicalToDeviceUnits(18);
@@ -1345,7 +1345,7 @@ public sealed class QuickLookOverlay : DeskDialog
             Kind = PreviewKind.Text,
             Subtitle = extension,
             Text = text,
-            Caption = $"{text.Length:N0} 字符　·　{(text.Length >= TextLimit ? "仅预览前 64 KB" : "完整内容")}",
+            Caption = (L10n.IsEnglish ? $"{text.Length:N0} characters · {(text.Length >= TextLimit ? "first 64 KB only" : "full content")}" : $"{text.Length:N0} 字符　·　{(text.Length >= TextLimit ? "仅预览前 64 KB" : "完整内容")}"),
         };
 
         public static PreviewContent AsImage(Image image, Stream stream, string caption) => new()
@@ -1360,22 +1360,22 @@ public sealed class QuickLookOverlay : DeskDialog
         {
             Kind = PreviewKind.Archive,
             Archive = entries,
-            Caption = $"共 {entries.Count} 项　·　只读目录，不解压",
+            Caption = (L10n.IsEnglish ? $"{entries.Count} entries · Read-only listing; nothing is extracted" : $"共 {entries.Count} 项　·　只读目录，不解压"),
         };
 
         public static PreviewContent AsHex(byte[] bytes, long length) => new()
         {
             Kind = PreviewKind.Hex,
             Bytes = bytes,
-            Caption = $"二进制文件　·　{Ui.FormatSize(length)}　·　显示前 {bytes.Length:N0} 字节",
+            Caption = (L10n.IsEnglish ? $"Binary file · {Ui.FormatSize(length)} · First {bytes.Length:N0} bytes" : $"二进制文件　·　{Ui.FormatSize(length)}　·　显示前 {bytes.Length:N0} 字节"),
         };
 
         public static PreviewContent Fail(string message) => new()
         {
             Kind = PreviewKind.Text,
             Subtitle = string.Empty,
-            Text = "无法预览：" + message,
-            Caption = "读取失败",
+            Text = L10n.T("无法预览：", "Preview unavailable: ") + message,
+            Caption = L10n.T("读取失败", "Read failed"),
         };
     }
 }

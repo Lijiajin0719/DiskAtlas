@@ -80,7 +80,7 @@ public static class OrphanDetector
 
         if (candidates.Count == 0)
         {
-            result.Note = "索引里没有找到 Program Files / ProgramData / 用户 AppData 下的一级目录（索引可能未建立或受限模式）";
+            result.Note = L10n.T("索引里没有找到 Program Files / ProgramData / 用户 AppData 下的一级目录（索引可能未建立或受限模式）", "No top-level folders were found in Program Files, ProgramData or AppData. The index may be missing or restricted.");
             return result;
         }
 
@@ -130,19 +130,19 @@ public static class OrphanDetector
                 ClosestApp = string.Empty,
             };
 
-            candidate.Evidence.Add($"未在注册表卸载列表中找到匹配项（已扫描 {apps.Count} 个已安装程序）");
+            candidate.Evidence.Add((L10n.IsEnglish ? $"No matching uninstall entry among {apps.Count} installed apps" : $"未在注册表卸载列表中找到匹配项（已扫描 {apps.Count} 个已安装程序）"));
             if (hasShortcut)
             {
-                candidate.Evidence.Add("开始菜单里有名称相近的快捷方式（可能是免安装/绿色软件，也可能是残留）");
+                candidate.Evidence.Add(L10n.T("开始菜单里有名称相近的快捷方式（可能是免安装/绿色软件，也可能是残留）", "Similar Start menu shortcut found. It could belong to a portable app or be a leftover."));
             }
             else
             {
-                candidate.Evidence.Add("开始菜单里没有名称相近的快捷方式");
+                candidate.Evidence.Add(L10n.T("开始菜单里没有名称相近的快捷方式", "No similar Start menu shortcut"));
             }
-            candidate.Evidence.Add($"目录最后修改于 {modified:yyyy-MM-dd}（{(int)ageDays} 天前）");
+            candidate.Evidence.Add((L10n.IsEnglish ? $"Folder last modified {modified:yyyy-MM-dd} ({(int)ageDays} days ago)" : $"目录最后修改于 {modified:yyyy-MM-dd}（{(int)ageDays} 天前）"));
             if (normalizedRoots.Any(root => normalizedPath.StartsWith(root, StringComparison.OrdinalIgnoreCase)))
             {
-                candidate.Evidence.Add("目录位于常见的程序安装根目录下");
+                candidate.Evidence.Add(L10n.T("目录位于常见的程序安装根目录下", "Folder is under a common installation directory"));
             }
 
             if (!hasShortcut && ageDays > 365)
@@ -315,7 +315,7 @@ public static class OrphanDetector
             }
             catch (Exception ex)
             {
-                result.Note = AppendNote(result.Note, $"读取注册表 {hive}\\{subKey} 失败：{ex.Message}");
+                result.Note = AppendNote(result.Note, (L10n.IsEnglish ? $"Could not read registry key {hive}\\{subKey}: {ex.Message}" : $"读取注册表 {hive}\\{subKey} 失败：{ex.Message}"));
             }
         }
 
@@ -360,7 +360,7 @@ public static class OrphanDetector
             }
             catch (Exception ex)
             {
-                result.Note = AppendNote(result.Note, "枚举开始菜单快捷方式失败：" + ex.Message);
+                result.Note = AppendNote(result.Note, L10n.T("枚举开始菜单快捷方式失败：", "Could not list Start menu shortcuts: ") + ex.Message);
             }
         }
 
@@ -573,5 +573,5 @@ public static class OrphanDetector
     };
 
     private static string AppendNote(string note, string line) =>
-        note.Length == 0 ? line : note + "；" + line;
+        note.Length == 0 ? line : note + L10n.T("；", "; ") + line;
 }

@@ -89,12 +89,12 @@ public static class DataDirMigrator
 
         if (string.IsNullOrWhiteSpace(target))
         {
-            return "请选择一个目录。";
+            return L10n.T("请选择一个目录。", "Choose a folder.");
         }
 
         if (!Path.IsPathRooted(target))
         {
-            return "数据目录必须是绝对路径。";
+            return L10n.T("数据目录必须是绝对路径。", "The data folder must be an absolute path.");
         }
 
         string from = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
@@ -105,22 +105,22 @@ public static class DataDirMigrator
         }
         catch (Exception ex)
         {
-            return $"目录路径无效：{ex.Message}";
+            return (L10n.IsEnglish ? $"Invalid folder path: {ex.Message}" : $"目录路径无效：{ex.Message}");
         }
 
         if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
-            return "与当前数据目录相同，无需更改。";
+            return L10n.T("与当前数据目录相同，无需更改。", "This is the current data folder. No change is needed.");
         }
 
         if (IsInside(to, from))
         {
-            return "不能选择当前数据目录内部的文件夹。";
+            return L10n.T("不能选择当前数据目录内部的文件夹。", "Choose a folder outside the current data folder.");
         }
 
         if (IsInside(from, to))
         {
-            return "不能选择当前数据目录的上级目录。";
+            return L10n.T("不能选择当前数据目录的上级目录。", "Do not choose a parent of the current data folder.");
         }
 
         try
@@ -129,12 +129,12 @@ public static class DataDirMigrator
         }
         catch (Exception ex)
         {
-            return $"无法创建该目录：{ex.Message}";
+            return (L10n.IsEnglish ? $"Could not create the folder: {ex.Message}" : $"无法创建该目录：{ex.Message}");
         }
 
         if (!IsWritableDirectory(to))
         {
-            return "该目录不可写。";
+            return L10n.T("该目录不可写。", "The folder is not writable.");
         }
 
         try
@@ -225,7 +225,7 @@ public static class DataDirMigrator
                     long actual = new FileInfo(temp).Length;
                     if (expected != actual)
                     {
-                        throw new IOException($"复制校验失败：{relative}");
+                        throw new IOException((L10n.IsEnglish ? $"Copy verification failed: {relative}" : $"复制校验失败：{relative}"));
                     }
 
                     File.Move(temp, to, overwrite: true);

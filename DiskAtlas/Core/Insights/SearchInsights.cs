@@ -27,33 +27,33 @@ public static class SearchInsights
     {
         if (report.Scanned <= 0)
         {
-            return "未扫描任何节点（索引可能尚未加载）";
+            return L10n.T("未扫描任何节点（索引可能尚未加载）", "No nodes scanned. The index may not be ready.");
         }
 
         string speed = report.ElapsedMs <= 0
-            ? "小于 1ms"
+            ? L10n.T("小于 1ms", "Under 1 ms")
             : $"{report.ElapsedMs}ms";
 
-        string verdict = $"扫描 {report.Scanned:N0} 个节点，用时 {speed}，命中 {report.Hits:N0} 项";
+        string verdict = (L10n.IsEnglish ? $"{report.Scanned:N0} nodes scanned in {speed} · {report.Hits:N0} matches" : $"扫描 {report.Scanned:N0} 个节点，用时 {speed}，命中 {report.Hits:N0} 项");
 
         var notes = new List<string>();
 
         if (report.NanosPerNode > 120)
         {
-            notes.Add("单节点耗时偏高，通常是模糊匹配(~)或正则拖慢的");
+            notes.Add(L10n.T("单节点耗时偏高，通常是模糊匹配(~)或正则拖慢的", "Fuzzy search (~) or regex may be slowing the scan."));
         }
 
         if (report.Truncated)
         {
-            notes.Add($"已达上限 {report.MaxResults:N0}，结果被截断");
+            notes.Add((L10n.IsEnglish ? $"Showing the first {report.MaxResults:N0} results" : $"已达上限 {report.MaxResults:N0}，结果被截断"));
         }
 
         if (report.Scanned > 3_000_000 && report.ElapsedMs > 300)
         {
-            notes.Add("全量扫描，建议加扩展名或路径条件缩小范围");
+            notes.Add(L10n.T("全量扫描，建议加扩展名或路径条件缩小范围", "Full scan. Narrow the search by extension or path."));
         }
 
-        return notes.Count == 0 ? verdict : verdict + "；" + string.Join("；", notes);
+        return notes.Count == 0 ? verdict : verdict + L10n.T("；", "; ") + string.Join(L10n.T("；", "; "), notes);
     }
 
 
@@ -168,13 +168,13 @@ public static class SearchInsights
     {
         var parts = new List<string>(3);
 
-        if ((reason & MatchReason.FileName) != 0) parts.Add("文件名命中");
-        if ((reason & MatchReason.PathSegment) != 0) parts.Add("路径段命中");
-        if ((reason & MatchReason.Wildcard) != 0) parts.Add("通配符命中");
-        if ((reason & MatchReason.Fuzzy) != 0) parts.Add("模糊匹配");
-        if ((reason & MatchReason.Recent) != 0) parts.Add("最近修改");
+        if ((reason & MatchReason.FileName) != 0) parts.Add(L10n.T("文件名命中", "File name"));
+        if ((reason & MatchReason.PathSegment) != 0) parts.Add(L10n.T("路径段命中", "Path segment"));
+        if ((reason & MatchReason.Wildcard) != 0) parts.Add(L10n.T("通配符命中", "Wildcard"));
+        if ((reason & MatchReason.Fuzzy) != 0) parts.Add(L10n.T("模糊匹配", "Fuzzy match"));
+        if ((reason & MatchReason.Recent) != 0) parts.Add(L10n.T("最近修改", "Recently modified"));
 
-        return parts.Count == 0 ? "条件过滤命中" : string.Join(" · ", parts);
+        return parts.Count == 0 ? L10n.T("条件过滤命中", "Filter match") : string.Join(" · ", parts);
     }
 
 

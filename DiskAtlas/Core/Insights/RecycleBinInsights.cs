@@ -48,12 +48,12 @@ public static class RecycleBinInsights
 {
     private static readonly string[] SizeBucketLabels =
     {
-        "< 1 MB", "1 - 10 MB", "10 - 100 MB", "100 MB - 1 GB", "≥ 1 GB", "未知",
+        "< 1 MB", "1 - 10 MB", "10 - 100 MB", "100 MB - 1 GB", "≥ 1 GB", L10n.T("未知", "Unknown"),
     };
 
     public static readonly string[] AgeBucketLabels =
     {
-        "本周内", "7 - 30 天", "30 - 90 天", "90 天以上", "时间未知",
+        L10n.T("本周内", "This week"), L10n.T("7 - 30 天", "7–30 days"), L10n.T("30 - 90 天", "30–90 days"), L10n.T("90 天以上", "90+ days"), L10n.T("时间未知", "Unknown date"),
     };
 
     public const int MaxTrackedEntries = 20_000;
@@ -73,7 +73,7 @@ public static class RecycleBinInsights
         }
         catch (Exception ex)
         {
-            summary.Note = "枚举回收站失败：" + ex.Message;
+            summary.Note = L10n.T("枚举回收站失败：", "Could not list Recycle Bin items: ") + ex.Message;
             return summary;
         }
 
@@ -101,15 +101,15 @@ public static class RecycleBinInsights
             summary.TotalBytes += bytes;
 
             string month = entry.DeletedAtUtc == DateTime.MinValue
-                ? "未知"
+                ? L10n.T("未知", "Unknown")
                 : entry.DeletedAtUtc.ToLocalTime().ToString("yyyy-MM");
             Add(months, month, bytes);
 
             string directory = DirectoryOf(entry.OriginalPath);
             // Unknown origins still count, or the breakdown would not add up to the total.
-            Add(directories, directory.Length > 0 ? directory : "（原目录未知）", bytes);
+            Add(directories, directory.Length > 0 ? directory : L10n.T("（原目录未知）", "(Original folder unknown)"), bytes);
 
-            Add(sids, string.IsNullOrEmpty(entry.Sid) ? "(未知)" : entry.Sid, bytes);
+            Add(sids, string.IsNullOrEmpty(entry.Sid) ? L10n.T("(未知)", "(Unknown)") : entry.Sid, bytes);
 
             int bucket = SizeBucketOf(bytes);
             sizes[bucket].Count++;
@@ -136,13 +136,13 @@ public static class RecycleBinInsights
 
         if (summary.EntriesTruncated)
         {
-            summary.Note = (summary.Note.Length > 0 ? summary.Note + "；" : string.Empty) +
-                           $"明细只跟踪前 {MaxTrackedEntries:N0} 项（分档统计仍按全部 {summary.TotalCount:N0} 项计算），" +
-                           "因此本页不提供按明细的批量清理";
+            summary.Note = (summary.Note.Length > 0 ? summary.Note + L10n.T("；", "; ") : string.Empty) +
+                           (L10n.IsEnglish ? $"Details cover only the first {MaxTrackedEntries:N0} items. Totals include all {summary.TotalCount:N0}. " : $"明细只跟踪前 {MaxTrackedEntries:N0} 项（分档统计仍按全部 {summary.TotalCount:N0} 项计算），") +
+                           L10n.T("因此本页不提供按明细的批量清理", "Bulk cleanup from these details is disabled.");
         }
 
         summary.ByMonth.AddRange(months.Values
-            .OrderBy(bucket => bucket.Label == "未知" ? 1 : 0)
+            .OrderBy(bucket => bucket.Label == L10n.T("未知", "Unknown") ? 1 : 0)
             .ThenBy(bucket => bucket.Label, StringComparer.Ordinal));
         summary.TopDirectories.AddRange(directories.Values
             .OrderByDescending(bucket => bucket.Bytes)

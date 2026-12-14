@@ -344,7 +344,7 @@ public sealed class WatchService
             }
             catch (Exception ex)
             {
-                Log.Current.Warn("目录监控命中回调失败：" + ex.Message);
+                Log.Current.Warn(L10n.T("目录监控命中回调失败：", "Watch notification failed: ") + ex.Message);
             }
         }
     }
@@ -549,7 +549,7 @@ public sealed class WatchService
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("读取目录监控配置失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("读取目录监控配置失败：", "Could not load folder watches: ") + ex.Message);
         }
     }
 
@@ -577,7 +577,7 @@ public sealed class WatchService
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("保存目录监控配置失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("保存目录监控配置失败：", "Could not save folder watches: ") + ex.Message);
         }
         finally
         {

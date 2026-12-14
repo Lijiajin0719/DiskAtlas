@@ -21,12 +21,13 @@ public static class LockFinder
             {
                 if (IsService && !string.IsNullOrWhiteSpace(ServiceName))
                 {
-                    return $"{AppName}（服务 {ServiceName}，PID {ProcessId}）";
+                    return L10n.IsEnglish ? $"{AppName} (service {ServiceName}, PID {ProcessId})" :
+                        $"{AppName}（服务 {ServiceName}，PID {ProcessId}）";
                 }
 
                 return string.IsNullOrWhiteSpace(AppName)
                     ? $"PID {ProcessId}"
-                    : $"{AppName}（PID {ProcessId}）";
+                    : L10n.IsEnglish ? $"{AppName} (PID {ProcessId})" : $"{AppName}（PID {ProcessId}）";
             }
         }
     }
@@ -113,7 +114,8 @@ public static class LockFinder
             return null;
         }
 
-        return "被 " + string.Join("、", owners.Select(o => o.Display)) + " 占用";
+        var names = owners.Select(o => o.Display);
+        return L10n.IsEnglish ? "In use by " + string.Join(", ", names) : "被 " + string.Join("、", names) + " 占用";
     }
 
     private enum RM_APP_TYPE

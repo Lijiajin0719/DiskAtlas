@@ -103,14 +103,15 @@ internal sealed class AgentDiscovery(string[] roots, string home, string roaming
                     var folder = Path.TrimEndingDirectorySeparator(location);
                     if (OrdinaryFolder(folder) && !data.Contains(folder, Names) &&
                         OrdinaryFolder(Path.Combine(folder, product.Id == "codex" ? "sessions" : "projects")))
-                        result.Add(new(product.Id, product.Label + " · 自定义", exe, [folder], true));
+                        result.Add(new(product.Id, product.Label + L10n.T(" · 自定义", " · Custom"), exe, [folder], true));
                 }
             }
             if (product.Id is "workbuddy-ai" or "trae-cn" && AgentFileAccess.DefaultVault() is { } vault && InScope(vault))
             {
                 string oldId = product.Id == "workbuddy-ai" ? "workbuddy" : "trae";
                 string[] held = data.Where(path => OrdinaryFolder(AgentInventory.Vault(oldId, path, vault))).ToArray();
-                if (held.Length != 0) result.Add(new(oldId, product.Label + " · 原版暂存", exe, held) { LegacyVaultOnly = true });
+                if (held.Length != 0) result.Add(new(oldId, product.Label + L10n.T(" · 原版暂存",
+                    " · Legacy holds"), exe, held) { LegacyVaultOnly = true });
             }
         }
 

@@ -17,19 +17,19 @@ internal sealed class AgentFileAccess(string? vaultBase, Func<AgentProfile, bool
 
     internal static string Restriction(AgentProfile agent, AgentFile file, string? vault)
     {
-        if (agent.ReadOnly || agent.Candidate || agent.LegacyVaultOnly && !file.Held) return "此目录仅供查看。";
-        if (!AgentInventory.Eligible(agent.Id, file)) return "仅查看，请在原应用内管理。";
+        if (agent.ReadOnly || agent.Candidate || agent.LegacyVaultOnly && !file.Held) return L10n.T("此目录仅供查看。", "This folder is read-only.");
+        if (!AgentInventory.Eligible(agent.Id, file)) return L10n.T("仅查看，请在原应用内管理。", "Read-only. Manage this in the original app.");
         if (vault == null || !string.Equals(Path.GetPathRoot(vault), Path.GetPathRoot(file.Root),
-                StringComparison.OrdinalIgnoreCase)) return "仅支持同一磁盘内的可还原移动。";
+                StringComparison.OrdinalIgnoreCase)) return L10n.T("仅支持同一磁盘内的可还原移动。", "Reversible moves require the same drive.");
         if (!file.Held && file.Updated >= DateTime.UtcNow.AddHours(-24))
-            return "过去 24 小时仍有更新，暂不移走。";
+            return L10n.T("过去 24 小时仍有更新，暂不移走。", "Updated in the last 24 hours. Leave it in place.");
         return "";
     }
 
     internal AgentTranscript Preview(AgentProfile agent, AgentFile file, CancellationToken token)
     {
         if (file.Kind != AgentKind.Chat || AgentInventory.Classify(agent.Id, file.Relative) != AgentKind.Chat)
-            throw new IOException("只支持已识别的明文会话。");
+            throw new IOException(L10n.T("只支持已识别的明文会话。", "Only recognized plain-text chats are supported."));
         using var lease = new Lease();
         using var handle = Open(agent, file, lease, false, out _);
         using var stream = new FileStream(handle, FileAccess.Read);
@@ -46,7 +46,7 @@ internal sealed class AgentFileAccess(string? vaultBase, Func<AgentProfile, bool
         {
             using var stream = new FileStream(handle, FileAccess.Read);
             if (AgentTranscript.Parse(agent.Id, file.Relative, stream, token).Messages == 0)
-                throw new IOException("未识别到可读的对话内容，已保留原文件。");
+                throw new IOException(L10n.T("未识别到可读的对话内容，已保留原文件。", "No readable chat text found. The original file was kept."));
         }
         return new(agent, file, target, info.Volume, info.Id);
     }
@@ -60,7 +60,7 @@ internal sealed class AgentFileAccess(string? vaultBase, Func<AgentProfile, bool
         if (volume != info.Volume || id != info.Id) throw Changed();
         lease.PinParents(target, create: !file.Held);
         if (File.Exists(target) || Directory.Exists(target))
-            throw new IOException("目标位置已有同名文件，未覆盖。");
+            throw new IOException(L10n.T("目标位置已有同名文件，未覆盖。", "A file with this name already exists. Nothing was overwritten."));
 
         // FILE_RENAME_INFO, zeroed ReplaceIfExists and RootDirectory.
         var name = Encoding.Unicode.GetBytes(@"\\?\" + target);
@@ -69,7 +69,9 @@ internal sealed class AgentFileAccess(string? vaultBase, Func<AgentProfile, bool
         BitConverter.TryWriteBytes(data.AsSpan(offset), name.Length);
         name.CopyTo(data, offset + 4);
         if (!SetFileInformationByHandle(handle, 3, data, (uint)data.Length))
-            throw new IOException($"移动失败（Windows {Marshal.GetLastWin32Error()}）。请检查权限、路径和同名文件。");
+            throw new IOException(L10n.IsEnglish
+                ? $"Move failed (Windows error {Marshal.GetLastWin32Error()}). Check permissions, the path, and file name conflicts."
+                : $"移动失败（Windows {Marshal.GetLastWin32Error()}）。请检查权限、路径和同名文件。");
     }
 
     internal void DeleteHeldCache(Ticket ticket)
@@ -82,14 +84,17 @@ internal sealed class AgentFileAccess(string? vaultBase, Func<AgentProfile, bool
         if (volume != info.Volume || id != info.Id) throw Changed();
         // FileDispositionInfo marks this open file, not a path that could be replaced.
         if (!SetFileInformationByHandle(handle, 4, [1, 0, 0, 0], 4))
-            throw new IOException($"删除失败（Windows {Marshal.GetLastWin32Error()}）。请检查文件权限。");
+            throw new IOException(L10n.IsEnglish
+                ? $"Delete failed (Windows error {Marshal.GetLastWin32Error()}). Check file permissions."
+                : $"删除失败（Windows {Marshal.GetLastWin32Error()}）。请检查文件权限。");
     }
 
     private string CheckAction(AgentProfile agent, AgentFile file)
     {
         string reason = Restriction(agent, file, vaultBase);
         if (reason.Length > 0) throw new IOException(reason);
-        if (running(agent)) throw new IOException("应用仍在运行或无法核实状态，请完全退出后再试。");
+        if (running(agent)) throw new IOException(L10n.T("应用仍在运行或无法核实状态，请完全退出后再试。",
+            "The app is running or its status is unknown. Quit it completely and retry."));
         return Resolve(agent, file, !file.Held);
     }
 
@@ -126,7 +131,8 @@ internal sealed class AgentFileAccess(string? vaultBase, Func<AgentProfile, bool
         catch { handle.Dispose(); throw; }
     }
 
-    private static IOException Changed() => new("文件已变化、正在使用、存在链接或无法验证位置。请刷新后重试。");
+    private static IOException Changed() => new(L10n.T("文件已变化、正在使用、存在链接或无法验证位置。请刷新后重试。",
+        "The file changed, is in use, is linked, or its location could not be verified. Rescan and try again."));
 
     private sealed class Lease : IDisposable
     {

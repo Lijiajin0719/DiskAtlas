@@ -56,25 +56,25 @@ public static class SuggestionEngine
 
     private static readonly (string Text, string Detail)[] Commands =
     {
-        ("kind:图片", "语法：按文件类型过滤（图片）"),
-        ("kind:视频", "语法：按文件类型过滤（视频）"),
-        ("kind:文档", "语法：按文件类型过滤（文档）"),
-        ("kind:code", "语法：按文件类型过滤（代码）"),
-        ("size:>100mb", "语法：按大小过滤（大于 100 MB）"),
-        ("date:today", "语法：按修改时间过滤（今天）"),
-        ("date:week", "语法：本周修改"),
-        ("ext:", "语法：按扩展名过滤，例如 ext:pdf"),
-        ("path:", "语法：按路径过滤，例如 path:\"D:\\项目\""),
-        ("asof:-1d", "语法：查看 1 天前的历史快照（只读）"),
-        ("tag:", "语法：按标签过滤，例如 tag:\"重要\"（标签是结果集上的后置过滤）"),
-        ("content:", "语法：按文件内容检索（必须配 path:/ext: 限定范围，只读文本文件）"),
-        ("attr:cloud", "属性：云占位文件（OneDrive「仅联机保留」；需 v5 索引重建后采集）"),
-        ("attr:encrypted", "属性：NTFS 加密（EFS）；需 v5 索引重建后采集"),
-        ("attr:sparse", "属性：稀疏文件；需 v5 索引重建后采集"),
-        ("attr:hidden", "属性：隐藏文件"),
-        ("attr:compressed", "属性：NTFS 压缩文件"),
-        ("del:", "操作：删除当前查询命中项（必须配合 path:/ext:/kind: 限定范围）"),
-        ("move:", "操作：移动到指定目录（必须配合范围谓词）"),
+        ("kind:图片", L10n.T("语法：按文件类型过滤（图片）", "Filter by file type: images")),
+        ("kind:视频", L10n.T("语法：按文件类型过滤（视频）", "Filter by file type: video")),
+        ("kind:文档", L10n.T("语法：按文件类型过滤（文档）", "Filter by file type: documents")),
+        ("kind:code", L10n.T("语法：按文件类型过滤（代码）", "Filter by file type: code")),
+        ("size:>100mb", L10n.T("语法：按大小过滤（大于 100 MB）", "Filter by size: over 100 MB")),
+        ("date:today", L10n.T("语法：按修改时间过滤（今天）", "Modified today")),
+        ("date:week", L10n.T("语法：本周修改", "Modified this week")),
+        ("ext:", L10n.T("语法：按扩展名过滤，例如 ext:pdf", "Filter by extension, e.g. ext:pdf")),
+        ("path:", L10n.T("语法：按路径过滤，例如 path:\"D:\\项目\"", "Filter by path, e.g. path:\"D:\\Projects\"")),
+        ("asof:-1d", L10n.T("语法：查看 1 天前的历史快照（只读）", "Read-only snapshot from one day ago")),
+        ("tag:", L10n.T("语法：按标签过滤，例如 tag:\"重要\"（标签是结果集上的后置过滤）", "Filter results by tag, e.g. tag:\"Important\"")),
+        ("content:", L10n.T("语法：按文件内容检索（必须配 path:/ext: 限定范围，只读文本文件）", "Search text files. Specify path: or ext: to limit the scope.")),
+        ("attr:cloud", L10n.T("属性：云占位文件（OneDrive「仅联机保留」；需 v5 索引重建后采集）", "Online-only placeholder (requires a rebuilt v5 index)")),
+        ("attr:encrypted", L10n.T("属性：NTFS 加密（EFS）；需 v5 索引重建后采集", "NTFS encryption (EFS); requires a rebuilt v5 index")),
+        ("attr:sparse", L10n.T("属性：稀疏文件；需 v5 索引重建后采集", "Sparse file; requires a rebuilt v5 index")),
+        ("attr:hidden", L10n.T("属性：隐藏文件", "Hidden file")),
+        ("attr:compressed", L10n.T("属性：NTFS 压缩文件", "NTFS-compressed file")),
+        ("del:", L10n.T("操作：删除当前查询命中项（必须配合 path:/ext:/kind: 限定范围）", "Delete matches. Requires path:, ext: or kind: to limit scope.")),
+        ("move:", L10n.T("操作：移动到指定目录（必须配合范围谓词）", "Move matches to a folder. Requires a scope filter.")),
     };
 
     /// <summary>Returns up to max suggestions, highest score first.</summary>
@@ -149,7 +149,7 @@ public static class SuggestionEngine
             {
                 Kind = SuggestionKind.History,
                 Text = item.Query,
-                Detail = $"最近查询 · {item.Count} 次 · {when}",
+                Detail = (L10n.IsEnglish ? $"Recent search · {item.Count} uses · {when}" : $"最近查询 · {item.Count} 次 · {when}"),
                 Score = ScoreOf(tier, PriorityHistory),
             });
         }
@@ -172,7 +172,7 @@ public static class SuggestionEngine
             {
                 Kind = SuggestionKind.Workspace,
                 Text = text,
-                Detail = $"已存查找：{workspace.Name} · 保存于 {workspace.SavedAt:MM-dd HH:mm}",
+                Detail = (L10n.IsEnglish ? $"Saved search: {workspace.Name} · Saved {workspace.SavedAt:MM-dd HH:mm}" : $"已存查找：{workspace.Name} · 保存于 {workspace.SavedAt:MM-dd HH:mm}"),
                 Score = ScoreOf(tier, PriorityWorkspace),
                 Target = workspace.Name,
             });
@@ -249,7 +249,7 @@ public static class SuggestionEngine
                 {
                     Kind = SuggestionKind.Directory,
                     Text = directory,
-                    Detail = "目录 · 选中后按路径过滤",
+                    Detail = L10n.T("目录 · 选中后按路径过滤", "Folder · Select to filter by path"),
                     Score = ScoreOf(tier, PriorityDirectory),
                     Target = directory,
                 });
@@ -322,7 +322,7 @@ public static class SuggestionEngine
             {
                 Kind = SuggestionKind.Opened,
                 Text = name,
-                Detail = "常打开 · " + path,
+                Detail = L10n.T("常打开 · ", "Frequently opened · ") + path,
                 Score = ScoreOf(tier, PriorityOpened),
                 Target = path,
             });
@@ -401,24 +401,24 @@ public static class SuggestionEngine
         TimeSpan age = DateTime.UtcNow - utc;
         if (age < TimeSpan.Zero)
         {
-            return "刚刚";
+            return L10n.T("刚刚", "Just now");
         }
 
         if (age.TotalMinutes < 1)
         {
-            return "刚刚";
+            return L10n.T("刚刚", "Just now");
         }
 
         if (age.TotalHours < 1)
         {
-            return $"{(int)age.TotalMinutes} 分钟前";
+            return (L10n.IsEnglish ? $"{(int)age.TotalMinutes} min ago" : $"{(int)age.TotalMinutes} 分钟前");
         }
 
         if (age.TotalDays < 1)
         {
-            return $"{(int)age.TotalHours} 小时前";
+            return (L10n.IsEnglish ? $"{(int)age.TotalHours} h ago" : $"{(int)age.TotalHours} 小时前");
         }
 
-        return $"{(int)age.TotalDays} 天前";
+        return (L10n.IsEnglish ? $"{(int)age.TotalDays} days ago" : $"{(int)age.TotalDays} 天前");
     }
 }

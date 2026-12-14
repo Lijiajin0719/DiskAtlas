@@ -180,7 +180,7 @@ public sealed class MainForm : Form
 
     private void UpdateTitle()
     {
-        string mode = _shell.Service.RestrictedMode ? "受限模式" : "完整模式";
+        string mode = _shell.Service.RestrictedMode ? L10n.T("受限模式", "Restricted mode") : L10n.T("完整模式", "Full mode");
         Text = $"DiskAtlas — {mode}";
     }
 
@@ -245,7 +245,7 @@ public sealed class MainForm : Form
             {
                 e.Cancel = true;
                 Hide();
-                _shell.Tray.ShowBalloon("DiskAtlas 仍在运行", "主窗口已最小化到托盘，双击托盘图标可恢复。");
+                _shell.Tray.ShowBalloon(L10n.T("DiskAtlas 仍在运行", "DiskAtlas is still running"), L10n.T("主窗口已最小化到托盘，双击托盘图标可恢复。", "Double-click the DiskAtlas icon in the system tray to reopen the window."));
                 return;
             }
 
@@ -602,7 +602,7 @@ public sealed class MainForm : Form
                     break;
                 default:
                     _shell.Service.RequestSync();
-                    UpdateStatus("正在后台同步索引增量…", _shell.Service.Phase);
+                    UpdateStatus(L10n.T("正在后台同步索引增量…", "Syncing index changes in the background…"), _shell.Service.Phase);
                     break;
             }
             e.Handled = true;
@@ -719,7 +719,7 @@ public sealed class MainForm : Form
         }
 
         _banner.Notice =
-            "受限模式：未取得管理员权限，仅索引用户目录与手动添加的目录。右键 DiskAtlas.exe →“以管理员身份运行”可启用全盘 MFT/USN 极速索引。";
+            L10n.T("受限模式：未取得管理员权限，仅索引用户目录与手动添加的目录。右键 DiskAtlas.exe →“以管理员身份运行”可启用全盘 MFT/USN 极速索引。", "Restricted mode indexes your profile and added folders. Run DiskAtlas as administrator to index all NTFS drives.");
         _banner.Invalidate();
     }
 
@@ -867,7 +867,7 @@ public sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            Infra.Log.Current.Warn("退出时保存配置失败：" + ex.Message);
+            Infra.Log.Current.Warn(L10n.T("退出时保存配置失败：", "Could not save settings on exit: ") + ex.Message);
         }
 
         _shell.RaiseExit();

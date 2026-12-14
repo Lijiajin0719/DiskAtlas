@@ -115,9 +115,9 @@ internal sealed record AgentTranscript(string Text, int Messages, bool Truncated
                 if (text.StartsWith("<environment_context>") || text.StartsWith("<permissions instructions>") ||
                     text.StartsWith("<INSTRUCTIONS>") || text.StartsWith("# AGENTS.md instructions") ||
                     text.Contains("-----BEGIN ", StringComparison.Ordinal)) return;
-                var clean = Secret.Replace(text, "[已遮盖]").Replace("\0", "");
+                var clean = Secret.Replace(text, L10n.T("[已遮盖]", "[redacted]")).Replace("\0", "");
                 if (clean.Length > 4096) { clean = clean[..4096] + "…"; truncated = true; }
-                output.AppendLine(role == "user" ? "你" : "助手").AppendLine(clean).AppendLine();
+                output.AppendLine(role == "user" ? L10n.T("你", "You") : L10n.T("助手", "Assistant")).AppendLine(clean).AppendLine();
                 count++;
             }
         }

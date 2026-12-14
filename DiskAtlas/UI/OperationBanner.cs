@@ -26,16 +26,16 @@ internal sealed class OperationBanner : Panel
         _title.Font = shell.Theme.FontCaption;
         _title.AutoEllipsis = true;
         _title.UseMnemonic = false;
-        _title.Text = "这是一条操作指令。";
+        _title.Text = L10n.T("这是一条操作指令。", "This query includes a file operation.");
         Controls.Add(_title);
 
-        _preview.Text = "预演";
+        _preview.Text = L10n.T("预演", "Preview");
         _preview.Height = 28;
         _preview.Tone = FluentButton.ButtonTone.Neutral;
         _preview.Click += (_, _) => PreviewRequested?.Invoke();
         Controls.Add(_preview);
 
-        _execute.Text = "执行…";
+        _execute.Text = L10n.T("执行…", "Run…");
         _execute.Height = 28;
         _execute.Tone = FluentButton.ButtonTone.Danger;
         _execute.Click += (_, _) => ExecuteRequested?.Invoke();
@@ -65,8 +65,8 @@ internal sealed class OperationBanner : Panel
         }
 
         string action = operation.Describe();
-        string size = bytes > 0 ? " · 合计 " + Core.Insights.InsightFormat.Bytes(bytes) : string.Empty;
-        _title.Text = $"这是一条操作指令：将{action}（命中 {count:N0} 项{size}）。执行只进回收站/仅同卷移动，可撤销。";
+        string size = bytes > 0 ? L10n.T(" · 合计 ", " · Total ") + Core.Insights.InsightFormat.Bytes(bytes) : string.Empty;
+        _title.Text = (L10n.IsEnglish ? $"Operation: {action} ({count:N0} matches{size}). Recycling and same-volume moves can be undone." : $"这是一条操作指令：将{action}（命中 {count:N0} 项{size}）。执行只进回收站/仅同卷移动，可撤销。");
         _execute.Enabled = count > 0;
         _preview.Enabled = count > 0;
         Visible = true;
@@ -82,8 +82,8 @@ internal sealed class OperationBanner : Panel
         int padY = (int)Math.Round(6 * s);
         int gap = (int)Math.Round(8 * s);
         int btnH = Math.Max(26, (int)Math.Round(28 * s));
-        int executeW = Math.Max(78, Ui.MeasureWidth("执行…", _theme.FontBody) + (int)Math.Round(34 * s));
-        int previewW = Math.Max(68, Ui.MeasureWidth("预演", _theme.FontBody) + (int)Math.Round(34 * s));
+        int executeW = Math.Max(78, Ui.MeasureWidth(L10n.T("执行…", "Run…"), _theme.FontBody) + (int)Math.Round(34 * s));
+        int previewW = Math.Max(68, Ui.MeasureWidth(L10n.T("预演", "Preview"), _theme.FontBody) + (int)Math.Round(34 * s));
 
         _execute.Size = new Size(executeW, btnH);
         _preview.Size = new Size(previewW, btnH);

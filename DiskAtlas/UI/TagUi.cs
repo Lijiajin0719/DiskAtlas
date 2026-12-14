@@ -33,13 +33,13 @@ internal static class TagPalette
 
     public static string Label(Theme theme, int index) => Math.Abs(index % Count) switch
     {
-        0 => "主色",
-        1 => "成功",
-        2 => "警告",
-        3 => "危险",
-        4 => "紫",
-        5 => "青",
-        _ => "主色",
+        0 => L10n.T("主色", "Primary"),
+        1 => L10n.T("成功", "Green"),
+        2 => L10n.T("警告", "Amber"),
+        3 => L10n.T("危险", "Red"),
+        4 => L10n.T("紫", "Purple"),
+        5 => L10n.T("青", "Cyan"),
+        _ => L10n.T("主色", "Primary"),
     };
 }
 

@@ -96,15 +96,15 @@ internal sealed class CleanupModesControl : UserControl
             _toolbar.Controls.Add(button);
         }
 
-        AddButton(_scan, "扫描", () => StartScan(force: true), primary: true);
-        AddButton(_cancel, "停止", StopCurrent);
+        AddButton(_scan, L10n.T("扫描", "Scan"), () => StartScan(force: true), primary: true);
+        AddButton(_cancel, L10n.T("停止", "Stop"), StopCurrent);
         _cancel.Enabled = false;
-        AddButton(_open, "打开目录", OpenSelectedDirectory);
-        AddButton(_reveal, "只看这个目录里的文件", RevealSelectedDirectory);
+        AddButton(_open, L10n.T("打开目录", "Open folder"), OpenSelectedDirectory);
+        AddButton(_reveal, L10n.T("只看这个目录里的文件", "Search this folder"), RevealSelectedDirectory);
         // Attached once per instance; wiring it twice ran delete actions twice.
-        AddButton(_primaryAction, "清理构建产物…", ExecutePrimaryAction);
+        AddButton(_primaryAction, L10n.T("清理构建产物…", "Clean build files…"), ExecutePrimaryAction);
         // Permanent delete exists only in RecycleBin mode and is gated by a config switch.
-        AddButton(_purgeOld, "清空回收站里的老物件…", PurgeOldEntries);
+        AddButton(_purgeOld, L10n.T("清空回收站里的老物件…", "Purge older items…"), PurgeOldEntries);
 
         _chartHost.Dock = DockStyle.Top;
         _chartHost.Height = 176;
@@ -254,35 +254,35 @@ internal sealed class CleanupModesControl : UserControl
             case CleanupMode.Projects:
                 _open.Visible = true;
                 _reveal.Visible = true;
-                _primaryAction.Text = "清理构建产物…";
+                _primaryAction.Text = L10n.T("清理构建产物…", "Clean build files…");
                 _primaryAction.Tone = FluentButton.ButtonTone.Danger;
                 _primaryAction.Visible = true;
                 break;
             case CleanupMode.Orphans:
                 _open.Visible = true;
                 _reveal.Visible = false;
-                _primaryAction.Text = "删除所选到回收站";
+                _primaryAction.Text = L10n.T("删除所选到回收站", "Move selected to Bin");
                 _primaryAction.Tone = FluentButton.ButtonTone.Danger;
                 _primaryAction.Visible = true;
                 break;
             case CleanupMode.EmptyFolders:
                 _open.Visible = true;
                 _reveal.Visible = true;
-                _primaryAction.Text = "删除所选空文件夹";
+                _primaryAction.Text = L10n.T("删除所选空文件夹", "Remove empty folders");
                 _primaryAction.Tone = FluentButton.ButtonTone.Danger;
                 _primaryAction.Visible = true;
                 break;
             case CleanupMode.RecycleBin:
                 _open.Visible = true;
                 _reveal.Visible = false;
-                _primaryAction.Text = "在资源管理器中打开回收站";
+                _primaryAction.Text = L10n.T("在资源管理器中打开回收站", "Open Recycle Bin");
                 _primaryAction.Tone = FluentButton.ButtonTone.Neutral;
                 _primaryAction.Visible = true;
                 break;
             case CleanupMode.Privacy:
                 _open.Visible = true;
                 _reveal.Visible = true;
-                _primaryAction.Text = "把所选位置加入忽略";
+                _primaryAction.Text = L10n.T("把所选位置加入忽略", "Ignore location");
                 _primaryAction.Tone = FluentButton.ButtonTone.Neutral;
                 _primaryAction.Visible = true;
                 break;
@@ -368,12 +368,12 @@ internal sealed class CleanupModesControl : UserControl
 
     private string ModeScanText() => _mode switch
     {
-        CleanupMode.Projects => "扫描项目",
-        CleanupMode.Orphans => "扫描安装残留",
-        CleanupMode.EmptyFolders => "扫描空文件夹",
-        CleanupMode.RecycleBin => "分析回收站",
-        CleanupMode.Privacy => "扫描敏感文件",
-        _ => "扫描",
+        CleanupMode.Projects => L10n.T("扫描项目", "Scan projects"),
+        CleanupMode.Orphans => L10n.T("扫描安装残留", "Find leftovers"),
+        CleanupMode.EmptyFolders => L10n.T("扫描空文件夹", "Find empty folders"),
+        CleanupMode.RecycleBin => L10n.T("分析回收站", "Analyze Bin"),
+        CleanupMode.Privacy => L10n.T("扫描敏感文件", "Check privacy"),
+        _ => L10n.T("扫描", "Scan"),
     };
 
     private void ConfigureColumns()
@@ -382,35 +382,35 @@ internal sealed class CleanupModesControl : UserControl
         switch (_mode)
         {
             case CleanupMode.Projects:
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = "项目路径", FillWeight = 380 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = "类型", FillWeight = 150 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = "总大小", FillWeight = 100 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = "构建产物", FillWeight = 110 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "e", HeaderText = "最后活动", FillWeight = 140 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = L10n.T("项目路径", "Project path"), FillWeight = 380 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = L10n.T("类型", "Type"), FillWeight = 150 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = L10n.T("总大小", "Total size"), FillWeight = 100 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = L10n.T("构建产物", "Build files"), FillWeight = 110 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "e", HeaderText = L10n.T("最后活动", "Last active"), FillWeight = 140 });
                 break;
             case CleanupMode.Orphans:
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = "残留路径", FillWeight = 380 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = "置信度", FillWeight = 90 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = "判定证据", FillWeight = 360 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = "最后修改", FillWeight = 150 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = L10n.T("残留路径", "Location"), FillWeight = 380 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = L10n.T("置信度", "Confidence"), FillWeight = 90 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = L10n.T("判定证据", "Evidence"), FillWeight = 360 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = L10n.T("最后修改", "Modified"), FillWeight = 150 });
                 break;
             case CleanupMode.EmptyFolders:
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = "空文件夹路径", FillWeight = 500 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = "大小", FillWeight = 100 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = L10n.T("空文件夹路径", "Folder path"), FillWeight = 500 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = L10n.T("大小", "Size"), FillWeight = 100 });
                 break;
             case CleanupMode.Privacy:
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = "文件 / 目录", FillWeight = 400 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = "类别", FillWeight = 140 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = "暴露等级", FillWeight = 110 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = "位置", FillWeight = 150 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "e", HeaderText = "大小", FillWeight = 90 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "f", HeaderText = "建议", FillWeight = 340 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = L10n.T("文件 / 目录", "File / Folder"), FillWeight = 400 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = L10n.T("类别", "Category"), FillWeight = 140 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = L10n.T("暴露等级", "Exposure"), FillWeight = 110 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = L10n.T("位置", "Location"), FillWeight = 150 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "e", HeaderText = L10n.T("大小", "Size"), FillWeight = 90 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "f", HeaderText = L10n.T("建议", "Advice"), FillWeight = 340 });
                 break;
             case CleanupMode.RecycleBin:
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = "分组", FillWeight = 120 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = "名称", FillWeight = 420 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = "大小", FillWeight = 120 });
-                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = "条数", FillWeight = 90 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "a", HeaderText = L10n.T("分组", "Group"), FillWeight = 120 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "b", HeaderText = L10n.T("名称", "Name"), FillWeight = 420 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "c", HeaderText = L10n.T("大小", "Size"), FillWeight = 120 });
+                _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "d", HeaderText = L10n.T("条数", "Count"), FillWeight = 90 });
                 break;
         }
 
@@ -421,18 +421,18 @@ internal sealed class CleanupModesControl : UserControl
     {
         (_grid.EmptyIcon, _grid.EmptyTitle, _grid.EmptySubtitle) = _mode switch
         {
-            CleanupMode.Projects => (AppIcon.Folder, "尚未扫描项目",
-                "点「扫描项目」从索引里识别项目根（.git/package.json/*.sln 等），聚合占用与构建产物大小。只读扫描。"),
-            CleanupMode.Orphans => (AppIcon.Target, "尚未扫描安装残留",
-                "点「扫描安装残留」比对已安装程序与常见安装目录，按置信度列出疑似卸载残留；只给建议，不自动勾选。"),
-            CleanupMode.EmptyFolders => (AppIcon.Folder, "尚未扫描空文件夹",
-                "点「扫描空文件夹」列出不含文件/子目录的目录；删除前会再次复检为空，全部进回收站。"),
-            CleanupMode.RecycleBin => (AppIcon.Trash, "尚未分析回收站",
-                "点「分析回收站」只读统计总量/条数、月度趋势、原目录 Top20 与 SID 分布；不提供永久删除。"),
-            CleanupMode.Privacy => (AppIcon.Warning, "尚未自查敏感文件",
-                "点「扫描敏感文件」按名称与所在路径找出密钥、密码库、明文凭证、证件扫描件等；"
-                + "只看文件名与路径，不读任何文件内容，也不联网。"),
-            _ => (AppIcon.Broom, "尚未扫描", string.Empty),
+            CleanupMode.Projects => (AppIcon.Folder, L10n.T("尚未扫描项目", "Projects not scanned"),
+                L10n.T("点「扫描项目」从索引里识别项目根（.git/package.json/*.sln 等），聚合占用与构建产物大小。只读扫描。", "Scan projects identifies project roots by .git, package.json or solution files, then totals disk usage and build files. No files change.")),
+            CleanupMode.Orphans => (AppIcon.Target, L10n.T("尚未扫描安装残留", "Leftovers not scanned"),
+                L10n.T("点「扫描安装残留」比对已安装程序与常见安装目录，按置信度列出疑似卸载残留；只给建议，不自动勾选。", "Find leftovers compares common installation folders with installed apps. Results are ranked by confidence. Nothing is selected automatically.")),
+            CleanupMode.EmptyFolders => (AppIcon.Folder, L10n.T("尚未扫描空文件夹", "Empty folders not scanned"),
+                L10n.T("点「扫描空文件夹」列出不含文件/子目录的目录；删除前会再次复检为空，全部进回收站。", "Find empty folders lists folders without files or subfolders. Each folder is checked again before moving to the Recycle Bin.")),
+            CleanupMode.RecycleBin => (AppIcon.Trash, L10n.T("尚未分析回收站", "Recycle Bin not analyzed"),
+                L10n.T("点「分析回收站」只读统计总量/条数、月度趋势、原目录 Top20 与 SID 分布；不提供永久删除。", "Analyze Bin shows size, count, monthly activity, top 20 original folders and user SIDs without removing files.")),
+            CleanupMode.Privacy => (AppIcon.Warning, L10n.T("尚未自查敏感文件", "Privacy check not run"),
+                L10n.T("点「扫描敏感文件」按名称与所在路径找出密钥、密码库、明文凭证、证件扫描件等；", "Check privacy finds possible keys, password stores, credentials and ID scans by name and path. ")
+                + L10n.T("只看文件名与路径，不读任何文件内容，也不联网。", "File contents stay unread. Nothing is sent online.")),
+            _ => (AppIcon.Broom, L10n.T("尚未扫描", "Not scanned yet"), string.Empty),
         };
     }
 
@@ -442,28 +442,28 @@ internal sealed class CleanupModesControl : UserControl
         switch (_mode)
         {
             case CleanupMode.Projects when _projects.Count == 0:
-                _setSummary("项目占用：点「扫描项目」开始（只读）",
-                    "阶段3·C3 项目占用：扫描项目根并聚合占用/构建产物大小；只读，不会修改任何文件。");
+                _setSummary(L10n.T("项目占用：点「扫描项目」开始（只读）", "Choose Scan projects to review disk usage"),
+                    L10n.T("阶段3·C3 项目占用：扫描项目根并聚合占用/构建产物大小；只读，不会修改任何文件。", "See total size and build files for each project root. No files will change."));
                 break;
             case CleanupMode.Orphans when _orphans.Count == 0:
-                _setSummary("安装残留：点「扫描安装残留」开始（只读建议）",
-                    "阶段3·C3 安装残留：基于已安装程序清单与目录特征识别疑似卸载残留，按置信度排序；删除需二次确认且受保护路径会被拒绝。");
+                _setSummary(L10n.T("安装残留：点「扫描安装残留」开始（只读建议）", "Choose Find leftovers for a read-only review"),
+                    L10n.T("阶段3·C3 安装残留：基于已安装程序清单与目录特征识别疑似卸载残留，按置信度排序；删除需二次确认且受保护路径会被拒绝。", "Review possible leftovers by confidence. Removal needs confirmation and excludes protected paths."));
                 break;
             case CleanupMode.EmptyFolders when _emptyFolders.Count == 0:
-                _setSummary("空文件夹：点「扫描空文件夹」开始（只读）",
-                    "阶段3·C2 空文件夹：只列出不含任何文件与子目录的目录；删除时二次确认并在执行前复检为空。");
+                _setSummary(L10n.T("空文件夹：点「扫描空文件夹」开始（只读）", "Choose Find empty folders to start"),
+                    L10n.T("阶段3·C2 空文件夹：只列出不含任何文件与子目录的目录；删除时二次确认并在执行前复检为空。", "Folders must contain no files or subfolders. You confirm removal and each folder is checked again first."));
                 break;
             case CleanupMode.Privacy when _privacy.Count == 0:
-                _setSummary("敏感文件自查：点「扫描敏感文件」开始（只看名称与路径，不读内容）",
-                    "阶段4·P1 敏感文件自查：按内置模式（密钥/密码库/明文凭证/口令命名/证件/财务/浏览器与钱包数据）"
-                    + "在索引里找可能含敏感信息的文件，并按暴露面分级；不读任何文件内容，不联网，也不自动勾选删除。");
+                _setSummary(L10n.T("敏感文件自查：点「扫描敏感文件」开始（只看名称与路径，不读内容）", "Choose Check privacy to review names and paths only"),
+                    L10n.T("阶段4·P1 敏感文件自查：按内置模式（密钥/密码库/明文凭证/口令命名/证件/财务/浏览器与钱包数据）", "Local patterns flag possible keys, credentials, ID scans, financial records, browser data and wallets. ")
+                    + L10n.T("在索引里找可能含敏感信息的文件，并按暴露面分级；不读任何文件内容，不联网，也不自动勾选删除。", "Results are ranked by exposure. No file contents are read, nothing is uploaded and no items are selected for deletion."));
                 break;
             case CleanupMode.RecycleBin when _recycle is null:
-                _setSummary("回收站洞察：点「分析回收站」开始（只读，不提供永久删除）",
-                    "统计回收站总量、条数、月度趋势和原目录分布。");
+                _setSummary(L10n.T("回收站洞察：点「分析回收站」开始（只读，不提供永久删除）", "Choose Analyze Bin for a read-only overview"),
+                    L10n.T("统计回收站总量、条数、月度趋势和原目录分布。", "See size, item count, monthly activity and original folders."));
                 break;
             default:
-                string summary = $"{ModeScanText()}：{_rows.Count:N0} 条";
+                string summary = (L10n.IsEnglish ? $"{ModeScanText()}: {_rows.Count:N0} results" : $"{ModeScanText()}：{_rows.Count:N0} 条");
                 _setSummary(summary, summary);
                 break;
         }
@@ -503,7 +503,7 @@ internal sealed class CleanupModesControl : UserControl
                         B = project.Kind,
                         C = Ui.FormatSize(project.TotalBytes),
                         D = project.BuildArtifactBytes > 0
-                            ? $"{Ui.FormatSize(project.BuildArtifactBytes)}（{project.BuildArtifactItems:N0} 项）"
+                            ? (L10n.IsEnglish ? $"{Ui.FormatSize(project.BuildArtifactBytes)} ({project.BuildArtifactItems:N0} items)" : $"{Ui.FormatSize(project.BuildArtifactBytes)}（{project.BuildArtifactItems:N0} 项）")
                             : "—",
                         E = project.LastActivityLocal == DateTime.MinValue ? "—" : project.LastActivityLocal.ToString("yyyy-MM-dd HH:mm"),
                     });
@@ -516,8 +516,8 @@ internal sealed class CleanupModesControl : UserControl
                     _rows.Add(new Row
                     {
                         A = orphan.Path,
-                        B = orphan.Confidence,
-                        C = orphan.Evidence.Count == 0 ? "—" : string.Join("；", orphan.Evidence.Take(3)),
+                        B = InsightLabels.Severity(orphan.Confidence),
+                        C = orphan.Evidence.Count == 0 ? "—" : string.Join(L10n.T("；", "; "), orphan.Evidence.Take(3)),
                         D = orphan.LastModified == DateTime.MinValue ? "—" : orphan.LastModified.ToString("yyyy-MM-dd HH:mm"),
                     });
                 }
@@ -538,8 +538,8 @@ internal sealed class CleanupModesControl : UserControl
                         A = finding.Path,
                         B = finding.Pattern.Category,
                         C = PrivacySweep.LevelLabel(finding.Level)
-                          + (finding.IsDirectory ? "（目录）" : string.Empty),
-                        D = finding.Exposure.Length > 0 ? finding.Exposure : "本地目录",
+                          + (finding.IsDirectory ? L10n.T("（目录）", " (folder)") : string.Empty),
+                        D = finding.Exposure.Length > 0 ? finding.Exposure : L10n.T("本地目录", "Local folder"),
                         E = finding.IsDirectory ? "—" : Ui.FormatSize(finding.Size),
                         F = finding.Pattern.Advice,
                     });
@@ -589,8 +589,8 @@ internal sealed class CleanupModesControl : UserControl
 
     private string PurgeButtonText() =>
         _config.AllowPermanentRecyclePurge
-            ? $"永久删除 {PurgeAgeDays()} 天前的项…"
-            : "永久删除（默认关闭）";
+            ? (L10n.IsEnglish ? $"Purge items over {PurgeAgeDays()} days old…" : $"永久删除 {PurgeAgeDays()} 天前的项…")
+            : L10n.T("永久删除（默认关闭）", "Purge (off by default)");
 
     /// <summary>Purges Recycle Bin items older than N days. The only permanent-delete path: config switch,
     /// preview, typed confirmation, age proof, and a purge manifest.</summary>
@@ -604,10 +604,10 @@ internal sealed class CleanupModesControl : UserControl
         int days = PurgeAgeDays();
         if (!_config.AllowPermanentRecyclePurge)
         {
-            _shell.ShowToast("永久删除默认关闭",
-                $"回收站页默认只读。确实需要按年龄清理时，请到「索引与设置 → 清理与回收站」打开"
-                + "「允许永久删除回收站中超过 N 天的项」再试；平时建议直接用系统回收站的还原/清空。",
-                "去设置", () =>
+            _shell.ShowToast(L10n.T("永久删除默认关闭", "Permanent deletion is off"),
+                L10n.T("回收站页默认只读。确实需要按年龄清理时，请到「索引与设置 → 清理与回收站」打开", "The Recycle Bin is read-only by default. To remove items by age, ")
+                + L10n.T("「允许永久删除回收站中超过 N 天的项」再试；平时建议直接用系统回收站的还原/清空。", "enable permanent deletion under Settings → Cleanup and Recycle Bin. You can also review items in the Windows Recycle Bin."),
+                L10n.T("去设置", "Settings"), () =>
                 {
                     _shell.ShowMain();
                     _shell.Main?.ShowPage("settings");
@@ -619,11 +619,11 @@ internal sealed class CleanupModesControl : UserControl
         var targets = RecycleBinInsights.OlderThan(_recycle, days);
         if (targets.Count == 0)
         {
-            _setSummary($"没有已满 {days} 天的回收站项",
+            _setSummary((L10n.IsEnglish ? $"No items have been in the Bin for {days} days" : $"没有已满 {days} 天的回收站项"),
                 _recycle.EntriesTruncated
-                    ? $"回收站条目超过明细跟踪上限（{RecycleBinInsights.MaxTrackedEntries:N0} 条），"
-                      + "为避免「看不全却删了」，本页不做批量永久删除"
-                    : $"当前回收站里没有删除已满 {days} 天的项；时间未知的项永远不列入清理范围。");
+                    ? (L10n.IsEnglish ? $"The Bin exceeds the tracking limit of {RecycleBinInsights.MaxTrackedEntries:N0} entries. " : $"回收站条目超过明细跟踪上限（{RecycleBinInsights.MaxTrackedEntries:N0} 条），")
+                      + L10n.T("为避免「看不全却删了」，本页不做批量永久删除", "Permanent removal is blocked when the list is incomplete.")
+                    : (L10n.IsEnglish ? $"No entries qualify after {days} days. Items with unknown deletion dates are always excluded." : $"当前回收站里没有删除已满 {days} 天的项；时间未知的项永远不列入清理范围。"));
             return;
         }
 
@@ -631,11 +631,11 @@ internal sealed class CleanupModesControl : UserControl
         var oldest = targets[0];
         var lines = new List<string>
         {
-            $"将永久删除 {targets.Count:N0} 项 · 合计 {Ui.FormatSize(bytes)}（不进回收站、无法撤销）",
-            $"门槛：删除时间早于 {DateTime.UtcNow.AddDays(-days):yyyy-MM-dd HH:mm}（UTC）",
-            $"最早一条：{oldest.OriginalPath}（{oldest.DeletedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm}）",
+            (L10n.IsEnglish ? $"Permanently delete {targets.Count:N0} items · {Ui.FormatSize(bytes)} total. This cannot be undone." : $"将永久删除 {targets.Count:N0} 项 · 合计 {Ui.FormatSize(bytes)}（不进回收站、无法撤销）"),
+            (L10n.IsEnglish ? $"Deleted before: {DateTime.UtcNow.AddDays(-days):yyyy-MM-dd HH:mm} UTC" : $"门槛：删除时间早于 {DateTime.UtcNow.AddDays(-days):yyyy-MM-dd HH:mm}（UTC）"),
+            (L10n.IsEnglish ? $"Oldest entry: {oldest.OriginalPath} ({oldest.DeletedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm})" : $"最早一条：{oldest.OriginalPath}（{oldest.DeletedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm}）"),
             string.Empty,
-            "清单（按删除时间升序，最多列 200 项）：",
+            L10n.T("清单（按删除时间升序，最多列 200 项）：", "Oldest first (up to 200 entries):"),
         };
         foreach (var entry in targets.Take(200))
         {
@@ -644,25 +644,25 @@ internal sealed class CleanupModesControl : UserControl
 
         if (targets.Count > 200)
         {
-            lines.Add($"  … 其余 {targets.Count - 200:N0} 项见留痕文件");
+            lines.Add((L10n.IsEnglish ? $"  … See the log for the other {targets.Count - 200:N0} entries." : $"  … 其余 {targets.Count - 200:N0} 项见留痕文件"));
         }
 
-        using (var report = new InsightReportForm(_shell, "回收站永久删除预演",
-                   $"{targets.Count:N0} 项 · {Ui.FormatSize(bytes)}", lines))
+        using (var report = new InsightReportForm(_shell, L10n.T("回收站永久删除预演", "Preview permanent deletion"),
+                   (L10n.IsEnglish ? $"{targets.Count:N0} items · {Ui.FormatSize(bytes)}" : $"{targets.Count:N0} 项 · {Ui.FormatSize(bytes)}"), lines))
         {
             report.ShowDialog(FindForm());
         }
 
-        using var confirm = new PurgeConfirmDialog(_shell, "确认永久删除",
-            "这些项目将被彻底删除，不进回收站、无法撤销",
+        using var confirm = new PurgeConfirmDialog(_shell, L10n.T("确认永久删除", "Confirm permanent deletion"),
+            L10n.T("这些项目将被彻底删除，不进回收站、无法撤销", "The selected items will be permanently deleted. This cannot be undone."),
             new[]
             {
-                $"数量：{targets.Count:N0} 项 · 合计 {Ui.FormatSize(bytes)}",
-                $"门槛：已在回收站里待满 {days} 天（时间未知的项不在范围内）",
-                "本次动作会写一份留痕文件（数据目录 purge-manifests\\*.txt），列出每个被删项的原始路径与大小。",
-                "如果你只是想腾空间，优先考虑系统回收站的「清空」——那至少还能逐项确认。",
+                (L10n.IsEnglish ? $"Items: {targets.Count:N0} · Total: {Ui.FormatSize(bytes)}" : $"数量：{targets.Count:N0} 项 · 合计 {Ui.FormatSize(bytes)}"),
+                (L10n.IsEnglish ? $"In the Recycle Bin for at least {days} days. Unknown deletion dates are excluded." : $"门槛：已在回收站里待满 {days} 天（时间未知的项不在范围内）"),
+                L10n.T("本次动作会写一份留痕文件（数据目录 purge-manifests\\*.txt），列出每个被删项的原始路径与大小。", "A record in purge-manifests\\*.txt under the data folder will list each original path and file size."),
+                L10n.T("如果你只是想腾空间，优先考虑系统回收站的「清空」——那至少还能逐项确认。", "For more control, review individual items in the Windows Recycle Bin before emptying it."),
             },
-            "永久删除", "永久删除");
+            L10n.T("永久删除", "Delete permanently"), L10n.PurgeWord);
         if (confirm.ShowDialog(FindForm()) != DialogResult.OK)
         {
             return;
@@ -681,7 +681,7 @@ internal sealed class CleanupModesControl : UserControl
         var owner = new object();
         _bandOwner = owner;
         Band.ShowStop = true;
-        Band.Begin(owner, $"正在永久删除 {targets.Count:N0} 项…");
+        Band.Begin(owner, (L10n.IsEnglish ? $"Permanently deleting {targets.Count:N0} items…" : $"正在永久删除 {targets.Count:N0} 项…"));
         var progress = new Progress<(int Done, int Total)>(p =>
         {
             if (p.Total > 0)
@@ -712,17 +712,17 @@ internal sealed class CleanupModesControl : UserControl
                 UpdateActionAvailability();
                 if (error is not null || result is null)
                 {
-                    _shell.ShowToast("清理失败", error ?? "未知错误", null, null,
+                    _shell.ShowToast(L10n.T("清理失败", "Cleanup failed"), error ?? L10n.T("未知错误", "Unknown error"), null, null,
                         ToastWindow.ToastAccent.Danger, AppIcon.Warning);
                     return;
                 }
 
-                _shell.ShowToast(result.Cancelled ? "清理已取消（部分执行）" : "回收站已清理",
-                    $"永久删除 {result.Purged:N0} 项 · 释放 {Ui.FormatSize(result.FreedBytes)}"
-                    + (result.Failed.Count > 0 ? $"，{result.Failed.Count:N0} 项失败" : string.Empty)
-                    + (result.Skipped.Count > 0 ? $"，{result.Skipped.Count:N0} 项未动" : string.Empty)
-                    + "。这是不可撤销的操作。",
-                    result.ManifestPath.Length > 0 ? "看留痕" : null,
+                _shell.ShowToast(result.Cancelled ? L10n.T("清理已取消（部分执行）", "Cleanup canceled after partial completion") : L10n.T("回收站已清理", "Recycle Bin cleaned"),
+                    (L10n.IsEnglish ? $"Permanently deleted {result.Purged:N0} items · Freed {Ui.FormatSize(result.FreedBytes)}" : $"永久删除 {result.Purged:N0} 项 · 释放 {Ui.FormatSize(result.FreedBytes)}")
+                    + (result.Failed.Count > 0 ? (L10n.IsEnglish ? $" · Failed: {result.Failed.Count:N0}" : $"，{result.Failed.Count:N0} 项失败") : string.Empty)
+                    + (result.Skipped.Count > 0 ? (L10n.IsEnglish ? $" · Skipped: {result.Skipped.Count:N0}" : $"，{result.Skipped.Count:N0} 项未动") : string.Empty)
+                    + L10n.T("。这是不可撤销的操作。", ". This cannot be undone."),
+                    result.ManifestPath.Length > 0 ? L10n.T("看留痕", "View log") : null,
                     result.ManifestPath.Length > 0 ? () => FileOps.Open(result.ManifestPath) : null,
                     result.Failed.Count > 0 ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                     result.Failed.Count > 0 ? AppIcon.Warning : AppIcon.Check);
@@ -816,7 +816,7 @@ internal sealed class CleanupModesControl : UserControl
                 UpdateActionAvailability();
                 if (error != null || token.IsCancellationRequested || result == null)
                 {
-                    string text = error == null ? "扫描已停止" : "扫描失败：" + error;
+                    string text = error == null ? L10n.T("扫描已停止", "Scan stopped") : L10n.T("扫描失败：", "Scan failed: ") + error;
                     _setSummary(text, text);
                     return;
                 }
@@ -846,67 +846,67 @@ internal sealed class CleanupModesControl : UserControl
                 _projects = projects;
                 RebuildRows();
                 _setSummary(
-                    $"项目占用：{projects.Count:N0} 个项目 · 构建产物合计 {Ui.FormatSize(projects.Sum(p => p.BuildArtifactBytes))}",
-                    $"阶段3·C3 项目占用：识别到 {projects.Count:N0} 个项目根"
-                    + (ProjectLens.LastScanTruncated ? "（已达 5000 个项目上限，结果为截断值）" : string.Empty)
-                    + "；构建产物目录（node_modules/obj/bin/dist…）可预演后清理，删除进回收站并记事务可撤销。");
+                    (L10n.IsEnglish ? $"Projects: {projects.Count:N0} · Build files: {Ui.FormatSize(projects.Sum(p => p.BuildArtifactBytes))}" : $"项目占用：{projects.Count:N0} 个项目 · 构建产物合计 {Ui.FormatSize(projects.Sum(p => p.BuildArtifactBytes))}"),
+                    (L10n.IsEnglish ? $"Project roots found: {projects.Count:N0}" : $"阶段3·C3 项目占用：识别到 {projects.Count:N0} 个项目根")
+                    + (ProjectLens.LastScanTruncated ? L10n.T("（已达 5000 个项目上限，结果为截断值）", " (showing the first 5,000 projects)") : string.Empty)
+                    + L10n.T("；构建产物目录（node_modules/obj/bin/dist…）可预演后清理，删除进回收站并记事务可撤销。", ". Preview build folders such as node_modules, obj, bin and dist before removal. The operation is logged and can be undone."));
                 break;
             case CleanupMode.Orphans when result is OrphanScanResult orphan:
                 _orphans = orphan.Candidates;
                 RebuildRows();
                 _setSummary(
-                    $"安装残留：{orphan.Candidates.Count:N0} 个疑似残留 · 已比对 {orphan.InstalledAppsScanned:N0} 个已安装程序",
-                    $"阶段3·C3 安装残留：扫描 {orphan.CandidateDirectoriesScanned:N0} 个候选目录，命中 {orphan.Candidates.Count:N0} 个疑似残留"
-                    + (orphan.Truncated ? "（已截断）" : string.Empty) + "；只给建议不自动勾选，删除需二次确认。"
+                    (L10n.IsEnglish ? $"Possible leftovers: {orphan.Candidates.Count:N0} · Installed apps checked: {orphan.InstalledAppsScanned:N0}" : $"安装残留：{orphan.Candidates.Count:N0} 个疑似残留 · 已比对 {orphan.InstalledAppsScanned:N0} 个已安装程序"),
+                    (L10n.IsEnglish ? $"Checked {orphan.CandidateDirectoriesScanned:N0} folders and found {orphan.Candidates.Count:N0} possible leftovers" : $"阶段3·C3 安装残留：扫描 {orphan.CandidateDirectoriesScanned:N0} 个候选目录，命中 {orphan.Candidates.Count:N0} 个疑似残留")
+                    + (orphan.Truncated ? L10n.T("（已截断）", " (partial results)") : string.Empty) + L10n.T("；只给建议不自动勾选，删除需二次确认。", ". Nothing is selected automatically. Removal requires confirmation.")
                     + (orphan.Note.Length > 0 ? " " + orphan.Note : string.Empty));
                 break;
             case CleanupMode.EmptyFolders when result is EmptyFolderScanResult empty:
                 _emptyFolders = empty.Folders;
                 RebuildRows();
-                _setSummary($"空文件夹：{empty.Folders.Count:N0} 个可清理空目录",
-                    $"阶段3·C2 空文件夹：列出 {empty.Folders.Count:N0} 个不含任何文件/子目录的目录"
-                    + (empty.Truncated ? "（已截断）" : string.Empty) + "；删除时二次确认并在执行前复检为空，全部进回收站。");
+                _setSummary((L10n.IsEnglish ? $"Empty folders: {empty.Folders.Count:N0}" : $"空文件夹：{empty.Folders.Count:N0} 个可清理空目录"),
+                    (L10n.IsEnglish ? $"Found {empty.Folders.Count:N0} folders with no files or subfolders" : $"阶段3·C2 空文件夹：列出 {empty.Folders.Count:N0} 个不含任何文件/子目录的目录")
+                    + (empty.Truncated ? L10n.T("（已截断）", " (partial results)") : string.Empty) + L10n.T("；删除时二次确认并在执行前复检为空，全部进回收站。", ". After confirmation, folders are checked again before moving to the Recycle Bin."));
                 break;
             case CleanupMode.Privacy when result is PrivacyScanResult privacy:
                 _privacy = privacy.Findings;
                 RebuildRows();
                 _setSummary(
-                    $"敏感文件自查：{privacy.Findings.Count:N0} 处命中 · 高危 {privacy.CountAt(PrivacyLevel.High):N0} · 中危 {privacy.CountAt(PrivacyLevel.Medium):N0} · 低危 {privacy.CountAt(PrivacyLevel.Low):N0}",
-                    $"阶段4·P1 敏感文件自查（{privacy.ScannedAt:yyyy-MM-dd HH:mm}）：遍历 {privacy.ScannedNodes:N0} 个索引节点，"
-                    + $"用 {privacy.PatternsUsed} 条模式命中 {privacy.Findings.Count:N0} 项"
-                    + (privacy.Truncated ? $"（已达 {PrivacySweep.MaxFindings:N0} 条上限，只列出等级/体积最高的部分）" : string.Empty)
-                    + "。全程只看文件名与路径，没有读取任何文件内容；"
-                    + "等级由「模式基础等级 + 位置（桌面/下载/同步盘升一档）」共同决定。"
+                    (L10n.IsEnglish ? $"Matches: {privacy.Findings.Count:N0} · High: {privacy.CountAt(PrivacyLevel.High):N0} · Medium: {privacy.CountAt(PrivacyLevel.Medium):N0} · Low: {privacy.CountAt(PrivacyLevel.Low):N0}" : $"敏感文件自查：{privacy.Findings.Count:N0} 处命中 · 高危 {privacy.CountAt(PrivacyLevel.High):N0} · 中危 {privacy.CountAt(PrivacyLevel.Medium):N0} · 低危 {privacy.CountAt(PrivacyLevel.Low):N0}"),
+                    (L10n.IsEnglish ? $"Privacy check ({privacy.ScannedAt:yyyy-MM-dd HH:mm}): checked {privacy.ScannedNodes:N0} indexed entries. " : $"阶段4·P1 敏感文件自查（{privacy.ScannedAt:yyyy-MM-dd HH:mm}）：遍历 {privacy.ScannedNodes:N0} 个索引节点，")
+                    + (L10n.IsEnglish ? $"The {privacy.PatternsUsed} patterns matched {privacy.Findings.Count:N0} items" : $"用 {privacy.PatternsUsed} 条模式命中 {privacy.Findings.Count:N0} 项")
+                    + (privacy.Truncated ? (L10n.IsEnglish ? $" (limit: {PrivacySweep.MaxFindings:N0}; highest risk and largest files shown)" : $"（已达 {PrivacySweep.MaxFindings:N0} 条上限，只列出等级/体积最高的部分）") : string.Empty)
+                    + L10n.T("。全程只看文件名与路径，没有读取任何文件内容；", ". Only names and paths were checked, not file contents. ")
+                    + L10n.T("等级由「模式基础等级 + 位置（桌面/下载/同步盘升一档）」共同决定。", "Files on the desktop, in Downloads or in synced folders are rated one level higher.")
                     + (_config.PrivacyIgnored.Count > 0
-                        ? $" 已忽略 {_config.PrivacyIgnored.Count} 个目录前缀。"
-                        : " 想永久不提示某些目录，选中一行点「把所选位置加入忽略」。"));
+                        ? (L10n.IsEnglish ? $" Ignored folder prefixes: {_config.PrivacyIgnored.Count}." : $" 已忽略 {_config.PrivacyIgnored.Count} 个目录前缀。")
+                        : L10n.T(" 想永久不提示某些目录，选中一行点「把所选位置加入忽略」。", " To exclude a location, select a row and choose Ignore location.")));
                 break;
             case CleanupMode.RecycleBin when result is RecycleBinSummary recycle:
                 _recycle = recycle;
                 _recycleRows.Clear();
                 foreach (var bucket in recycle.ByAge)
                 {
-                    _recycleRows.Add(("按年龄", bucket.Label, bucket.Bytes, bucket.Count));
+                    _recycleRows.Add((L10n.T("按年龄", "Age"), bucket.Label, bucket.Bytes, bucket.Count));
                 }
 
                 foreach (var bucket in recycle.ByMonth)
                 {
-                    _recycleRows.Add(("按月份", bucket.Label, bucket.Bytes, bucket.Count));
+                    _recycleRows.Add((L10n.T("按月份", "Month"), bucket.Label, bucket.Bytes, bucket.Count));
                 }
 
                 foreach (var bucket in recycle.TopDirectories)
                 {
-                    _recycleRows.Add(("原目录 Top", bucket.Label, bucket.Bytes, bucket.Count));
+                    _recycleRows.Add((L10n.T("原目录 Top", "Top folders"), bucket.Label, bucket.Bytes, bucket.Count));
                 }
 
                 foreach (var bucket in recycle.BySid)
                 {
-                    _recycleRows.Add(("用户 SID", bucket.Label, bucket.Bytes, bucket.Count));
+                    _recycleRows.Add((L10n.T("用户 SID", "User SID"), bucket.Label, bucket.Bytes, bucket.Count));
                 }
 
                 foreach (var bucket in recycle.BySizeBucket)
                 {
-                    _recycleRows.Add(("大小档", bucket.Label, bucket.Bytes, bucket.Count));
+                    _recycleRows.Add((L10n.T("大小档", "Size range"), bucket.Label, bucket.Bytes, bucket.Count));
                 }
 
                 _chart.SetData(recycle.ByMonth.Select(b => (b.Label, b.Bytes, b.Count)).ToList());
@@ -915,14 +915,14 @@ internal sealed class CleanupModesControl : UserControl
                 RebuildRows();
                 int older = RecycleBinInsights.OlderThan(recycle, PurgeAgeDays()).Count;
                 _setSummary(
-                    $"回收站：{recycle.TotalCount:N0} 项 · 合计 {Ui.FormatSize(recycle.TotalBytes)} · 扫描 {recycle.RootsScanned} 个回收站根",
-                    $"阶段3·C2 回收站洞察（{recycle.ScannedAt:yyyy-MM-dd HH:mm}）：按年龄分档 "
-                    + string.Join(" / ", recycle.ByAge.Where(b => b.Count > 0).Select(b => $"{b.Label} {b.Count:N0} 项"))
-                    + (older > 0 ? $"；其中 {older:N0} 项已超过 {PurgeAgeDays()} 天" : string.Empty)
-                    + (recycle.Note.Length > 0 ? "；" + recycle.Note : string.Empty)
+                    (L10n.IsEnglish ? $"Recycle Bin: {recycle.TotalCount:N0} items · {Ui.FormatSize(recycle.TotalBytes)} · Bins checked: {recycle.RootsScanned}" : $"回收站：{recycle.TotalCount:N0} 项 · 合计 {Ui.FormatSize(recycle.TotalBytes)} · 扫描 {recycle.RootsScanned} 个回收站根"),
+                    (L10n.IsEnglish ? $"Recycle Bin ({recycle.ScannedAt:yyyy-MM-dd HH:mm}) · By age: " : $"阶段3·C2 回收站洞察（{recycle.ScannedAt:yyyy-MM-dd HH:mm}）：按年龄分档 ")
+                    + string.Join(" / ", recycle.ByAge.Where(b => b.Count > 0).Select(b => (L10n.IsEnglish ? $"{b.Label}: {b.Count:N0}" : $"{b.Label} {b.Count:N0} 项")))
+                    + (older > 0 ? (L10n.IsEnglish ? $"; {older:N0} items older than {PurgeAgeDays()} days" : $"；其中 {older:N0} 项已超过 {PurgeAgeDays()} 天") : string.Empty)
+                    + (recycle.Note.Length > 0 ? L10n.T("；", "; ") + recycle.Note : string.Empty)
                     + (_config.AllowPermanentRecyclePurge
-                        ? "。永久删除入口已在设置中开启，按钮会先列清单并要求输入确认词"
-                        : "。本页默认只读、不提供永久删除；确有需要请到「索引与设置 → 清理与回收站」显式开启"));
+                        ? L10n.T("。永久删除入口已在设置中开启，按钮会先列清单并要求输入确认词", ". Permanent deletion is enabled. Review the list and type the confirmation word to proceed.")
+                        : L10n.T("。本页默认只读、不提供永久删除；确有需要请到「索引与设置 → 清理与回收站」显式开启", ". Read-only by default. Permanent deletion requires enabling the option under Settings → Cleanup and Recycle Bin.")));
                 break;
         }
 
@@ -992,7 +992,7 @@ internal sealed class CleanupModesControl : UserControl
         var result = Directory.Exists(path) ? FileOps.Open(path) : FileOps.OpenLocation(path);
         if (!result.Success)
         {
-            _setSummary("打开失败：" + result.Message, result.Message);
+            _setSummary(L10n.T("打开失败：", "Could not open: ") + result.Message, result.Message);
         }
     }
 
@@ -1011,7 +1011,7 @@ internal sealed class CleanupModesControl : UserControl
         }
 
         _shell.ShowMain();
-        _shell.Main?.ShowSearch("从用途清理下钻", $"path:\"{path}\"");
+        _shell.Main?.ShowSearch(L10n.T("从用途清理下钻", "From Cleanup"), $"path:\"{path}\"");
     }
 
     private void CleanupBuildArtifacts()
@@ -1026,35 +1026,35 @@ internal sealed class CleanupModesControl : UserControl
         var hits = ProjectLens.ToDeleteHits(project);
         if (hits.Count == 0)
         {
-            _setSummary("该项目没有可清理的构建产物目录（或索引节点已失效）",
-                "构建产物目录未进入索引 / NodeIndex 失效时不会执行；可先对项目重新索引。");
+            _setSummary(L10n.T("该项目没有可清理的构建产物目录（或索引节点已失效）", "No build folders can be removed, or the index is out of date"),
+                L10n.T("构建产物目录未进入索引 / NodeIndex 失效时不会执行；可先对项目重新索引。", "Reindex the project if build folders are missing or the index is out of date."));
             return;
         }
 
         long bytes = candidates.Sum(c => c.Bytes);
         var lines = new List<string>
         {
-            "项目：" + project.RootPath,
-            "可回收构建产物目录：" + candidates.Count.ToString("N0") + " 个 · 合计 " + Ui.FormatSize(bytes),
+            L10n.T("项目：", "Project: ") + project.RootPath,
+            L10n.T("可回收构建产物目录：", "Build folders: ") + candidates.Count.ToString("N0") + L10n.T(" 个 · 合计 ", " · Total: ") + Ui.FormatSize(bytes),
             string.Empty,
-            "目录清单（按大小降序，最多列 20 个）：",
+            L10n.T("目录清单（按大小降序，最多列 20 个）：", "Largest folders first (up to 20):"),
         };
         foreach (var candidate in candidates.Take(20))
         {
-            lines.Add($"  · {candidate.Path}（{candidate.Label}）：{Ui.FormatSize(candidate.Bytes)} / {candidate.Items:N0} 项");
+            lines.Add((L10n.IsEnglish ? $"  · {candidate.Path} ({candidate.Label}): {Ui.FormatSize(candidate.Bytes)} / {candidate.Items:N0} items" : $"  · {candidate.Path}（{candidate.Label}）：{Ui.FormatSize(candidate.Bytes)} / {candidate.Items:N0} 项"));
         }
 
         lines.Add(string.Empty);
-        lines.Add("这是预演，没有改动任何文件。确认后将把上述构建产物目录移入回收站（可撤销）。");
-        using (var report = new InsightReportForm(_shell, "构建产物清理预演",
-                   $"{candidates.Count:N0} 个目录 · {Ui.FormatSize(bytes)}", lines))
+        lines.Add(L10n.T("这是预演，没有改动任何文件。确认后将把上述构建产物目录移入回收站（可撤销）。", "Preview only. After confirmation, the build folders will move to the Recycle Bin. You can undo this operation."));
+        using (var report = new InsightReportForm(_shell, L10n.T("构建产物清理预演", "Preview build cleanup"),
+                   (L10n.IsEnglish ? $"{candidates.Count:N0} folders · {Ui.FormatSize(bytes)}" : $"{candidates.Count:N0} 个目录 · {Ui.FormatSize(bytes)}"), lines))
         {
             report.ShowDialog(FindForm());
         }
 
-        if (Ui.Confirm(FindForm(), "清理构建产物",
-                $"将把 {candidates.Count:N0} 个构建产物目录（{Ui.FormatSize(bytes)}）移入回收站。\n\n"
-                + "· 只进回收站，可撤销/还原；\n· 受保护路径与卷根会被安全闸拒绝；\n· 该操作会写事务，可在运行日志的「操作事务」里撤销。\n\n是否继续？")
+        if (Ui.Confirm(FindForm(), L10n.T("清理构建产物", "Clean build files"),
+                (L10n.IsEnglish ? $"Move {candidates.Count:N0} build folders ({Ui.FormatSize(bytes)}) to the Recycle Bin?\n\n" : $"将把 {candidates.Count:N0} 个构建产物目录（{Ui.FormatSize(bytes)}）移入回收站。\n\n")
+                + L10n.T("· 只进回收站，可撤销/还原；\n· 受保护路径与卷根会被安全闸拒绝；\n· 该操作会写事务，可在运行日志的「操作事务」里撤销。\n\n是否继续？", "· You can restore these folders.\n· Protected paths and volume roots are excluded.\n· You can undo this operation in Logs.\n\nContinue?"))
             != DialogResult.Yes)
         {
             return;
@@ -1068,7 +1068,7 @@ internal sealed class CleanupModesControl : UserControl
         var owner = new object();
         _bandOwner = owner;
         Band.ShowStop = true;
-        Band.Begin(owner, "正在清理构建产物…");
+        Band.Begin(owner, L10n.T("正在清理构建产物…", "Cleaning build files…"));
         var progress = new Progress<(int Done, int Total)>(p =>
         {
             if (p.Total > 0)
@@ -1100,47 +1100,47 @@ internal sealed class CleanupModesControl : UserControl
                 UpdateActionAvailability();
                 if (error is not null || result is null)
                 {
-                    _shell.ShowToast("清理构建产物失败", error ?? "未知错误", null, null,
+                    _shell.ShowToast(L10n.T("清理构建产物失败", "Could not clean build files"), error ?? L10n.T("未知错误", "Unknown error"), null, null,
                         ToastWindow.ToastAccent.Danger, AppIcon.Warning);
                     return;
                 }
 
                 if (result.Rejected)
                 {
-                    _shell.ShowToast("操作未执行", result.RejectReason, null, null,
+                    _shell.ShowToast(L10n.T("操作未执行", "Nothing changed"), result.RejectReason, null, null,
                         ToastWindow.ToastAccent.Warning, AppIcon.Warning);
-                    _setSummary("操作未执行：" + result.RejectReason, result.RejectReason);
+                    _setSummary(L10n.T("操作未执行：", "Nothing changed: ") + result.RejectReason, result.RejectReason);
                     return;
                 }
 
-                _shell.ShowToast(result.Cancelled ? "清理已取消（部分执行）" : "构建产物已清理",
-                    $"已移入回收站 {result.Executed:N0} 项"
-                    + (result.FailedCount > 0 ? $"，{result.FailedCount:N0} 项失败（见报告）" : "。")
-                    + (result.TransactionId is null ? string.Empty : " 可撤销。"),
-                    result.TransactionId is null ? null : "撤销",
+                _shell.ShowToast(result.Cancelled ? L10n.T("清理已取消（部分执行）", "Cleanup canceled after partial completion") : L10n.T("构建产物已清理", "Build files cleaned"),
+                    (L10n.IsEnglish ? $"Moved {result.Executed:N0} items to the Recycle Bin" : $"已移入回收站 {result.Executed:N0} 项")
+                    + (result.FailedCount > 0 ? (L10n.IsEnglish ? $" · Failed: {result.FailedCount:N0} (see report)" : $"，{result.FailedCount:N0} 项失败（见报告）") : L10n.T("。", "."))
+                    + (result.TransactionId is null ? string.Empty : L10n.T(" 可撤销。", " You can undo this.")),
+                    result.TransactionId is null ? null : L10n.T("撤销", "Undo"),
                     result.TransactionId is null ? null : () => UndoTransaction(result.TransactionId),
                     ToastWindow.ToastAccent.Success, AppIcon.Check);
 
                 var reportLines = new List<string>
                 {
-                    "项目：" + project.RootPath,
-                    "成功移入回收站：" + result.Executed.ToString("N0") + " 项",
-                    "失败：" + result.FailedCount.ToString("N0") + " 项",
+                    L10n.T("项目：", "Project: ") + project.RootPath,
+                    L10n.T("成功移入回收站：", "Moved to Recycle Bin: ") + result.Executed.ToString("N0") + L10n.T(" 项", " items"),
+                    L10n.T("失败：", "Failed: ") + result.FailedCount.ToString("N0") + L10n.T(" 项", " items"),
                 };
-                if (result.TransactionId is not null) reportLines.Add("事务：" + result.TransactionId);
-                if (result.ManifestPath is not null) reportLines.Add("删除清单：" + result.ManifestPath);
+                if (result.TransactionId is not null) reportLines.Add(L10n.T("事务：", "Transaction: ") + result.TransactionId);
+                if (result.ManifestPath is not null) reportLines.Add(L10n.T("删除清单：", "Deletion list: ") + result.ManifestPath);
                 if (result.FailedCount > 0)
                 {
                     reportLines.Add(string.Empty);
-                    reportLines.Add("失败明细：");
+                    reportLines.Add(L10n.T("失败明细：", "Errors:"));
                     foreach (var (path, reason) in result.Failed)
                     {
                         reportLines.Add("  · " + path + "  —  " + reason);
                     }
                 }
 
-                using var form = new InsightReportForm(_shell, "构建产物清理结果",
-                    $"成功 {result.Executed:N0} 项 · 失败 {result.FailedCount:N0} 项", reportLines);
+                using var form = new InsightReportForm(_shell, L10n.T("构建产物清理结果", "Build cleanup results"),
+                    (L10n.IsEnglish ? $"Succeeded: {result.Executed:N0} · Failed: {result.FailedCount:N0}" : $"成功 {result.Executed:N0} 项 · 失败 {result.FailedCount:N0} 项"), reportLines);
                 form.ShowDialog(FindForm());
                 StartScan(force: true);
             }
@@ -1161,7 +1161,7 @@ internal sealed class CleanupModesControl : UserControl
 
     private void UndoTransaction(string transactionId)
     {
-        _shell.ShowToast("正在撤销…", "撤销构建产物清理事务：" + transactionId,
+        _shell.ShowToast(L10n.T("正在撤销…", "Undoing…"), L10n.T("撤销构建产物清理事务：", "Undoing build cleanup: ") + transactionId,
             null, null, ToastWindow.ToastAccent.Primary, AppIcon.Refresh);
         _ = Task.Run(() =>
         {
@@ -1180,13 +1180,13 @@ internal sealed class CleanupModesControl : UserControl
             {
                 if (error is not null || result is null)
                 {
-                    _shell.ShowToast("撤销失败", error ?? "未知错误", null, null,
+                    _shell.ShowToast(L10n.T("撤销失败", "Undo failed"), error ?? L10n.T("未知错误", "Unknown error"), null, null,
                         ToastWindow.ToastAccent.Danger, AppIcon.Warning);
                     return;
                 }
 
-                _shell.ShowToast(result.Failed.Count > 0 ? "撤销部分完成" : "撤销完成",
-                    result.Message + (result.Failed.Count > 0 ? $"（{result.Failed.Count:N0} 项失败）" : string.Empty),
+                _shell.ShowToast(result.Failed.Count > 0 ? L10n.T("撤销部分完成", "Partially undone") : L10n.T("撤销完成", "Undo complete"),
+                    result.Message + (result.Failed.Count > 0 ? (L10n.IsEnglish ? $" ({result.Failed.Count:N0} failed)" : $"（{result.Failed.Count:N0} 项失败）") : string.Empty),
                     null, null,
                     result.Failed.Count > 0 ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                     result.Failed.Count > 0 ? AppIcon.Warning : AppIcon.Check);
@@ -1220,9 +1220,9 @@ internal sealed class CleanupModesControl : UserControl
             return;
         }
 
-        if (Ui.Confirm(FindForm(), "删除安装残留",
-                $"将把 {paths.Count:N0} 个疑似安装残留目录移入回收站。\n\n"
-                + "· 只进回收站，可还原；\n· 受保护路径会被拒绝并逐项说明；\n· 这只是建议，请确认它们确实不再需要。\n\n是否继续？")
+        if (Ui.Confirm(FindForm(), L10n.T("删除安装残留", "Remove installation leftovers"),
+                (L10n.IsEnglish ? $"Move {paths.Count:N0} possible leftover folders to the Recycle Bin?\n\n" : $"将把 {paths.Count:N0} 个疑似安装残留目录移入回收站。\n\n")
+                + L10n.T("· 只进回收站，可还原；\n· 受保护路径会被拒绝并逐项说明；\n· 这只是建议，请确认它们确实不再需要。\n\n是否继续？", "· You can restore them from the Recycle Bin.\n· Protected paths are excluded and reported.\n· Check that these folders are no longer needed.\n\nContinue?"))
             != DialogResult.Yes)
         {
             return;
@@ -1233,7 +1233,7 @@ internal sealed class CleanupModesControl : UserControl
         var owner = new object();
         _bandOwner = owner;
         Band.ShowStop = false;
-        Band.Begin(owner, "正在删除安装残留…");
+        Band.Begin(owner, L10n.T("正在删除安装残留…", "Removing leftovers…"));
         _ = Task.Run(() =>
         {
             OpResult? result = null;
@@ -1254,13 +1254,13 @@ internal sealed class CleanupModesControl : UserControl
                 UpdateActionAvailability();
                 if (error is not null || result is null)
                 {
-                    _shell.ShowToast("删除失败", error ?? "未知错误", null, null,
+                    _shell.ShowToast(L10n.T("删除失败", "Removal failed"), error ?? L10n.T("未知错误", "Unknown error"), null, null,
                         ToastWindow.ToastAccent.Danger, AppIcon.Warning);
                     return;
                 }
 
-                _shell.ShowToast(result.Success ? "已移入回收站" : "部分删除失败",
-                    result.Message + (result.Failed.Count > 0 ? $"（{result.Failed.Count:N0} 项失败）" : string.Empty),
+                _shell.ShowToast(result.Success ? L10n.T("已移入回收站", "Moved to the Recycle Bin") : L10n.T("部分删除失败", "Some items could not be removed"),
+                    result.Message + (result.Failed.Count > 0 ? (L10n.IsEnglish ? $" ({result.Failed.Count:N0} failed)" : $"（{result.Failed.Count:N0} 项失败）") : string.Empty),
                     null, null,
                     result.Failed.Count > 0 ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                     result.Failed.Count > 0 ? AppIcon.Warning : AppIcon.Check);
@@ -1293,10 +1293,10 @@ internal sealed class CleanupModesControl : UserControl
             return;
         }
 
-        if (Ui.Confirm(FindForm(), "删除空文件夹",
-                $"将把 {folders.Count:N0} 个空文件夹移入回收站。\n\n"
-                + "· 删除前会再次确认目录为空（执行瞬间又有文件写入的目录会被跳过）；\n"
-                + "· 全部进回收站，可还原；\n· 受保护路径会被拒绝。\n\n是否继续？")
+        if (Ui.Confirm(FindForm(), L10n.T("删除空文件夹", "Remove empty folders"),
+                (L10n.IsEnglish ? $"Move {folders.Count:N0} empty folders to the Recycle Bin?\n\n" : $"将把 {folders.Count:N0} 个空文件夹移入回收站。\n\n")
+                + L10n.T("· 删除前会再次确认目录为空（执行瞬间又有文件写入的目录会被跳过）；\n", "· Each folder is checked again. Folders with new files are skipped.\n")
+                + L10n.T("· 全部进回收站，可还原；\n· 受保护路径会被拒绝。\n\n是否继续？", "· All removed folders go to the Recycle Bin and can be restored.\n· Protected paths are excluded.\n\nContinue?"))
             != DialogResult.Yes)
         {
             return;
@@ -1310,7 +1310,7 @@ internal sealed class CleanupModesControl : UserControl
         var owner = new object();
         _bandOwner = owner;
         Band.ShowStop = true;
-        Band.Begin(owner, "正在删除空文件夹…");
+        Band.Begin(owner, L10n.T("正在删除空文件夹…", "Removing empty folders…"));
         var progress = new Progress<(int Done, int Total)>(p =>
         {
             if (p.Total > 0) Band.SetProgress(owner, (double)p.Done / p.Total);
@@ -1339,14 +1339,14 @@ internal sealed class CleanupModesControl : UserControl
                 UpdateActionAvailability();
                 if (error is not null || result is null)
                 {
-                    _shell.ShowToast("删除空文件夹失败", error ?? "已取消", null, null,
+                    _shell.ShowToast(L10n.T("删除空文件夹失败", "Could not remove empty folders"), error ?? L10n.T("已取消", "Canceled"), null, null,
                         ToastWindow.ToastAccent.Warning, AppIcon.Warning);
                     StartScan(force: true);
                     return;
                 }
 
-                _shell.ShowToast("空文件夹已处理",
-                    $"已删除 {result.Deleted:N0} 个 · 跳过 {result.Skipped.Count:N0} 个 · 失败 {result.Failed.Count:N0} 个",
+                _shell.ShowToast(L10n.T("空文件夹已处理", "Empty folders processed"),
+                    (L10n.IsEnglish ? $"Removed: {result.Deleted:N0} · Skipped: {result.Skipped.Count:N0} · Failed: {result.Failed.Count:N0}" : $"已删除 {result.Deleted:N0} 个 · 跳过 {result.Skipped.Count:N0} 个 · 失败 {result.Failed.Count:N0} 个"),
                     null, null,
                     result.Failed.Count > 0 ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                     result.Failed.Count > 0 ? AppIcon.Warning : AppIcon.Check);
@@ -1394,7 +1394,7 @@ internal sealed class CleanupModesControl : UserControl
                 }
                 catch (Exception ex)
                 {
-                    _shell.ShowToast("无法打开回收站", ex.Message, null, null,
+                    _shell.ShowToast(L10n.T("无法打开回收站", "Could not open the Recycle Bin"), ex.Message, null, null,
                         ToastWindow.ToastAccent.Warning, AppIcon.Warning);
                 }
 
@@ -1456,10 +1456,10 @@ internal sealed class CleanupModesControl : UserControl
         }
 
         _config.Save(Paths.ConfigFile);
-        _shell.ShowToast(added > 0 ? "已加入自查忽略" : "这些目录已在忽略列表里",
+        _shell.ShowToast(added > 0 ? L10n.T("已加入自查忽略", "Locations ignored") : L10n.T("这些目录已在忽略列表里", "Already ignored"),
             added > 0
-                ? $"敏感文件自查不再报告这 {added} 个目录下的内容（只影响自查页，检索与清理照旧）。想撤销请到「索引与设置 → 敏感文件自查」。"
-                : "没有新增忽略项；当前忽略列表可在「索引与设置 → 敏感文件自查」查看。",
+                ? (L10n.IsEnglish ? $"The privacy check now ignores {added} folders. Search and cleanup are unaffected. Review exclusions under Settings → Privacy." : $"敏感文件自查不再报告这 {added} 个目录下的内容（只影响自查页，检索与清理照旧）。想撤销请到「索引与设置 → 敏感文件自查」。")
+                : L10n.T("没有新增忽略项；当前忽略列表可在「索引与设置 → 敏感文件自查」查看。", "Nothing new to ignore. Review exclusions under Settings → Privacy."),
             null, null, ToastWindow.ToastAccent.Primary, AppIcon.Info);
         StartScan(force: true);
     }
@@ -1567,7 +1567,7 @@ internal sealed class CleanupModesControl : UserControl
         }
 
         var (group, name, bytes, count) = _recycleRows[rowIndex];
-        bool isDirectoryRow = group.StartsWith("原目录", StringComparison.Ordinal)
+        bool isDirectoryRow = group == L10n.T("原目录 Top", "Top folders")
             && Path.IsPathRooted(name);
 
         void Add(string text, Action run)
@@ -1579,28 +1579,28 @@ internal sealed class CleanupModesControl : UserControl
 
         if (isDirectoryRow)
         {
-            Add("打开这个目录", () =>
+            Add(L10n.T("打开这个目录", "Open this folder"), () =>
             {
                 var result = FileOps.Open(name);
-                _setSummary(result.Success ? "已打开：" + name : result.Message, result.Message);
+                _setSummary(result.Success ? L10n.T("已打开：", "Opened: ") + name : result.Message, result.Message);
             });
-            Add("只看这个目录里的文件", () =>
+            Add(L10n.T("只看这个目录里的文件", "Search this folder"), () =>
             {
                 _shell.ShowMain();
-                _shell.Main?.ShowSearch("从回收站洞察下钻", $"path:\"{name}\"");
+                _shell.Main?.ShowSearch(L10n.T("从回收站洞察下钻", "From Recycle Bin"), $"path:\"{name}\"");
             });
-            Add("在资源管理器中定位", () =>
+            Add(L10n.T("在资源管理器中定位", "Show in File Explorer"), () =>
             {
                 var result = FileOps.OpenLocation(name);
-                _setSummary(result.Success ? "已定位：" + name : result.Message, result.Message);
+                _setSummary(result.Success ? L10n.T("已定位：", "Located: ") + name : result.Message, result.Message);
             });
             menu.Items.Add(new ToolStripSeparator());
-            Add("复制原目录路径", () => FileOps.CopyText(this, LongPaths.Display(name)));
+            Add(L10n.T("复制原目录路径", "Copy original folder path"), () => FileOps.CopyText(this, LongPaths.Display(name)));
         }
 
-        Add("复制这一行", () => FileOps.CopyText(this,
+        Add(L10n.T("复制这一行", "Copy row"), () => FileOps.CopyText(this,
             $"{group}\t{name}\t{Ui.FormatSize(bytes)}\t{(count > 0 ? count.ToString("N0") : "—")}"));
-        Add("打开系统回收站", OpenRecycleBin);
+        Add(L10n.T("打开系统回收站", "Open Windows Recycle Bin"), OpenRecycleBin);
         return menu;
     }
 
@@ -1616,7 +1616,7 @@ internal sealed class CleanupModesControl : UserControl
         }
         catch (Exception ex)
         {
-            _shell.ShowToast("无法打开回收站", ex.Message, null, null,
+            _shell.ShowToast(L10n.T("无法打开回收站", "Could not open the Recycle Bin"), ex.Message, null, null,
                 ToastWindow.ToastAccent.Warning, AppIcon.Warning);
         }
     }
@@ -1656,7 +1656,7 @@ internal sealed class CleanupModesControl : UserControl
         }
 
         var applied = TagBridge.ForPath(paths[0]).Select(tag => tag.Name).ToList();
-        string title = paths.Count > 1 ? $"打标签（{paths.Count:N0} 项）" : "打标签";
+        string title = paths.Count > 1 ? (L10n.IsEnglish ? $"Tag items ({paths.Count:N0})" : $"打标签（{paths.Count:N0} 项）") : L10n.T("打标签", "Add tags");
         using var dialog = new TagEditDialog(_shell, title, TagBridge.All(), applied);
         if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
         {
@@ -1671,7 +1671,7 @@ internal sealed class CleanupModesControl : UserControl
 
         if (dialog.Result.Selected.Count == 0 && string.IsNullOrWhiteSpace(dialog.Result.NewName))
         {
-            _shell.ShowToast("未改动标签", "没有勾选标签，也没有输入新标签名。",
+            _shell.ShowToast(L10n.T("未改动标签", "Tags unchanged"), L10n.T("没有勾选标签，也没有输入新标签名。", "No existing tag was selected and no new name was entered."),
                 null, null, ToastWindow.ToastAccent.Warning, AppIcon.Info);
             return;
         }
@@ -1680,14 +1680,14 @@ internal sealed class CleanupModesControl : UserControl
             dialog.Result.NewName, dialog.Result.NewColorIndex);
         if (affected < 0)
         {
-            _shell.ShowToast("标签保存失败", "标签库写入被拒绝（数据目录不可写或条目已达上限）。",
+            _shell.ShowToast(L10n.T("标签保存失败", "Could not save tags"), L10n.T("标签库写入被拒绝（数据目录不可写或条目已达上限）。", "Check that the data folder is writable and the tag limit has not been reached."),
                 null, null, ToastWindow.ToastAccent.Danger, AppIcon.Warning);
             return;
         }
 
         _grid.Invalidate();
-        _setSummary($"已为 {affected:N0} 项打上标签",
-            "标签会跟随改名/移动；在检索页用 tag:\"名字\" 可以把这些项再捞出来。");
+        _setSummary((L10n.IsEnglish ? $"Tagged {affected:N0} items" : $"已为 {affected:N0} 项打上标签"),
+            L10n.T("标签会跟随改名/移动；在检索页用 tag:\"名字\" 可以把这些项再捞出来。", "Tags follow renamed and moved files. Use tag:\"name\" in File search to find them again."));
     }
 
     private void ClearTags(IReadOnlyList<IRowTarget> targets)
@@ -1703,8 +1703,8 @@ internal sealed class CleanupModesControl : UserControl
 
         int affected = TagBridge.Clear(paths);
         _grid.Invalidate();
-        _setSummary(affected < 0 ? "标签清除失败" : $"已清除 {affected:N0} 项的标签",
-            affected < 0 ? "标签库写入被拒绝（数据目录不可写）。" : "只清除标签，不动任何文件。");
+        _setSummary(affected < 0 ? L10n.T("标签清除失败", "Could not clear tags") : (L10n.IsEnglish ? $"Cleared tags from {affected:N0} items" : $"已清除 {affected:N0} 项的标签"),
+            affected < 0 ? L10n.T("标签库写入被拒绝（数据目录不可写）。", "The tag store could not be updated. Check write access to the data folder.") : L10n.T("只清除标签，不动任何文件。", "Only tags were removed. No files changed."));
     }
 
     /// <summary>Adapts a cleanup candidate to the row-menu target shape (path, folder flag, volume, size).</summary>
@@ -1767,7 +1767,7 @@ internal sealed class CleanupModesControl : UserControl
         if (_bandOwner is CancellationTokenSource)
         {
             StopScan();
-            _setSummary("扫描已停止", "扫描已停止");
+            _setSummary(L10n.T("扫描已停止", "Scan stopped"), L10n.T("扫描已停止", "Scan stopped"));
         }
         else CancelCurrent();
     }
@@ -1910,10 +1910,10 @@ internal sealed class SimpleBarChart : Control
         _titleH = (int)Math.Round(TitleHeightBaseline * s);
 
         // Both column widths come from measured text, never fixed guesses, so nothing is clipped.
-        int labelW = TextMetrics.Width("未知", _theme.FontCaption) + 2 * _gap;
-        int valueW = TextMetrics.Width("999.99 GB · 999,999 项", _theme.FontCaption) + 2 * _gap;
-        _longestLabel = "未知";
-        _longestValue = "999.99 GB · 999,999 项";
+        int labelW = TextMetrics.Width(L10n.T("未知", "Unknown"), _theme.FontCaption) + 2 * _gap;
+        int valueW = TextMetrics.Width(L10n.T("999.99 GB · 999,999 项", "999.99 GB · 999,999 items"), _theme.FontCaption) + 2 * _gap;
+        _longestLabel = L10n.T("未知", "Unknown");
+        _longestValue = L10n.T("999.99 GB · 999,999 项", "999.99 GB · 999,999 items");
         _max = 1;
         foreach (var entry in _data)
         {
@@ -1924,7 +1924,7 @@ internal sealed class SimpleBarChart : Control
                 _longestLabel = entry.Label;
             }
 
-            string value = $"{Ui.FormatSize(entry.Bytes)} · {entry.Count:N0} 项";
+            string value = (L10n.IsEnglish ? $"{Ui.FormatSize(entry.Bytes)} · {entry.Count:N0} items" : $"{Ui.FormatSize(entry.Bytes)} · {entry.Count:N0} 项");
             int vw = TextMetrics.Width(value, _theme.FontCaption) + 2 * _gap;
             if (vw > valueW)
             {
@@ -1975,13 +1975,13 @@ internal sealed class SimpleBarChart : Control
         }
 
         var titleRect = new Rectangle(_pad, _pad, Math.Max(1, Width - _pad * 2), _titleH);
-        TextRenderer.DrawText(g, "回收站月度趋势", theme.FontBodyMedium, titleRect, theme.TextPrimary,
+        TextRenderer.DrawText(g, L10n.T("回收站月度趋势", "Monthly Recycle Bin activity"), theme.FontBodyMedium, titleRect, theme.TextPrimary,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
         if (_data.Count == 0)
         {
             var body = new Rectangle(_pad, titleRect.Bottom, Math.Max(1, Width - _pad * 2), _rowH * 2);
-            TextRenderer.DrawText(g, "还没有月度数据：点「分析回收站」后显示", theme.FontCaption,
+            TextRenderer.DrawText(g, L10n.T("还没有月度数据：点「分析回收站」后显示", "Choose Analyze Bin to see monthly activity"), theme.FontCaption,
                 body, theme.TextMuted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             return;
@@ -1993,7 +1993,7 @@ internal sealed class SimpleBarChart : Control
             total += entry.Bytes;
         }
 
-        string totalText = $"{_data.Count} 个月 · 合计 {Ui.FormatSize(total)}";
+        string totalText = (L10n.IsEnglish ? $"Months: {_data.Count} · Total: {Ui.FormatSize(total)}" : $"{_data.Count} 个月 · 合计 {Ui.FormatSize(total)}");
         TextRenderer.DrawText(g, totalText, theme.FontCaption, titleRect, theme.TextMuted,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
@@ -2029,7 +2029,7 @@ internal sealed class SimpleBarChart : Control
                 Theme.FillRoundedRectangle(g, barBrush, bar, trackH / 2);
             }
 
-            string value = $"{Ui.FormatSize(entry.Bytes)} · {entry.Count:N0} 项";
+            string value = (L10n.IsEnglish ? $"{Ui.FormatSize(entry.Bytes)} · {entry.Count:N0} items" : $"{Ui.FormatSize(entry.Bytes)} · {entry.Count:N0} 项");
             var valueRect = new Rectangle(barRight + _gap, rowRect.Y,
                 Math.Max(1, rowRect.Right - (barRight + _gap)), rowRect.Height);
             TextRenderer.DrawText(g, value, theme.FontCaption, valueRect, theme.TextPrimary,

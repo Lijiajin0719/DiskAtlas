@@ -143,23 +143,23 @@ public sealed class IndexService : IDisposable
 
         try
         {
-            SetPhase(IndexPhase.Discovering, "正在发现磁盘卷…");
+            SetPhase(IndexPhase.Discovering, L10n.T("正在发现磁盘卷…", "Finding volumes…"));
             Volumes.Discover(string.IsNullOrWhiteSpace(_config.Volumes.FirstOrDefault()) ? null : _config.Volumes.Select(v => v[0]));
             var usable = Volumes.Volumes.Where(v => IsIndexable(v)).ToList();
             progress?.Report(5);
 
-            SetPhase(IndexPhase.Loading, "正在读取本地索引…");
+            SetPhase(IndexPhase.Loading, L10n.T("正在读取本地索引…", "Loading the local index…"));
             Volumes.SnapshotPath = Infra.Paths.IndexFile;
             var loaded = IndexStore.Load(Engine, Infra.Paths.IndexFile);
             if (loaded.Success && loaded.NodeCount > 0)
             {
-                _log.Info($"已从磁盘加载索引：{loaded.NodeCount} 个节点，卷 {string.Join(", ", loaded.Volumes)}");
+                _log.Info((L10n.IsEnglish ? $"Loaded {loaded.NodeCount} index entries; volumes: {string.Join(", ", loaded.Volumes)}" : $"已从磁盘加载索引：{loaded.NodeCount} 个节点，卷 {string.Join(", ", loaded.Volumes)}"));
             }
             else
             {
                 if (loaded.Corrupted || loaded.Obsolete)
                 {
-                    _log.Warn($"索引不可用：{loaded.Error}，将重建");
+                    _log.Warn((L10n.IsEnglish ? $"Index unavailable; rebuilding: {loaded.Error}" : $"索引不可用：{loaded.Error}，将重建"));
                     TryBackupIndex();
                 }
             }
@@ -167,18 +167,18 @@ public sealed class IndexService : IDisposable
             if (loaded.BadVolumes.Count > 0)
             {
                 // Volumes that failed validation were not registered; needsBuild rebuilds them below.
-                _log.Warn($"索引自检未通过，本次将重建：{string.Join("、", loaded.BadVolumes)}（{loaded.Error}）");
+                _log.Warn((L10n.IsEnglish ? $"Index validation failed; rebuilding {string.Join(", ", loaded.BadVolumes)} ({loaded.Error})" : $"索引自检未通过，本次将重建：{string.Join("、", loaded.BadVolumes)}（{loaded.Error}）"));
             }
 
             if (loaded.DuplicatesDropped > 0)
             {
-                _log.Info($"已清理同一文件的 DOS 短名重复记录：{loaded.DuplicatesDropped:N0} 条（省下约 {loaded.DuplicatesDropped * 56 / 1024 / 1024:N0} MB）");
+                _log.Info((L10n.IsEnglish ? $"Removed {loaded.DuplicatesDropped:N0} duplicate DOS name entries (about {loaded.DuplicatesDropped * 56 / 1024 / 1024:N0} MB)" : $"已清理同一文件的 DOS 短名重复记录：{loaded.DuplicatesDropped:N0} 条（省下约 {loaded.DuplicatesDropped * 56 / 1024 / 1024:N0} MB）"));
             }
 
             if (loaded.Repaired.Count > 0)
             {
                 // Rebuilt directory tables must be written back (indexChanged is set below).
-                _log.Warn($"索引目录表已自愈：{string.Join("、", loaded.Repaired)}（{loaded.Error}）");
+                _log.Warn((L10n.IsEnglish ? $"Repaired index folder table: {string.Join(", ", loaded.Repaired)} ({loaded.Error})" : $"索引目录表已自愈：{string.Join("、", loaded.Repaired)}（{loaded.Error}）"));
             }
 
             progress?.Report(15);
@@ -209,7 +209,7 @@ public sealed class IndexService : IDisposable
                     volume.Indexed = true;
                     volume.NodeCount = existing!.Count;
                     volume.Access = volume.IsNtfs ? VolumeAccess.Full : VolumeAccess.Degraded;
-                    volume.AccessReason = "已从本地索引加载";
+                    volume.AccessReason = L10n.T("已从本地索引加载", "Loaded from local index");
                     volume.NextUsn = existing.NextUsn;
                     volume.JournalId = existing.JournalId;
                     volume.Mode = existing.FileSystem == "SCAN" ? IndexMode.DirectoryScan : IndexMode.Mft;
@@ -228,7 +228,7 @@ public sealed class IndexService : IDisposable
                     Engine.RemoveVolume('~');
                     // Mark the index changed, or the removal stays in memory and stale entries reload every start.
                     indexChanged = true;
-                    _log.Info($"已丢弃受限时期的目录扫描虚拟卷（{staleScan.Count:N0} 项），并回写索引");
+                    _log.Info((L10n.IsEnglish ? $"Removed the restricted-mode virtual volume ({staleScan.Count:N0} entries) and saved the index" : $"已丢弃受限时期的目录扫描虚拟卷（{staleScan.Count:N0} 项），并回写索引"));
                 }
             }
 
@@ -239,7 +239,7 @@ public sealed class IndexService : IDisposable
                 foreach (var volume in usable)
                 {
                     volume.Access = VolumeAccess.NoPermission;
-                    volume.AccessReason = "需要管理员权限才能读取 USN Journal/MFT（当前为受限模式）";
+                    volume.AccessReason = L10n.T("需要管理员权限才能读取 USN Journal/MFT（当前为受限模式）", "Reading the USN Journal and MFT requires administrator access.");
                 }
 
                 if (hasScanIndex)
@@ -254,14 +254,14 @@ public sealed class IndexService : IDisposable
                         pseudoExisting.LastFullBuildUtc = existingScan.LastFullBuildUtc;
                         pseudoExisting.LastSyncUtc = existingScan.LastSyncUtc;
                     }
-                    _log.Info("受限模式：已从本地索引加载目录扫描结果");
+                    _log.Info(L10n.T("受限模式：已从本地索引加载目录扫描结果", "Restricted mode: directory scan results loaded from the local index"));
                 }
                 else
                 {
-                    Problem?.Invoke("当前为受限模式",
-                        "目前只能索引用户目录和手动添加的目录，全盘文件暂时搜不到。\n" +
-                        "以管理员身份重新运行，即可启用全盘 MFT/USN 索引。");
-                    _log.Warn("受限模式：只扫描用户目录");
+                    Problem?.Invoke(L10n.T("当前为受限模式", "Restricted mode"),
+                        L10n.T("目前只能索引用户目录和手动添加的目录，全盘文件暂时搜不到。\n", "Only user folders and manually added folders are indexed in this mode.\n") +
+                        L10n.T("以管理员身份重新运行，即可启用全盘 MFT/USN 索引。", "Restart as administrator to enable full-drive MFT/USN indexing."));
+                    _log.Warn(L10n.T("受限模式：只扫描用户目录", "Restricted mode: scanning user folders only"));
                     await BuildRestrictedAsync(progress, ct).ConfigureAwait(false);
                     indexChanged = true;
                 }
@@ -302,18 +302,18 @@ public sealed class IndexService : IDisposable
             }
             catch (Exception ex)
             {
-                _log.Warn("洞察后台任务启动失败：" + ex.Message);
+                _log.Warn(L10n.T("洞察后台任务启动失败：", "Could not start the background insights task: ") + ex.Message);
             }
         }
         catch (OperationCanceledException)
         {
-            SetPhase(IndexPhase.Idle, "索引构建已取消");
+            SetPhase(IndexPhase.Idle, L10n.T("索引构建已取消", "Index build cancelled"));
         }
         catch (Exception ex)
         {
-            _log.Error($"初始化索引失败：{ex}");
-            SetPhase(IndexPhase.Idle, "索引初始化失败：" + ex.Message);
-            Problem?.Invoke("索引初始化失败", ex.Message);
+            _log.Error((L10n.IsEnglish ? $"Index initialization failed: {ex}" : $"初始化索引失败：{ex}"));
+            SetPhase(IndexPhase.Idle, L10n.T("索引初始化失败：", "Index initialization failed: ") + ex.Message);
+            Problem?.Invoke(L10n.T("索引初始化失败", "Index initialization failed"), ex.Message);
         }
         finally
         {
@@ -335,7 +335,7 @@ public sealed class IndexService : IDisposable
     }
 
     /// <summary>Status text only; counts, volumes and mode are displayed on the right side.</summary>
-    private string ReadyStatus() => RestrictedMode ? "索引就绪（受限模式）" : "索引就绪";
+    private string ReadyStatus() => RestrictedMode ? L10n.T("索引就绪（受限模式）", "Index ready (restricted mode)") : L10n.T("索引就绪", "Index ready");
 
     private bool IsIndexable(VolumeInfo volume)
     {
@@ -354,7 +354,7 @@ public sealed class IndexService : IDisposable
 
     private async Task BuildAsync(List<VolumeInfo> volumes, IProgress<double>? progress, CancellationToken ct)
     {
-        SetPhase(IndexPhase.Building, $"正在从 USN/MFT 构建 {volumes.Count} 个卷的索引…");
+        SetPhase(IndexPhase.Building, (L10n.IsEnglish ? $"Indexing {volumes.Count} volumes from USN/MFT…" : $"正在从 USN/MFT 构建 {volumes.Count} 个卷的索引…"));
         PublishProgress(0);
         double baseProgress = 15;
         double slice = 75.0 / volumes.Count;
@@ -385,16 +385,16 @@ public sealed class IndexService : IDisposable
                         volume.Indexed = true;
                         volume.NodeCount = built.Count;
                         volume.Access = VolumeAccess.Degraded;
-                        volume.AccessReason = "非 NTFS 卷，已降级为目录扫描";
+                        volume.AccessReason = L10n.T("非 NTFS 卷，已降级为目录扫描", "Non-NTFS volume: using a directory scan");
                         volume.Mode = IndexMode.DirectoryScan;
-                        _log.Warn($"{volume.Root} 非 NTFS，已降级为目录扫描（{built.Count} 项）");
+                        _log.Warn((L10n.IsEnglish ? $"{volume.Root}: using a directory scan on this non-NTFS volume ({built.Count} entries)" : $"{volume.Root} 非 NTFS，已降级为目录扫描（{built.Count} 项）"));
                         Changed?.Invoke();
                     }
                 }
                 else
                 {
                     volume.Access = VolumeAccess.Unsupported;
-                    volume.AccessReason = $"文件系统 {volume.FileSystem} 不支持 MFT/USN；如需索引请在设置中手动添加该卷";
+                    volume.AccessReason = (L10n.IsEnglish ? $"The {volume.FileSystem} file system does not support MFT/USN. To index this volume, add it manually in Settings." : $"文件系统 {volume.FileSystem} 不支持 MFT/USN；如需索引请在设置中手动添加该卷");
                 }
             }
             else
@@ -402,9 +402,9 @@ public sealed class IndexService : IDisposable
                 if (!Volumes.TryOpenVolume(volume, createJournalIfMissing: true))
                 {
                     Problem?.Invoke(
-                        $"{volume.Root} 无法打开 USN Journal",
-                        volume.AccessReason + Environment.NewLine + "请尝试以管理员身份运行 DiskAtlas。");
-                    _log.Warn($"{volume.Root} 无法打开：{volume.AccessReason}");
+                        (L10n.IsEnglish ? $"{volume.Root}: could not open the USN Journal" : $"{volume.Root} 无法打开 USN Journal"),
+                        volume.AccessReason + Environment.NewLine + L10n.T("请尝试以管理员身份运行 DiskAtlas。", "Try running DiskAtlas as administrator."));
+                    _log.Warn((L10n.IsEnglish ? $"{volume.Root}: could not open volume: {volume.AccessReason}" : $"{volume.Root} 无法打开：{volume.AccessReason}"));
                     if (volume.IsFixed)
                     {
                         volume.Indexed = Engine.GetVolume(volume.Letter) != null;
@@ -426,8 +426,8 @@ public sealed class IndexService : IDisposable
                     {
                         return;
                     }
-                    Problem?.Invoke($"{volume.Root} 索引失败", "已跳过该卷，可在托盘菜单重建索引后重试。");
-                    _log.Error($"{volume.Root} 全量索引失败");
+                    Problem?.Invoke((L10n.IsEnglish ? $"{volume.Root}: indexing failed" : $"{volume.Root} 索引失败"), L10n.T("已跳过该卷，可在托盘菜单重建索引后重试。", "This volume was skipped. Rebuild the index from the tray menu to try again."));
+                    _log.Error((L10n.IsEnglish ? $"{volume.Root}: full indexing failed" : $"{volume.Root} 全量索引失败"));
                     continue;
                 }
 
@@ -441,7 +441,7 @@ public sealed class IndexService : IDisposable
                 volume.NextUsn = built.NextUsn;
                 volume.JournalId = built.JournalId;
                 volume.LastFullBuildUtc = DateTime.UtcNow;
-                _log.Info($"{volume.Root} 完成索引：{built.Count:N0} 项");
+                _log.Info((L10n.IsEnglish ? $"{volume.Root}: indexed {built.Count:N0} entries" : $"{volume.Root} 完成索引：{built.Count:N0} 项"));
                 Changed?.Invoke();
                 await Task.Yield();
             }
@@ -456,7 +456,7 @@ public sealed class IndexService : IDisposable
 
     private async Task BuildRestrictedAsync(IProgress<double>? progress, CancellationToken ct)
     {
-        SetPhase(IndexPhase.DegradedScanning, RestrictedMode ? "受限模式：正在扫描用户目录…" : "正在扫描手动添加的目录…");
+        SetPhase(IndexPhase.DegradedScanning, RestrictedMode ? L10n.T("受限模式：正在扫描用户目录…", "Restricted mode: scanning user folders…") : L10n.T("正在扫描手动添加的目录…", "Scanning manually added folders…"));
         var roots = new List<string>();
 
         // In admin mode MFT covers whole volumes; scan only manually added directories here.
@@ -499,14 +499,14 @@ public sealed class IndexService : IDisposable
                     FileSystem = "SCAN",
                     IsFixed = true,
                     Access = VolumeAccess.Degraded,
-                    AccessReason = "受限模式：仅扫描用户目录与手动添加目录",
+                    AccessReason = L10n.T("受限模式：仅扫描用户目录与手动添加目录", "Restricted mode: scans user folders and manually added folders only"),
                     Mode = IndexMode.DirectoryScan,
                 };
                 Volumes.Volumes.Add(pseudo);
             }
             pseudo.Indexed = true;
             pseudo.NodeCount = built.Count;
-            _log.Info($"受限模式扫描完成：{built.Count:N0} 项");
+            _log.Info((L10n.IsEnglish ? $"Restricted-mode scan complete: {built.Count:N0} entries" : $"受限模式扫描完成：{built.Count:N0} 项"));
         }
 
         progress?.Report(100);
@@ -545,7 +545,7 @@ public sealed class IndexService : IDisposable
             }
             catch (Exception ex)
             {
-                _log.Warn("后台同步失败：" + ex.Message);
+                _log.Warn(L10n.T("后台同步失败：", "Background sync failed: ") + ex.Message);
             }
             finally
             {
@@ -589,7 +589,7 @@ public sealed class IndexService : IDisposable
 
         try
         {
-            SetPhase(IndexPhase.Syncing, "正在同步 USN Journal 增量…");
+            SetPhase(IndexPhase.Syncing, L10n.T("正在同步 USN Journal 增量…", "Syncing changes from the USN Journal…"));
             bool changed = false;
             bool needsRebuild = false;
             string rebuildReason = string.Empty;
@@ -619,7 +619,7 @@ public sealed class IndexService : IDisposable
                 else if (!result.UpToDate && result.Error.Length > 0)
                 {
                     // Never swallow these errors: silent failures hide a sync that made no progress.
-                    _log.Warn($"{volume.Root} 增量同步未完成：{result.Error}");
+                    _log.Warn((L10n.IsEnglish ? $"{volume.Root}: incremental sync incomplete: {result.Error}" : $"{volume.Root} 增量同步未完成：{result.Error}"));
                 }
             }
 
@@ -628,13 +628,13 @@ public sealed class IndexService : IDisposable
                 // Cooldown for auto-rebuild, or a broken journal loops rebuild to sync forever.
                 if (DateTime.UtcNow - _lastAutoRebuildUtc < TimeSpan.FromMinutes(5))
                 {
-                    _log.Warn($"索引需要重建但处于冷却期，已跳过：{rebuildReason}");
-                    SetPhase(IndexPhase.Idle, ReadyStatus() + "（待重建）");
+                    _log.Warn((L10n.IsEnglish ? $"The index needs a rebuild. Deferred to avoid repeat rebuilds: {rebuildReason}" : $"索引需要重建但处于冷却期，已跳过：{rebuildReason}"));
+                    SetPhase(IndexPhase.Idle, ReadyStatus() + L10n.T("（待重建）", " (rebuild pending)"));
                     return;
                 }
 
                 _lastAutoRebuildUtc = DateTime.UtcNow;
-                SetPhase(IndexPhase.Rebuilding, $"索引需要重建：{rebuildReason}");
+                SetPhase(IndexPhase.Rebuilding, (L10n.IsEnglish ? $"The index needs a rebuild: {rebuildReason}" : $"索引需要重建：{rebuildReason}"));
                 _ = RebuildAsync(CancellationToken.None);
                 return;
             }
@@ -650,8 +650,8 @@ public sealed class IndexService : IDisposable
         }
         catch (Exception ex)
         {
-            _log.Error($"增量同步失败：{ex.Message}");
-            SetPhase(IndexPhase.Idle, "同步失败：" + ex.Message);
+            _log.Error((L10n.IsEnglish ? $"Incremental sync failed: {ex.Message}" : $"增量同步失败：{ex.Message}"));
+            SetPhase(IndexPhase.Idle, L10n.T("同步失败：", "Sync failed: ") + ex.Message);
         }
     }
 
@@ -806,7 +806,7 @@ public sealed class IndexService : IDisposable
         {
             _rescanRunning = true;
             Touch();
-            SetPhase(IndexPhase.DegradedScanning, "正在重扫降级索引…");
+            SetPhase(IndexPhase.DegradedScanning, L10n.T("正在重扫降级索引…", "Rescanning folders…"));
             PublishIndeterminate();
             var timer = System.Diagnostics.Stopwatch.StartNew();
             var rescanned = Volumes.BuildScan(degraded.Letter, degraded.Root, ScanRoots(), ExcludedSet(), null, CancellationToken.None);
@@ -820,13 +820,13 @@ public sealed class IndexService : IDisposable
                 degraded.LastSyncUtc = DateTime.UtcNow;
                 Engine.ReplaceVolume(degraded.Letter, rescanned);
                 degraded.NodeCount = rescanned.Count;
-                _log.Info($"降级索引重扫完成：{rescanned.Count:N0} 项（{timer.ElapsedMilliseconds} ms），工作集 {Environment.WorkingSet / 1024 / 1024} MB");
+                _log.Info((L10n.IsEnglish ? $"Directory rescan complete: {rescanned.Count:N0} entries ({timer.ElapsedMilliseconds} ms); working set {Environment.WorkingSet / 1024 / 1024} MB" : $"降级索引重扫完成：{rescanned.Count:N0} 项（{timer.ElapsedMilliseconds} ms），工作集 {Environment.WorkingSet / 1024 / 1024} MB"));
                 Changed?.Invoke();
             }
         }
         catch (Exception ex)
         {
-            _log.Warn("降级索引重扫失败：" + ex.Message);
+            _log.Warn(L10n.T("降级索引重扫失败：", "Directory rescan failed: ") + ex.Message);
         }
         finally
         {
@@ -934,7 +934,7 @@ public sealed class IndexService : IDisposable
             long nodes = Engine.TotalNodes;
             if (nodes == 0 && _hadContentOnce)
             {
-                _log.Warn("索引为空，已跳过保存（避免覆盖已有索引文件）");
+                _log.Warn(L10n.T("索引为空，已跳过保存（避免覆盖已有索引文件）", "Did not save an empty index over the existing index file."));
                 return;
             }
             if (nodes > 0)
@@ -943,20 +943,20 @@ public sealed class IndexService : IDisposable
             }
 
             Touch();
-            SetPhase(IndexPhase.Saving, "正在保存索引…");
+            SetPhase(IndexPhase.Saving, L10n.T("正在保存索引…", "Saving the index…"));
             Infra.Paths.EnsureDirectories();
             Volumes.NeedsCheckpoint=false;
             IndexStore.Save(Engine, Infra.Paths.IndexFile, CancellationToken.None);
             _lastSave=DateTime.UtcNow;
-            _log.Info($"索引已保存：{nodes:N0} 项，工作集 {Environment.WorkingSet / 1024 / 1024} MB");
+            _log.Info((L10n.IsEnglish ? $"Saved index: {nodes:N0} entries; working set {Environment.WorkingSet / 1024 / 1024} MB" : $"索引已保存：{nodes:N0} 项，工作集 {Environment.WorkingSet / 1024 / 1024} MB"));
         }
         catch (Exception ex)
         {
             Volumes.NeedsCheckpoint=true;
-            _log.Error($"保存索引失败：{ex.Message}");
+            _log.Error((L10n.IsEnglish ? $"Could not save the index: {ex.Message}" : $"保存索引失败：{ex.Message}"));
             if (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Problem?.Invoke("无法写入索引", ex.Message + Environment.NewLine + $"磁盘空间可能不足，请清理 {Infra.Paths.DataDir} 或更换数据目录。");
+                Problem?.Invoke(L10n.T("无法写入索引", "Could not write the index"), ex.Message + Environment.NewLine + (L10n.IsEnglish ? $"Disk space may be low. Free some space at {Infra.Paths.DataDir} or change the data folder." : $"磁盘空间可能不足，请清理 {Infra.Paths.DataDir} 或更换数据目录。"));
             }
         }
         finally
@@ -977,7 +977,7 @@ public sealed class IndexService : IDisposable
             {
                 string backup = source + ".corrupt-" + DateTime.Now.ToString("yyyyMMddHHmmss");
                 File.Move(source, backup, overwrite: true);
-                _log.Warn($"旧索引已备份为 {backup}");
+                _log.Warn((L10n.IsEnglish ? $"Old index saved as {backup}" : $"旧索引已备份为 {backup}"));
             }
         }
         catch
@@ -994,7 +994,7 @@ public sealed class IndexService : IDisposable
         try
         {
             // Keep the previous volume searchable until its replacement is complete.
-            SetPhase(IndexPhase.Rebuilding, "正在重建索引…");
+            SetPhase(IndexPhase.Rebuilding, L10n.T("正在重建索引…", "Rebuilding the index…"));
             Volumes.Discover(_config.Volumes.Count > 0 ? _config.Volumes.Select(v => v[0]) : null);
             var usable = Volumes.Volumes.Where(IsIndexable).ToList();
 
@@ -1008,19 +1008,19 @@ public sealed class IndexService : IDisposable
             }
 
             ct.ThrowIfCancellationRequested();
-            SetPhase(IndexPhase.Saving, "正在保存索引…");
+            SetPhase(IndexPhase.Saving, L10n.T("正在保存索引…", "Saving the index…"));
             SaveIndex();
             SetPhase(IndexPhase.Idle, ReadyStatus());
             Changed?.Invoke();
         }
         catch (OperationCanceledException)
         {
-            SetPhase(IndexPhase.Idle, "重建已取消");
+            SetPhase(IndexPhase.Idle, L10n.T("重建已取消", "Rebuild cancelled"));
         }
         catch (Exception ex)
         {
-            _log.Error($"重建索引失败：{ex.Message}");
-            SetPhase(IndexPhase.Idle, "重建失败：" + ex.Message);
+            _log.Error((L10n.IsEnglish ? $"Index rebuild failed: {ex.Message}" : $"重建索引失败：{ex.Message}"));
+            SetPhase(IndexPhase.Idle, L10n.T("重建失败：", "Rebuild failed:") + ex.Message);
         }
         finally
         {

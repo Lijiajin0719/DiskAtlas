@@ -7,7 +7,7 @@ public sealed class LogPage : UserControl
     private readonly AppShell _shell;
     private readonly PageHeader _header = new();
     private readonly FlowLayoutPanel _topBar = new();
-    private readonly ThemedComboBox _filter = new(){AccessibleName="日志级别"};
+    private readonly ThemedComboBox _filter = new(){AccessibleName=L10n.T("日志级别", "Log level")};
     private readonly BufferedGrid _grid = new();
     // These surfaces belong to native controls, not the parent's Paint; retheme them even while hidden.
     private Panel _gridHost = null!;
@@ -66,8 +66,8 @@ public sealed class LogPage : UserControl
         SuspendLayout();
 
         _header.Dock = DockStyle.Top;
-        _header.Title = "运行日志";
-        _header.Subtitle = "索引、检索与文件操作的本地记录；只写本机，不包含任何上传内容";
+        _header.Title = L10n.T("运行日志", "Activity log");
+        _header.Subtitle = L10n.T("索引、检索与文件操作的本地记录；只写本机，不包含任何上传内容", "Local records of indexing, searches and file operations. Nothing is uploaded.");
         _header.Padding = new Padding(18, 12, 18, 6);
 
         _topBar.Dock = DockStyle.Top;
@@ -80,12 +80,12 @@ public sealed class LogPage : UserControl
         _filter.Parent = _topBar;
         _filter.Margin = new Padding(0, 1, 10, 8);
         _filter.Height = 32;
-        _filter.Items.AddRange(new object[] { "全部日志 (全部级别)", "仅警告/错误 (WARN/ERROR/FATAL)", "文件操作与变更记录" });
+        _filter.Items.AddRange(new object[] { L10n.T("全部日志 (全部级别)", "All entries"), L10n.T("仅警告/错误 (WARN/ERROR/FATAL)", "Warnings and errors"), L10n.T("文件操作与变更记录", "File operations and changes") });
         _filter.FitToContent();
         _filter.SelectedIndex = 0;
         _filter.SelectedIndexChanged += (_, _) => RefreshNow();
 
-        _open.Text = "打开数据目录";
+        _open.Text = L10n.T("打开数据目录", "Data folder");
         _open.Parent = _topBar;
         _open.Margin = new Padding(0, 0, 8, 8);
         _open.Height = 32;
@@ -93,7 +93,7 @@ public sealed class LogPage : UserControl
         _open.Cursor = Cursors.Hand;
         _open.Click += (_, _) => _shell.OpenDataDirectory();
 
-        _clear.Text = "清空视图";
+        _clear.Text = L10n.T("清空视图", "Clear view");
         _clear.Parent = _topBar;
         _clear.Margin = new Padding(0, 0, 8, 8);
         _clear.Height = 32;
@@ -105,21 +105,21 @@ public sealed class LogPage : UserControl
             _grid.Invalidate();
         };
 
-        _restore.Text = "从删除清单还原…";
+        _restore.Text = L10n.T("从删除清单还原…", "Restore from list…");
         _restore.Parent = _topBar;
         _restore.Margin = new Padding(0, 0, 8, 8);
         _restore.Height = 32;
         _restore.Tone = FluentButton.ButtonTone.Neutral;
         _restore.Click += (_, _) => ManifestRestoreUi.Run(_shell, FindForm());
 
-        _txToggle.Text = "操作事务";
+        _txToggle.Text = L10n.T("操作事务", "Transactions");
         _txToggle.Parent = _topBar;
         _txToggle.Margin = new Padding(0, 0, 8, 8);
         _txToggle.Height = 32;
         _txToggle.Tone = FluentButton.ButtonTone.Neutral;
         _txToggle.Click += (_, _) => ToggleTransactions();
 
-        _autoRefresh.Text = "暂停自动刷新";
+        _autoRefresh.Text = L10n.T("暂停自动刷新", "Pause refresh");
         _autoRefresh.Parent = _topBar;
         _autoRefresh.Margin = new Padding(0, 0, 8, 8);
         _autoRefresh.Height = 32;
@@ -130,15 +130,15 @@ public sealed class LogPage : UserControl
         {
             _autoRefreshEnabled = !_autoRefreshEnabled;
             _autoRefresh.Toggled = _autoRefreshEnabled;
-            _autoRefresh.Text = _autoRefreshEnabled ? "暂停自动刷新" : "继续自动刷新";
+            _autoRefresh.Text = _autoRefreshEnabled ? L10n.T("暂停自动刷新", "Pause refresh") : L10n.T("继续自动刷新", "Resume refresh");
             _autoRefresh.Invalidate();
             if (_autoRefreshEnabled)
             {
                 RefreshNow();   // Refreshes at once instead of waiting for the next 3 s tick.
             }
 
-            _shell.ShowToast(_autoRefreshEnabled ? "日志自动刷新已恢复" : "日志自动刷新已暂停",
-                _autoRefreshEnabled ? "每 3 秒自动读取最新日志。" : "当前视图保持不动；点「继续自动刷新」恢复（手动筛选仍会立即刷新）。",
+            _shell.ShowToast(_autoRefreshEnabled ? L10n.T("日志自动刷新已恢复", "Log refresh resumed") : L10n.T("日志自动刷新已暂停", "Log refresh paused"),
+                _autoRefreshEnabled ? L10n.T("每 3 秒自动读取最新日志。", "Logs refresh every 3 seconds.") : L10n.T("当前视图保持不动；点「继续自动刷新」恢复（手动筛选仍会立即刷新）。", "Select Resume refresh to restart. Filters still work while paused."),
                 null, null,
                 _autoRefreshEnabled ? ToastWindow.ToastAccent.Primary : ToastWindow.ToastAccent.Warning,
                 AppIcon.Info);
@@ -152,10 +152,10 @@ public sealed class LogPage : UserControl
         _grid.ReadOnly = true;
         _grid.RowHeadersVisible = false;
         // Time column must fit "yyyy-MM-dd HH:mm:ss" at 150% DPI.
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "time", HeaderText = "记录时间", FillWeight = 210 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "level", HeaderText = "级别 / 结果", FillWeight = 120 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "source", HeaderText = "来源 / 操作", FillWeight = 150 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "message", HeaderText = "日志与详细说明", FillWeight = 620 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "time", HeaderText = L10n.T("记录时间", "Time"), FillWeight = 210 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "level", HeaderText = L10n.T("级别 / 结果", "Level / result"), FillWeight = 120 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "source", HeaderText = L10n.T("来源 / 操作", "Source / action"), FillWeight = 150 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "message", HeaderText = L10n.T("日志与详细说明", "Details"), FillWeight = 620 });
 
         _grid.CellValueNeeded += (_, e) =>
         {
@@ -169,7 +169,7 @@ public sealed class LogPage : UserControl
             e.Value = e.ColumnIndex switch
             {
                 0 => row.Time.ToString("yyyy-MM-dd HH:mm:ss"),
-                1 => row.Level,
+                1 => DisplayLevel(row.Level),
                 2 => row.Source,
                 3 => row.Message,
                 _ => string.Empty,
@@ -179,8 +179,8 @@ public sealed class LogPage : UserControl
         _grid.CellFormatting += OnCellFormatting;
         _grid.CellPainting += OnLevelCellPainting;
         _grid.EmptyIcon = AppIcon.Doc;
-        _grid.EmptyTitle = "暂无日志";
-        _grid.EmptySubtitle = "索引启动、检索异常、删除到回收站等操作都会在这里留下记录。";
+        _grid.EmptyTitle = L10n.T("暂无日志", "No entries yet");
+        _grid.EmptySubtitle = L10n.T("索引启动、检索异常、删除到回收站等操作都会在这里留下记录。", "Index startup, search errors and moves to the Recycle Bin will appear here.");
 
         _gridCard = new CardPanel
         {
@@ -224,7 +224,7 @@ public sealed class LogPage : UserControl
 
         _txTitle = new Label
         {
-            Text = "操作事务 · 最近 24 小时（可撤销删除/移动）",
+            Text = L10n.T("操作事务 · 最近 24 小时（可撤销删除/移动）", "Last 24 hours · Undo moves or deletions"),
             AutoSize = true,
             Font = _shell.Theme.FontCaption,
             ForeColor = _shell.Theme.TextSecondary,
@@ -245,9 +245,9 @@ public sealed class LogPage : UserControl
             _txBar.Controls.Add(button);
         }
 
-        AddTxButton(_txRefresh, "刷新", RefreshTransactions);
-        AddTxButton(_txManifest, "查看删除清单", OpenSelectedManifest);
-        AddTxButton(_txUndo, "撤销所选", UndoSelectedTransaction);
+        AddTxButton(_txRefresh, L10n.T("刷新", "Refresh"), RefreshTransactions);
+        AddTxButton(_txManifest, L10n.T("查看删除清单", "Deletion list"), OpenSelectedManifest);
+        AddTxButton(_txUndo, L10n.T("撤销所选", "Undo selected"), UndoSelectedTransaction);
         _txUndo.Tone = FluentButton.ButtonTone.Danger;
         _txUndo.Enabled = false;
         _txManifest.Enabled = false;
@@ -261,11 +261,11 @@ public sealed class LogPage : UserControl
         _txGrid.RowHeadersVisible = false;
         _txGrid.MultiSelect = false;
         _txGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "time", HeaderText = "时间", FillWeight = 150 });
-        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "kind", HeaderText = "类型", FillWeight = 80 });
-        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "state", HeaderText = "状态", FillWeight = 150 });
-        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "count", HeaderText = "项数", FillWeight = 70 });
-        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "id", HeaderText = "事务 ID", FillWeight = 300 });
+        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "time", HeaderText = L10n.T("时间", "Time"), FillWeight = 150 });
+        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "kind", HeaderText = L10n.T("类型", "Type"), FillWeight = 80 });
+        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "state", HeaderText = L10n.T("状态", "Status"), FillWeight = 150 });
+        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "count", HeaderText = L10n.T("项数", "Items"), FillWeight = 70 });
+        _txGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "id", HeaderText = L10n.T("事务 ID", "Transaction ID"), FillWeight = 300 });
         _txGrid.CellValueNeeded += (_, e) =>
         {
             if (e.RowIndex < 0 || e.RowIndex >= _transactions.Count)
@@ -311,17 +311,17 @@ public sealed class LogPage : UserControl
         {
             var row = _rows[e.RowIndex];
             var theme = _shell.Theme;
-            if (row.Level is "ERROR" or "CRASH" or "FATAL" or "失败" or "部分失败")
+            if (row.Level is "ERROR" or "CRASH" or "FATAL" or "失败" or "部分失败" or "Failed" or "Partially failed" or "Partial failure")
             {
                 e.CellStyle!.ForeColor = theme.Danger;
                 e.CellStyle.Font = theme.FontBodyMedium;
             }
-            else if (row.Level is "WARN" or "警告")
+            else if (row.Level is "WARN" or "警告" or "Warning")
             {
                 e.CellStyle!.ForeColor = theme.Warning;
                 e.CellStyle.Font = theme.FontBodyMedium;
             }
-            else if (row.Level is "成功" or "OK")
+            else if (row.Level is "成功" or "OK" or "Success" or "Succeeded")
             {
                 e.CellStyle!.ForeColor = theme.Success;
                 e.CellStyle.Font = theme.FontBodyMedium;
@@ -437,6 +437,15 @@ public sealed class LogPage : UserControl
         return new LogRow { Time = stamp, Level = level, Source = string.Empty, Message = rest };
     }
 
+    private static string DisplayLevel(string level) => level switch
+    {
+        "成功" or "Succeeded" or "Success" => L10n.T("成功", "OK"),
+        "失败" or "Failed" => L10n.T("失败", "Failed"),
+        "部分失败" or "Partially failed" or "Partial failure" => L10n.T("部分失败", "Partial"),
+        "警告" or "Warning" => L10n.T("警告", "Warning"),
+        _ => level
+    };
+
     private void OnLevelCellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
     {
         if (e.RowIndex < 0 || e.RowIndex >= _rows.Count || e.ColumnIndex < 0 ||
@@ -453,13 +462,13 @@ public sealed class LogPage : UserControl
         var row = _rows[e.RowIndex];
         (Color back, Color fore) = row.Level switch
         {
-            "ERROR" or "CRASH" or "FATAL" or "失败" or "部分失败" => (theme.DangerSubtle, theme.Danger),
-            "WARN" or "警告" => (theme.WarningSubtle, theme.Warning),
-            "成功" or "OK" => (theme.SuccessSubtle, theme.Success),
+            "ERROR" or "CRASH" or "FATAL" or "失败" or "部分失败" or "Failed" or "Partially failed" or "Partial failure" => (theme.DangerSubtle, theme.Danger),
+            "WARN" or "警告" or "Warning" => (theme.WarningSubtle, theme.Warning),
+            "成功" or "OK" or "Success" or "Succeeded" => (theme.SuccessSubtle, theme.Success),
             _ => (theme.SurfaceHover, theme.TextSecondary),
         };
 
-        int width = Math.Max(46, Ui.MeasureWidth(row.Level, theme.FontCaption) + 20);
+        int width = Math.Max(46, Ui.MeasureWidth(DisplayLevel(row.Level), theme.FontCaption) + 20);
         var pill = new Rectangle(e.CellBounds.X + 12, e.CellBounds.Y + (e.CellBounds.Height - 20) / 2,
             Math.Min(width, Math.Max(20, e.CellBounds.Width - 24)), 20);
         using (var brush = new SolidBrush(back))
@@ -472,7 +481,7 @@ public sealed class LogPage : UserControl
             Theme.DrawRoundedRectangle(g, pen, pill, 10);
         }
 
-        TextRenderer.DrawText(g, row.Level, theme.FontCaption, pill, fore,
+        TextRenderer.DrawText(g, DisplayLevel(row.Level), theme.FontCaption, pill, fore,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
 
@@ -485,7 +494,7 @@ public sealed class LogPage : UserControl
         _transactionsVisible = !_transactionsVisible;
         _txHost.Visible = _transactionsVisible;
         _txToggle.Toggled = _transactionsVisible;
-        _txToggle.Text = _transactionsVisible ? "收起操作事务" : "操作事务";
+        _txToggle.Text = _transactionsVisible ? L10n.T("收起操作事务", "Hide transactions") : L10n.T("操作事务", "Transactions");
         _txToggle.Invalidate();
         if (_transactionsVisible)
         {
@@ -502,7 +511,7 @@ public sealed class LogPage : UserControl
         catch (Exception ex)
         {
             _transactions = new List<DiskAtlas.Core.Insights.OperationTransaction>();
-            _shell.ShowToast("读取操作事务失败", ex.Message, null, null,
+            _shell.ShowToast(L10n.T("读取操作事务失败", "Could not read transactions"), ex.Message, null, null,
                 ToastWindow.ToastAccent.Warning, AppIcon.Warning);
         }
 
@@ -535,7 +544,7 @@ public sealed class LogPage : UserControl
         var result = FileOps.Open(tx.ManifestPath);
         if (!result.Success)
         {
-            _shell.ShowToast("无法打开删除清单", result.Message.Length > 0 ? result.Message : tx.ManifestPath,
+            _shell.ShowToast(L10n.T("无法打开删除清单", "Could not open deletion list"), result.Message.Length > 0 ? result.Message : tx.ManifestPath,
                 null, null, ToastWindow.ToastAccent.Warning, AppIcon.Warning);
         }
     }
@@ -548,9 +557,9 @@ public sealed class LogPage : UserControl
             return;
         }
 
-        if (Ui.Confirm(FindForm(), "撤销这次操作",
-                $"事务：{tx.Id}\n类型：{tx.KindLabel} · 状态：{tx.StateLabel}\n项数：{tx.Items.Count:N0}\n\n" +
-                "撤销会尽量把项目恢复到操作前的位置（删除从回收站还原，移动移回原目录）。\n是否继续？")
+        if (Ui.Confirm(FindForm(), L10n.T("撤销这次操作", "Undo this operation"),
+                (L10n.IsEnglish ? $"Transaction: {tx.Id}\nType: {tx.KindLabel} · Status: {tx.StateLabel}\nItems: {tx.Items.Count:N0}\n\n" : $"事务：{tx.Id}\n类型：{tx.KindLabel} · 状态：{tx.StateLabel}\n项数：{tx.Items.Count:N0}\n\n") +
+                L10n.T("撤销会尽量把项目恢复到操作前的位置（删除从回收站还原，移动移回原目录）。\n是否继续？", "DiskAtlas will try to restore deleted items from the Recycle Bin and return moved items to their original folders.\nContinue?"))
             != DialogResult.Yes)
         {
             return;
@@ -558,22 +567,22 @@ public sealed class LogPage : UserControl
 
         bool cancelled;
         string? error;
-        var undo = TaskProgressDialog.Run(_shell, FindForm(), "撤销操作",
-            $"正在撤销事务 {tx.Id}（{tx.Items.Count:N0} 项）…",
+        var undo = TaskProgressDialog.Run(_shell, FindForm(), L10n.T("撤销操作", "Undo operation"),
+            (L10n.IsEnglish ? $"Undoing {tx.Id} ({tx.Items.Count:N0} items)…" : $"正在撤销事务 {tx.Id}（{tx.Items.Count:N0} 项）…"),
             (progress, ct) => DiskAtlas.Core.Insights.OperationTransactionStore.Undo(tx.Id, progress, ct),
             out cancelled,
             out error);
 
         if (error is not null)
         {
-            Ui.ShowError(FindForm(), "撤销失败：" + error);
+            Ui.ShowError(FindForm(), L10n.T("撤销失败：", "Undo failed: ") + error);
             return;
         }
 
         if (undo is null)
         {
-            _shell.ShowToast(cancelled ? "撤销已取消" : "撤销未完成",
-                cancelled ? "已完成撤销的项目会保留。" : "没有拿到撤销结果。",
+            _shell.ShowToast(cancelled ? L10n.T("撤销已取消", "Undo canceled") : L10n.T("撤销未完成", "Undo incomplete"),
+                cancelled ? L10n.T("已完成撤销的项目会保留。", "Items already restored will stay in place.") : L10n.T("没有拿到撤销结果。", "No result was returned."),
                 null, null, ToastWindow.ToastAccent.Warning, AppIcon.Info);
             RefreshTransactions();
             return;
@@ -581,31 +590,31 @@ public sealed class LogPage : UserControl
 
         var lines = new List<string>
         {
-            "事务：" + tx.Id,
-            "恢复：" + undo.Restored.ToString("N0") + " 项",
-            "失败：" + undo.Failed.Count.ToString("N0") + " 项",
-            "跳过：" + undo.Skipped.ToString("N0") + " 项",
+            L10n.T("事务：", "Transaction: ") + tx.Id,
+            L10n.T("恢复：", "Restored: ") + undo.Restored.ToString("N0") + L10n.T(" 项", " items"),
+            L10n.T("失败：", "Failed: ") + undo.Failed.Count.ToString("N0") + L10n.T(" 项", " items"),
+            L10n.T("跳过：", "Skipped: ") + undo.Skipped.ToString("N0") + L10n.T(" 项", " items"),
             string.Empty,
-            "说明：" + undo.Message,
+            L10n.T("说明：", "Notes: ") + undo.Message,
         };
 
         if (undo.Failed.Count > 0)
         {
             lines.Add(string.Empty);
-            lines.Add("失败明细：");
+            lines.Add(L10n.T("失败明细：", "Failures:"));
             foreach (var (path, reason) in undo.Failed)
             {
                 lines.Add("  · " + path + "  —  " + reason);
             }
         }
 
-        _shell.ShowToast(undo.Failed.Count > 0 ? "撤销部分完成" : "撤销完成",
+        _shell.ShowToast(undo.Failed.Count > 0 ? L10n.T("撤销部分完成", "Partially undone") : L10n.T("撤销完成", "Undo complete"),
             undo.Message, null, null,
             undo.Failed.Count > 0 ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
             undo.Failed.Count > 0 ? AppIcon.Warning : AppIcon.Check);
 
-        using var report = new InsightReportForm(_shell, "撤销结果",
-            $"恢复 {undo.Restored:N0} 项 · 失败 {undo.Failed.Count:N0} 项 · 跳过 {undo.Skipped:N0} 项", lines);
+        using var report = new InsightReportForm(_shell, L10n.T("撤销结果", "Undo results"),
+            (L10n.IsEnglish ? $"{undo.Restored:N0} restored · {undo.Failed.Count:N0} failed · {undo.Skipped:N0} skipped" : $"恢复 {undo.Restored:N0} 项 · 失败 {undo.Failed.Count:N0} 项 · 跳过 {undo.Skipped:N0} 项"), lines);
         report.ShowDialog(FindForm());
         RefreshTransactions();
     }

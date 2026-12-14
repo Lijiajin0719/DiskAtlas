@@ -147,7 +147,7 @@ public sealed class VolumeManager
                 if (!drive.IsReady)
                 {
                     info.Access = VolumeAccess.Unsupported;
-                    info.AccessReason = "卷未就绪（未挂载或已锁定）";
+                    info.AccessReason = L10n.T("卷未就绪（未挂载或已锁定）", "Volume not ready (unmounted or locked)");
                     info.IsRemovable = drive.DriveType == DriveType.Removable;
                     info.IsNetwork = drive.DriveType == DriveType.Network;
                     Volumes.Add(info);
@@ -167,7 +167,7 @@ public sealed class VolumeManager
             catch (Exception ex)
             {
                 info.Access = VolumeAccess.Unsupported;
-                info.AccessReason = "无法读取卷信息：" + ex.Message;
+                info.AccessReason = L10n.T("无法读取卷信息：", "Could not read volume information: ") + ex.Message;
             }
 
             Volumes.Add(info);
@@ -181,14 +181,14 @@ public sealed class VolumeManager
         if (Directory.Exists(vol.Root) == false)
         {
             vol.Access = VolumeAccess.Unsupported;
-            vol.AccessReason = "卷不存在或未挂载";
+            vol.AccessReason = L10n.T("卷不存在或未挂载", "Volume missing or not mounted");
             return false;
         }
 
         if (!vol.IsNtfs)
         {
             vol.Access = VolumeAccess.Unsupported;
-            vol.AccessReason = $"文件系统 {vol.FileSystem} 不支持 USN Journal/MFT";
+            vol.AccessReason = (L10n.IsEnglish ? $"The {vol.FileSystem} file system does not support USN Journal/MFT" : $"文件系统 {vol.FileSystem} 不支持 USN Journal/MFT");
             return false;
         }
 
@@ -231,12 +231,12 @@ public sealed class VolumeManager
                     vol.NextUsn = created.NextUsn;
                 }
                 vol.Access = VolumeAccess.Full;
-                vol.AccessReason = "已创建 USN Journal";
+                vol.AccessReason = L10n.T("已创建 USN Journal", "USN Journal created");
                 return true;
             }
 
             vol.Access = VolumeAccess.NoPermission;
-            vol.AccessReason = "创建 USN Journal 失败：" + DescribeError(createError);
+            vol.AccessReason = L10n.T("创建 USN Journal 失败：", "Could not create USN Journal: ") + DescribeError(createError);
             return false;
         }
 
@@ -249,10 +249,10 @@ public sealed class VolumeManager
     {
         return error switch
         {
-            Native.Win32.ERROR_ACCESS_DENIED => "拒绝访问（需要管理员权限）",
-            Native.Win32.ERROR_NOT_READY => "设备未就绪",
-            Native.Win32.ERROR_JOURNAL_NOT_ACTIVE => "卷上没有活动的 USN Journal",
-            Native.Win32.ERROR_JOURNAL_DELETE_IN_PROGRESS => "USN Journal 正在被删除",
+            Native.Win32.ERROR_ACCESS_DENIED => L10n.T("拒绝访问（需要管理员权限）", "Access denied (administrator rights required)"),
+            Native.Win32.ERROR_NOT_READY => L10n.T("设备未就绪", "Device not ready"),
+            Native.Win32.ERROR_JOURNAL_NOT_ACTIVE => L10n.T("卷上没有活动的 USN Journal", "No active USN Journal on the volume"),
+            Native.Win32.ERROR_JOURNAL_DELETE_IN_PROGRESS => L10n.T("USN Journal 正在被删除", "USN Journal deletion is in progress"),
             _ => Native.Win32.Message(error) + $" (0x{error:X8})",
         };
     }
@@ -281,7 +281,7 @@ public sealed class VolumeManager
             else
             {
                 vol.Access = VolumeAccess.Unsupported;
-                vol.AccessReason = "查询 USN Journal 失败：" + DescribeError(queryError);
+                vol.AccessReason = L10n.T("查询 USN Journal 失败：", "Could not query the USN Journal: ") + DescribeError(queryError);
                 return null;
             }
         }
@@ -325,7 +325,7 @@ public sealed class VolumeManager
                 index.Names.Clear();
                 index.FrnToIndex.Clear();
                 scanned = 0;
-                Infra.Log.Current.Warn($"{vol.Root} MFT 读取异常，改用 USN 枚举：{ex.Message}");
+                Infra.Log.Current.Warn((L10n.IsEnglish ? $"{vol.Root}: MFT read failed; using USN enumeration: {ex.Message}" : $"{vol.Root} MFT 读取异常，改用 USN 枚举：{ex.Message}"));
             }
 
             if (!ct.IsCancellationRequested && index.Nodes.Count > 0)
@@ -340,7 +340,7 @@ public sealed class VolumeManager
                     int removed = IndexEngine.RemoveExcluded(index, excludedDirectories);
                     if (removed > 0)
                     {
-                        Infra.Log.Current.Info($"{vol.Root} 已按排除列表移除 {removed:N0} 项");
+                        Infra.Log.Current.Info((L10n.IsEnglish ? $"{vol.Root}: removed {removed:N0} excluded entries" : $"{vol.Root} 已按排除列表移除 {removed:N0} 项"));
                     }
                 }
 
@@ -350,12 +350,12 @@ public sealed class VolumeManager
                 index.LastSyncUtc = DateTime.UtcNow;
                 vol.Mode = IndexMode.Mft;
                 vol.Access = VolumeAccess.Full;
-                vol.AccessReason = $"NTFS MFT 直读（{reader.RunCount} 个片段，扫描 {scanned:N0} 条记录）";
+                vol.AccessReason = (L10n.IsEnglish ? $"Direct NTFS MFT read ({reader.RunCount} fragments; {scanned:N0} records scanned)" : $"NTFS MFT 直读（{reader.RunCount} 个片段，扫描 {scanned:N0} 条记录）");
                 vol.NodeCount = index.Count;
                 return index;
             }
 
-            Infra.Log.Current.Warn($"{vol.Root} MFT 直读未得到有效记录（扫描 {scanned} 条），降级为 USN 枚举");
+            Infra.Log.Current.Warn((L10n.IsEnglish ? $"{vol.Root}: no valid MFT records ({scanned} scanned); using USN enumeration" : $"{vol.Root} MFT 直读未得到有效记录（扫描 {scanned} 条），降级为 USN 枚举"));
         }
 
         return BuildFromUsnEnum(journal, vol, index, progress, ct, excludedDirectories);
@@ -534,7 +534,7 @@ public sealed class VolumeManager
         index.LastSyncUtc = DateTime.UtcNow;
         vol.Mode = IndexMode.UsnEnum;
         vol.Access = VolumeAccess.Limited;
-        vol.AccessReason = "MFT 原始读取不可用，已降级为 USN 枚举（文件大小需按需查询）";
+        vol.AccessReason = L10n.T("MFT 原始读取不可用，已降级为 USN 枚举（文件大小需按需查询）", "Direct MFT reads unavailable. Using USN enumeration; file sizes are read on demand.");
         progress?.Report(100);
         return index;
     }
@@ -557,7 +557,7 @@ public sealed class VolumeManager
             // Query failure may mean a stale handle (volume removed): drop it and reopen next tick.
             InvalidateJournalCache(vol.Root);
             result.NeedsRebuild = false;
-            result.Error = "USN Journal 查询暂时不可用：" + DescribeError(queryError);
+            result.Error = L10n.T("USN Journal 查询暂时不可用：", "The USN Journal is temporarily unavailable: ") + DescribeError(queryError);
             return result;
         }
 
@@ -567,7 +567,7 @@ public sealed class VolumeManager
             vol.JournalId = (long)data.UsnJournalId;
             vol.NextUsn = data.NextUsn;
             result.NeedsRebuild = true;
-            result.Error = "USN Journal 已被重建，索引需要全量刷新";
+            result.Error = L10n.T("USN Journal 已被重建，索引需要全量刷新", "The USN Journal was recreated. Rebuild the index.");
             return result;
         }
 
@@ -584,9 +584,9 @@ public sealed class VolumeManager
             vol.NextUsn = data.FirstUsn;
             result.NeedsRebuild = true;
             result.Error = lostFrom <= 0
-                ? "索引没有可用的 USN 起点，需要全量刷新"
-                : $"USN 增量起点 {lostFrom:N0} 早于日志现存最早记录 {data.FirstUsn:N0}，" +
-                  $"这段 {(data.FirstUsn - lostFrom):N0} 的变更已经轮转出去了，需要全量刷新";
+                ? L10n.T("索引没有可用的 USN 起点，需要全量刷新", "The index has no usable USN checkpoint. Rebuild the index.")
+                : (L10n.IsEnglish ? $"USN checkpoint {lostFrom:N0} predates the earliest journal record {data.FirstUsn:N0}. " : $"USN 增量起点 {lostFrom:N0} 早于日志现存最早记录 {data.FirstUsn:N0}，") +
+                  (L10n.IsEnglish ? $"The missing range ({(data.FirstUsn - lostFrom):N0}) has rolled out. Rebuild the index." : $"这段 {(data.FirstUsn - lostFrom):N0} 的变更已经轮转出去了，需要全量刷新");
             // Keep going: apply what the journal still holds before the rebuild happens.
         }
 
@@ -611,7 +611,7 @@ public sealed class VolumeManager
                 truncated = false;
                 if (journal.LastError != 0)
                 {
-                    result.Error = $"读取 USN 增量失败：{journal.LastErrorMessage} (code {journal.LastError})";
+                    result.Error = (L10n.IsEnglish ? $"Could not read USN changes: {journal.LastErrorMessage} (code {journal.LastError})" : $"读取 USN 增量失败：{journal.LastErrorMessage} (code {journal.LastError})");
                 }
 
                 // 1181: the start USN was already purged, so retrying in place can never succeed.
@@ -619,7 +619,7 @@ public sealed class VolumeManager
                 {
                     vol.NextUsn = data.NextUsn;
                     result.NeedsRebuild = true;
-                    result.Error = "USN 增量起点已被日志轮转删除，需要全量刷新索引";
+                    result.Error = L10n.T("USN 增量起点已被日志轮转删除，需要全量刷新索引", "The saved USN checkpoint has rolled out of the journal. Rebuild the index.");
                     return result;
                 }
 
@@ -658,7 +658,7 @@ public sealed class VolumeManager
             if (result.Error.Length == 0)
             {
                 result.Error = truncated
-                    ? "USN 增量读取无进展（已保留指针，下次继续）"
+                    ? L10n.T("USN 增量读取无进展（已保留指针，下次继续）", "The USN reader did not advance. The checkpoint was saved for next time.")
                     : string.Empty;
             }
             return result;

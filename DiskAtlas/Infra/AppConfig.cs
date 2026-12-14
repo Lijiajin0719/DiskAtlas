@@ -29,7 +29,8 @@ public static class Paths
     public static bool UsingCustomDir { get; private set; }
 
     /// <summary>Set when a recorded custom directory is unusable and the default was used instead.</summary>
-    public static string? FallbackReason { get; private set; }
+    private static Func<string>? _fallback;
+    public static string? FallbackReason => _fallback?.Invoke();
 
     public static string IndexFile => Path.Combine(_dataDir, "index.daidx");
 
@@ -71,7 +72,7 @@ public static class Paths
 
         CustomDataDir = NormalizeRooted(_store.Get(DataDirValueName));
         UsingCustomDir = false;
-        FallbackReason = null;
+        _fallback = null;
 
         // An explicit choice outranks portable.txt; the stored value is kept on fallback so an
         // unplugged removable drive recovers on the next start.
@@ -90,11 +91,14 @@ public static class Paths
                     return;
                 }
 
-                FallbackReason = $"上次选择的数据目录不可写：{CustomDataDir}";
+                _fallback = () => L10n.T($"上次选择的数据目录不可写：{CustomDataDir}",
+                    $"Cannot write to the selected data folder: {CustomDataDir}");
             }
             catch (Exception ex)
             {
-                FallbackReason = $"上次选择的数据目录无法使用（{ex.Message}）：{CustomDataDir}";
+                string reason = ex.Message;
+                _fallback = () => L10n.T($"上次选择的数据目录无法使用（{reason}）：{CustomDataDir}",
+                    $"The selected data folder is unavailable ({reason}): {CustomDataDir}");
             }
         }
 
@@ -193,6 +197,28 @@ public sealed class ColumnLayout
 
     public string Title { get; set; } = string.Empty;
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayTitle
+    {
+        get
+        {
+            var (zh, en) = Name.ToLowerInvariant() switch
+            {
+                "name" => ("名称", "Name"),
+                "path" => ("路径", "Path"),
+                "size" => ("大小", "Size"),
+                "modified" => ("修改时间", "Modified"),
+                "created" => ("创建时间", "Created"),
+                "type" => ("类型", "Type"),
+                "ext" => ("扩展名", "Extension"),
+                "drive" => ("分区", "Drive"),
+                "attributes" => ("属性", "Attributes"),
+                _ => (Title, Title),
+            };
+            return string.IsNullOrEmpty(Title) || Title == zh || Title == en ? L10n.T(zh, en) : Title;
+        }
+    }
+
     public bool Visible { get; set; } = true;
 
     public int Width { get; set; } = 120;
@@ -226,6 +252,16 @@ public sealed class AppConfig
     public bool AutoStart { get; set; }
 
     public string Theme { get; set; } = "System";
+
+    private string _uiLanguage = "zh-CN";
+
+    public string UiLanguage
+    {
+        get => _uiLanguage;
+        set => _uiLanguage = string.Equals(value, "en", StringComparison.OrdinalIgnoreCase) ||
+                             value?.StartsWith("en-", StringComparison.OrdinalIgnoreCase) == true
+            ? "en-US" : "zh-CN";
+    }
 
     public int MaxResults { get; set; } = 100_000;
 
@@ -374,6 +410,7 @@ public sealed class AppConfig
             IndexUserProfile = IndexUserProfile,
             AutoStart = AutoStart,
             Theme = Theme,
+            UiLanguage = UiLanguage,
             MaxResults = MaxResults,
             DebounceMs = DebounceMs,
             FloatingWindowEnabled = FloatingWindowEnabled,
@@ -425,7 +462,10 @@ public sealed class AppConfig
         clone.IncludeDirectories.AddRange(IncludeDirectories);
         clone.ExcludedDirectories.AddRange(ExcludedDirectories);
         clone.IgnorePaths.AddRange(IgnorePaths);
-        clone.Columns.AddRange(Columns);
+        clone.Columns = Columns.Select(c => new ColumnLayout
+        {
+            Name = c.Name, Title = c.Title, Visible = c.Visible, Width = c.Width, Order = c.Order,
+        }).ToList();
         clone.PrivacyIgnored.AddRange(PrivacyIgnored);
         if (ColumnOrder is not null)
         {
@@ -582,6 +622,7 @@ public sealed class AppConfig
         IndexUserProfile = other.IndexUserProfile;
         AutoStart = other.AutoStart;
         Theme = other.Theme;
+        UiLanguage = other.UiLanguage;
         MaxResults = other.MaxResults;
         DebounceMs = other.DebounceMs;
         FloatingWindowEnabled = other.FloatingWindowEnabled;

@@ -154,7 +154,7 @@ public sealed class CalendarPopup : Form
     private int _hotHeader;
     private int WeekH => D(26);
     private int FooterH => D(30);
-    private const string HelpText = "方向键选日 · PgUp 翻月 · Enter 确认 · Esc 关闭";
+    private static string HelpText => L10n.T("方向键选日 · PgUp 翻月 · Enter 确认 · Esc 关闭", "Arrow keys: day · PgUp: month · Enter: select · Esc: close");
     private Rectangle PrevRect => new(PadX, PadTop, HeaderH, HeaderH);
     private Rectangle NextRect => new(ClientSize.Width-PadX-HeaderH, PadTop, HeaderH, HeaderH);
     private Rectangle MonthRect => Rectangle.FromLTRB(PrevRect.Right+D(8), PadTop, TodayRect.Left-D(8), PadTop+HeaderH);
@@ -164,14 +164,16 @@ public sealed class CalendarPopup : Form
         using var g=_field.CreateGraphics();
         int Measure(string text,Font font)=>TextRenderer.MeasureText(g,text,font,Size.Empty,
             TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width;
-        TodayWidth = Math.Max(D(82), Measure("今天", t.FontBody) + D(28));
-        int head=Measure("9999 年 12 月",t.FontBodyMedium)+2*HeaderH+TodayWidth+D(28);
+        TodayWidth = Math.Max(D(82), Measure(L10n.T("今天", "Today"), t.FontBody) + D(28));
+        int head=Measure(L10n.T("9999 年 12 月", "September 9999"),t.FontBodyMedium)+2*HeaderH+TodayWidth+D(28);
         int foot=Measure(HelpText,t.FontMicro)+D(18);
         CellW=Math.Max(D(34),(Math.Max(head,foot)+6)/7);
         ClientSize=new Size(PadX*2+CellW*7,PadTop+HeaderH+WeekH+CellH*6+FooterH);
     }
 
-    private static readonly string[] Weekdays = { "一", "二", "三", "四", "五", "六", "日" };
+    private static readonly string[] ChineseWeekdays = ["一", "二", "三", "四", "五", "六", "日"];
+    private static readonly string[] EnglishWeekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    private static string[] Weekdays => L10n.IsEnglish ? EnglishWeekdays : ChineseWeekdays;
 
     public event Action<DateTime>? DateSelected;
 
@@ -395,7 +397,7 @@ public sealed class CalendarPopup : Form
         g.PixelOffsetMode = PixelOffsetMode.Half;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-        TextRenderer.DrawText(g, _month.ToString("yyyy 年 M 月"), theme.FontBodyMedium,
+        TextRenderer.DrawText(g, _month.ToString(L10n.T("yyyy 年 M 月", "MMMM yyyy"), L10n.UiCulture), theme.FontBodyMedium,
             MonthRect, theme.TextPrimary,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
             TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
@@ -403,7 +405,7 @@ public sealed class CalendarPopup : Form
             NightCommandRole.Utility, false, _hotHeader == id ? 1 : 0, false, false);
         DrawArrow(g, PrevRect, false, Button(PrevRect, 1));
         DrawArrow(g, NextRect, true, Button(NextRect, 2));
-        TextRenderer.DrawText(g, "今天", theme.FontBody, TodayRect, Button(TodayRect, 3),
+        TextRenderer.DrawText(g, L10n.T("今天", "Today"), theme.FontBody, TodayRect, Button(TodayRect, 3),
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
 

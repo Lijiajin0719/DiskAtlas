@@ -15,16 +15,69 @@ public enum RiskLevel
     Forbidden,
 }
 
+internal static class RuleLabels
+{
+    internal static string Display(string value) => !L10n.IsEnglish ? value : value switch
+    {
+        "代码依赖目录" => "Project dependencies",
+        "可由包管理器/构建工具重新生成的目录，删除后需要重新 install / build" => "Reinstall dependencies or rebuild the project after removing these files.",
+        "node_modules、target、obj、bin、dist、build、.git 等构建与依赖产物" => "Build and project folders such as node_modules, target, obj, bin, dist, build and .git",
+        "npm / pip / NuGet 缓存" => "npm / pip / NuGet cache",
+        "包管理器缓存" => "Package cache",
+        "本地包缓存，删除后下次安装会重新下载" => "The package manager will download these files again on the next install.",
+        "浏览器缓存" => "Browser cache",
+        "程序缓存" => "App cache",
+        "浏览器缓存文件，删除后浏览器会自动重建" => "The browser recreates these files as needed.",
+        "Windows 更新下载缓存" => "Windows Update downloads",
+        "系统更新缓存" => "Update cache",
+        "已下载的更新安装包，删除后不影响已安装更新" => "These downloads are separate from installed updates.",
+        "缩略图缓存" => "Thumbnail cache",
+        "资源管理器缩略图缓存，可安全删除" => "File Explorer can regenerate these thumbnails.",
+        "临时文件" => "Temporary files",
+        "临时文件，删除风险低" => "These temporary files are usually safe to remove.",
+        "Office 临时文档" => "Office temporary files",
+        "Office 打开文档时产生的临时副本，关闭文档后即可删除" => "Close the Office document before removing its temporary copy.",
+        "崩溃转储" => "Crash dumps",
+        "崩溃日志" => "Crash reports",
+        "程序崩溃时生成的内存转储，通常较大且无保留价值" => "Keep these memory dumps if you still need to troubleshoot a crash.",
+        "日志文件" => "Log files",
+        "日志" => "Logs",
+        "日志文件，删除后可能影响问题排查" => "Removing these logs may make troubleshooting harder.",
+        "回收站内容" => "Recycle Bin contents",
+        "回收站" => "Recycle Bin",
+        "已在回收站中的文件，清空回收站可彻底释放空间" => "These files are already in the Recycle Bin. Emptying it frees disk space.",
+        "下载目录中的旧安装包" => "Old installers in Downloads",
+        "安装包" => "Installers",
+        "下载目录中放置较久的安装程序/镜像，通常安装完成后即可删除" => "Old installers and disk images in Downloads. Check that installation is complete.",
+        "安装包与安装缓存" => "Installers and setup caches",
+        "安装程序或安装残留文件" => "Setup files or leftovers from an installation.",
+        "旧备份文件" => "Old backups",
+        "备份" => "Backups",
+        "备份/旧版本文件，确认无需回滚后可删除" => "Keep the backup if you still need to roll back.",
+        "旧压缩归档" => "Old archives",
+        "归档" => "Archives",
+        "长时间未使用的压缩包，确认内容已解压后可删除" => "Confirm that you extracted and kept the contents before removing the archive.",
+        "体积较大的历史媒体" => "Older large media files",
+        "媒体" => "Media",
+        "超过一年未修改的大文件，可考虑迁移到外部存储" => "Not modified in over a year. Consider moving to external storage.",
+        "大体积可清理文档" => "Older large documents",
+        "文档" => "Documents",
+        "超过两年未修改且体积较大的文件，建议归档" => "Not modified in over two years. Consider archiving.",
+        "临时文件，可安全删除" => "Temporary files are normally safe to remove.",
+        _ => value
+    };
+}
+
 public static class RiskLevels
 {
     public static string Label(RiskLevel level) => level switch
     {
-        RiskLevel.Safe => "安全",
-        RiskLevel.Low => "低风险",
-        RiskLevel.Medium => "中风险",
-        RiskLevel.High => "高风险",
-        RiskLevel.Forbidden => "禁止删除",
-        _ => "未知",
+        RiskLevel.Safe => L10n.T("安全", "Safe"),
+        RiskLevel.Low => L10n.T("低风险", "Low"),
+        RiskLevel.Medium => L10n.T("中风险", "Medium"),
+        RiskLevel.High => L10n.T("高风险", "High"),
+        RiskLevel.Forbidden => L10n.T("禁止删除", "Protected"),
+        _ => L10n.T("未知", "Unknown"),
     };
 
     public static int Weight(RiskLevel level) => level switch
@@ -529,21 +582,21 @@ public sealed class RuleEngine
             {
                 if (root.Contains("windows") && !root.Contains("winsxs"))
                 {
-                    return "系统目录（Windows）";
+                    return L10n.T("系统目录（Windows）", "Windows folder");
                 }
                 if (root.Contains("program files"))
                 {
-                    return "程序目录";
+                    return L10n.T("程序目录", "Program folder");
                 }
                 if (root.Contains("programdata"))
                 {
-                    return "程序数据目录";
+                    return L10n.T("程序数据目录", "Program data folder");
                 }
                 if (root.Contains("recycle"))
                 {
-                    return "回收站元数据目录";
+                    return L10n.T("回收站元数据目录", "Recycle Bin metadata");
                 }
-                return "受保护目录：" + root.TrimEnd('\\');
+                return L10n.T("受保护目录：", "Protected location: ") + root.TrimEnd('\\');
             }
         }
 
@@ -612,7 +665,7 @@ public sealed class RuleEngine
         string category = string.Empty;
         var risk = RiskLevel.Low;
         string rule = "类型识别";
-        string advice = "普通文件";
+        string advice = L10n.T("普通文件", "Regular file");
 
         int ruleIndex = 0;
         foreach (var candidate in Rules.Rules)
@@ -650,9 +703,9 @@ public sealed class RuleEngine
         if (protection.Length > 0)
         {
             risk = RiskLevel.Forbidden;
-            rule = "系统保护规则";
-            category = "系统保护";
-            advice = "位于 " + protection + "，禁止删除";
+            rule = L10n.T("系统保护规则", "System protection");
+            category = L10n.T("系统保护", "Protected system files");
+            advice = L10n.T("位于 ", "Located in ") + protection + L10n.T("，禁止删除", ". Removal is blocked.");
         }
         else if (node.IsDirectory && (name.Equals("node_modules", StringComparison.OrdinalIgnoreCase) ||
                                       name.Equals("target", StringComparison.OrdinalIgnoreCase) ||
@@ -662,9 +715,9 @@ public sealed class RuleEngine
                                       name.Equals("build", StringComparison.OrdinalIgnoreCase)))
         {
             risk = RiskLevel.Medium;
-            category = "构建/依赖产物";
-            advice = "可由包管理器重新生成的目录，删除后需重新安装依赖或重新构建";
-            rule = "依赖目录识别";
+            category = L10n.T("构建/依赖产物", "Build artifacts");
+            advice = L10n.T("可由包管理器重新生成的目录，删除后需重新安装依赖或重新构建", "Removing this folder requires reinstalling dependencies or rebuilding the project.");
+            rule = L10n.T("依赖目录识别", "Dependency folder");
         }
 
         if (risk == RiskLevel.Low && rule == "类型识别")
@@ -673,18 +726,18 @@ public sealed class RuleEngine
         }
 
         if (!node.IsDirectory) name=System.IO.Path.GetFileName(path);
-        if (category.Length==0) category=DiskAtlas.Core.Stats.FileClassifier.Label(DiskAtlas.Core.Stats.FileClassifier.Classify(path,node.IsDirectory));
+        if (category.Length==0) category=DiskAtlas.Core.Stats.FileClassifier.DisplayLabel(DiskAtlas.Core.Stats.FileClassifier.Classify(path,node.IsDirectory));
         if (!node.IsDirectory && risk is RiskLevel.Low or RiskLevel.Medium && IsRunningExecutable(path))
         {
             risk = RiskLevel.High;
-            advice += "（该程序可能正在运行，删除前请先关闭）";
+            advice = RuleLabels.Display(advice) + L10n.T("（该程序可能正在运行，删除前请先关闭）", " This app may be running. Close it before removal.");
         }
 
         // Protected paths cannot be downgraded by an override.
         if (TryGetRiskOverride(path, out var manual) && !(protection.Length > 0 && manual != RiskLevel.Forbidden))
         {
             risk = manual;
-            rule = "手动改判";
+            rule = L10n.T("手动改判", "Manual override");
         }
 
         return new CleanupSuggestion
@@ -740,7 +793,7 @@ public sealed class RuleEngine
         var aggregate = new RuleHitStat[ruleCount];
         for (int r = 0; r < ruleCount; r++)
         {
-            aggregate[r] = new RuleHitStat { RuleName = Rules.Rules[r].Name };
+            aggregate[r] = new RuleHitStat { RuleName = RuleLabels.Display(Rules.Rules[r].Name) };
         }
 
         var budget = new MetadataBudget();
@@ -764,7 +817,7 @@ public sealed class RuleEngine
                 var localStats = new RuleHitStat[ruleCount];
                 for (int r = 0; r < ruleCount; r++)
                 {
-                    localStats[r] = new RuleHitStat { RuleName = Rules.Rules[r].Name };
+                    localStats[r] = new RuleHitStat { RuleName = RuleLabels.Display(Rules.Rules[r].Name) };
                 }
 
                 var context = new RuleScanContext(localStats, budget, needSigned);
@@ -840,8 +893,8 @@ public sealed class RuleEngine
             ScannedAt = DateTime.Now,
             MetadataLimitReached = metadataLimitReached,
             MetadataNote = metadataLimitReached
-                ? $"元数据条件仅评估前 {MaxMetadataReadsPerScan:N0} 个文件：其余文件未读取版本/签名信息，" +
-                  "声明了元数据条件的规则命中可能偏低。"
+                ? (L10n.IsEnglish ? $"Only the first {MaxMetadataReadsPerScan:N0} files were checked for version and signature details. " : $"元数据条件仅评估前 {MaxMetadataReadsPerScan:N0} 个文件：其余文件未读取版本/签名信息，") +
+                  L10n.T("声明了元数据条件的规则命中可能偏低。", "Rules that use metadata may miss matches.")
                 : string.Empty,
         };
         stats.Rules.AddRange(aggregate);
@@ -1244,8 +1297,8 @@ public sealed class DuplicateFinder
                 {
                     Path = file.Path, Name = Path.GetFileName(file.Path), Size = size,
                     Modified = file.Modified, Letter = volumes[c.Volume].Letter,
-                    NodeIndex = c.Index, Category = "重复文件", Risk = RiskLevel.Medium,
-                    Rule = "重复文件识别"
+                    NodeIndex = c.Index, Category = L10n.T("重复文件", "Duplicates"), Risk = RiskLevel.Medium,
+                    Rule = L10n.T("重复文件识别", "Duplicate detection")
                 };
             }
 
@@ -1253,7 +1306,7 @@ public sealed class DuplicateFinder
             {
                 var files = group.Files;
                 group.Keep = files[0];
-                string advice = "与 " + group.Keep.Path + " 内容完全一致";
+                string advice = L10n.IsEnglish ? "Identical to " + group.Keep.Path : "与 " + group.Keep.Path + " 内容完全一致";
                 foreach (var file in files) file.Advice = advice;
                 group.Savings = size * (files.Count - 1);
                 lock (groups) groups.Add(group);

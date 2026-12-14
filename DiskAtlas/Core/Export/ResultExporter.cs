@@ -258,8 +258,8 @@ public static class ResultExporter
         var visible = columns.Where(c => c.Visible).OrderBy(c => c.Order).ToList();
         if (visible.Count == 0)
         {
-            visible.Add(new ColumnLayout { Name = "name", Title = "名称" });
-            visible.Add(new ColumnLayout { Name = "path", Title = "路径" });
+            visible.Add(new ColumnLayout { Name = "name", Title = L10n.T("名称", "Name") });
+            visible.Add(new ColumnLayout { Name = "path", Title = L10n.T("路径", "Path") });
         }
 
         return visible;

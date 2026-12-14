@@ -90,7 +90,7 @@ public static class ColorRuleStore
 
                 if (cleaned.Count >= MaxRules)
                 {
-                    error = $"着色规则最多 {MaxRules} 条，后面的已忽略";
+                    error = (L10n.IsEnglish ? $"Only the first {MaxRules} color rules were kept" : $"着色规则最多 {MaxRules} 条，后面的已忽略");
                     break;
                 }
 
@@ -107,7 +107,7 @@ public static class ColorRuleStore
 
         if (cleaned.Count == 0)
         {
-            error = "没有有效规则：每条规则都需要一个查询条件（例如 size:>1GB）";
+            error = L10n.T("没有有效规则：每条规则都需要一个查询条件（例如 size:>1GB）", "No valid rules. Each rule needs a query such as size:>1GB.");
         }
 
         lock (Gate)
@@ -136,21 +136,21 @@ public static class ColorRuleStore
             string name = string.IsNullOrWhiteSpace(rule.Name) ? rule.Query : rule.Name;
             if (string.IsNullOrWhiteSpace(rule.Query))
             {
-                problems.Add($"「{name}」缺少条件");
+                problems.Add((L10n.IsEnglish ? $"“{name}” has no query" : $"「{name}」缺少条件"));
                 continue;
             }
 
             var parsed = QueryParser.Parse(rule.Query);
             if (parsed.Errors.Count > 0)
             {
-                problems.Add($"「{name}」条件无法解析：{string.Join("；", parsed.Errors)}");
+                problems.Add(L10n.IsEnglish ? $"Could not parse “{name}”: {string.Join("; ", parsed.Errors)}" : $"「{name}」条件无法解析：{string.Join("；", parsed.Errors)}");
                 continue;
             }
 
             if (!IsUsableCondition(parsed))
             {
-                problems.Add($"「{name}」的条件不能用于着色：需要至少一个筛选条件，"
-                    + "且不能使用 asof:（历史时点）或 del:/move:/tag: 之外的操作指令");
+                problems.Add((L10n.IsEnglish ? $"“{name}” needs at least one filter. " : $"「{name}」的条件不能用于着色：需要至少一个筛选条件，")
+                    + L10n.T("且不能使用 asof:（历史时点）或文件操作指令", "Snapshots and file operations are not valid color rules."));
             }
         }
 
@@ -252,7 +252,7 @@ public static class ColorRuleStore
                 Source = rule,
                 Parsed = parsed,
                 Valid = usable,
-                Error = usable ? string.Empty : "条件为空或使用了不适用指令（asof:/del:/move:）",
+                Error = usable ? string.Empty : L10n.T("条件为空或使用了不适用指令（asof:/del:/move:）", "The rule is empty or uses an unsupported command (asof:, del: or move:)"),
             });
         }
 
@@ -317,7 +317,7 @@ public static class ColorRuleStore
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("保存着色规则失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("保存着色规则失败：", "Could not save color rules: ") + ex.Message);
         }
     }
 
@@ -326,27 +326,27 @@ public static class ColorRuleStore
     {
         new ColorRule
         {
-            Name = "超大文件",
+            Name = L10n.T("超大文件", "Large files"),
             Query = "type:file size:>1GB",
             Tone = (int)RowTone.Warning,
             Enabled = true,
-            Note = "1 GB 以上的单个文件：先看是不是缓存/镜像/日志归档",
+            Note = L10n.T("1 GB 以上的单个文件：先看是不是缓存/镜像/日志归档", "Files over 1 GB. Check for caches, disk images or archived logs."),
         },
         new ColorRule
         {
-            Name = "下载目录",
+            Name = L10n.T("下载目录", "Downloads"),
             Query = "type:file path:C:\\Users",
             Tone = (int)RowTone.Primary,
             Enabled = false,
-            Note = "示例：用户目录下的文件（默认停用，改成自己的目录再用）",
+            Note = L10n.T("示例：用户目录下的文件（默认停用，改成自己的目录再用）", "Example for user folders. Set your own path before enabling it."),
         },
         new ColorRule
         {
-            Name = "临时与日志",
+            Name = L10n.T("临时与日志", "Temporary files and logs"),
             Query = "ext:tmp,log,bak",
             Tone = (int)RowTone.Danger,
             Enabled = true,
-            Note = "临时文件/日志/备份：多为可清理对象",
+            Note = L10n.T("临时文件/日志/备份：多为可清理对象", "Review temp files, logs and backups for cleanup."),
         },
     };
 

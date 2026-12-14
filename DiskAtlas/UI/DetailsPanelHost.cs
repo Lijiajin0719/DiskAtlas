@@ -35,7 +35,7 @@ public sealed class DetailsPanelHost
         _available = available;
         _targetLogical = Math.Clamp(shell.Config.PreviewPanelWidth, 180, 640);
 
-        _splitter = new DetailsSplitter { Name = "DetailsResizeGrip", AccessibleName = "拖动改变详细信息宽度，双击恢复默认宽度", Dock = DockStyle.Left };
+        _splitter = new DetailsSplitter { Name = "DetailsResizeGrip", AccessibleName = L10n.T("拖动改变详细信息宽度，双击恢复默认宽度", "Drag to resize Details. Double-click to reset the width."), Dock = DockStyle.Left };
         _panel = new DetailPreviewPanel(shell)
         {
             Dock = DockStyle.Fill,
@@ -250,7 +250,7 @@ public sealed class DetailsPanelHost
             Height = D(34) + D(28),
             Name = "DetailShortcutArea",
             BackColor = _shell.Theme.Surface,
-            AccessibleName = "文件预览操作",
+            AccessibleName = L10n.T("文件预览操作", "File preview actions"),
         };
         var buttons = new List<FluentButton>();
         void Add(string text, Action handler)
@@ -270,23 +270,28 @@ public sealed class DetailsPanelHost
             buttons.Add(control);
         }
 
-        Add("找同一批", findRelated);
-        Add("收集路径", collect);
-        Add("搜索范围", coverage);
+        Add(L10n.T("找同一批", "Find related"), findRelated);
+        Add(L10n.T("收集路径", "Save path"), collect);
+        Add(L10n.T("搜索范围", "Search scope"), coverage);
 
         void Layout()
         {
             int pad = D(14), gap = D(6), height = D(34);
             int inner = Math.Max(1, _dock.ClientSize.Width - _dock.Padding.Horizontal - pad * 2);
-            bool wrap = inner < 3 * D(62) + 2 * gap;
-            int columns = wrap ? 2 : 3;
+            int minWidth = D(62);
+            if (L10n.IsEnglish)
+                foreach (var button in buttons)
+                    minWidth = Math.Max(minWidth, Ui.MeasureWidth(button.Text, _shell.Theme.FontBody) + D(14));
+            int columns = Math.Clamp((inner + gap) / (minWidth + gap), 1, buttons.Count);
+            int rows = (buttons.Count + columns - 1) / columns;
             int each = Math.Max(1, (inner - gap * (columns - 1)) / columns);
-            actions.Height = D(28) + height + (wrap ? height + gap : 0);
-            for (int i = 0; i < columns; i++)
+            actions.Height = D(28) + height * rows + gap * (rows - 1);
+            for (int i = 0; i < buttons.Count; i++)
             {
-                buttons[i].SetBounds(pad + i * (each + gap), pad, each, height);
+                int col = i % columns;
+                int width = col == 0 && i == buttons.Count - 1 ? inner : each;
+                buttons[i].SetBounds(pad + col * (each + gap), pad + i / columns * (height + gap), width, height);
             }
-            if (wrap) buttons[2].SetBounds(pad, pad + height + gap, inner, height);
         }
 
         // Reserve the footer height before the fill panel gets its bounds.

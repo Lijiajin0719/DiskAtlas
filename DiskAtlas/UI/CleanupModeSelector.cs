@@ -14,14 +14,14 @@ internal enum CleanupMode
 /// <summary>Custom-painted segmented selector; all metrics derive from DeviceDpi.</summary>
 internal sealed class CleanupModeSelector : Control
 {
-    private static readonly (CleanupMode Mode, string Text)[] Segments =
+    private readonly (CleanupMode Mode, string Text)[] Segments =
     {
-        (CleanupMode.Rules, "规则清理"),
-        (CleanupMode.Projects, "项目占用"),
-        (CleanupMode.Orphans, "安装残留"),
-        (CleanupMode.EmptyFolders, "空文件夹"),
-        (CleanupMode.RecycleBin, "回收站"),
-        (CleanupMode.Privacy, "敏感自查"),
+        (CleanupMode.Rules, L10n.T("规则清理", "Rules")),
+        (CleanupMode.Projects, L10n.T("项目占用", "Projects")),
+        (CleanupMode.Orphans, L10n.T("安装残留", "Leftovers")),
+        (CleanupMode.EmptyFolders, L10n.T("空文件夹", "Empty folders")),
+        (CleanupMode.RecycleBin, L10n.T("回收站", "Recycle Bin")),
+        (CleanupMode.Privacy, L10n.T("敏感自查", "Privacy")),
     };
 
     private Theme _theme = Theme.Current;
@@ -41,7 +41,7 @@ internal sealed class CleanupModeSelector : Control
         TabStop = true;
         SetStyle(ControlStyles.Selectable, true);
         AccessibleRole = AccessibleRole.PageTabList;
-        AccessibleName = "清理模式";
+        AccessibleName = L10n.T("清理模式", "Cleanup mode");
     }
 
     /// <summary>Stretch segments across the track (default true); the track then aligns with the page content edges.</summary>

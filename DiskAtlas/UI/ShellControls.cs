@@ -371,8 +371,8 @@ public sealed class AppStatusBar : Control
     private readonly ThemedToolTip _tips = new();
     private readonly System.Windows.Forms.Timer _memoryTimer;
     private readonly Func<DiskAtlas.Infra.ProcessMemorySnapshot> _readMemory;
-    internal string WorkingSetText { get; private set; } = "工作集 —";
-    private string _memoryDetails = "进程驻留内存暂不可用";
+    internal string WorkingSetText { get; private set; } = L10n.T("工作集 —", "Working set —");
+    private string _memoryDetails = L10n.T("进程驻留内存暂不可用", "Resident memory is currently unavailable");
 
     private PageStatusLabel? _pageSource;
     private AppIcon _pageIcon;
@@ -386,9 +386,9 @@ public sealed class AppStatusBar : Control
         UpdatePageContext();
     }
     private void UpdatePageContext(){
-        string description=$"{(Paused?"已暂停 · ":"")}{StatusText} · 索引 {NodeCount:N0} 项";
+        string description = $"{DisplayStatus} · {IndexCount}";
         if(_pageSource is {} page&&!string.IsNullOrWhiteSpace(page.Text))description+=" · "+page.FullText;
-        if(Restricted)description+=" · 受限模式";
+        if(Restricted)description+=L10n.T(" · 受限模式", " · Restricted mode");
         description+=$" · {_memoryDetails} · {ShortcutHint}";
         if(AccessibleDescription!=description){AccessibleDescription=description;_tips.SetToolTip(this,description);}
         Invalidate();
@@ -406,15 +406,18 @@ public sealed class AppStatusBar : Control
         Height = 38;
         TabStop = false;
         AccessibleRole = AccessibleRole.StatusBar;
-        AccessibleName = "索引状态";
+        AccessibleName = L10n.T("索引状态", "Index status");
         Name = "DiskAtlasStatusBar";
     }
 
-    public string StatusText { get; set; } = "正在准备索引…";
+    public string StatusText { get; set; } = L10n.T("正在准备索引…", "Preparing the index…");
 
     public IndexPhase Phase { get; set; } = IndexPhase.Idle;
 
     public long NodeCount { get; set; }
+
+    private string IndexCount => L10n.IsEnglish ? $"{NodeCount:N0} indexed" : $"索引 {NodeCount:N0} 项";
+    private string DisplayStatus => Paused ? L10n.T("已暂停 · ", "Paused · ") + StatusText : StatusText;
 
     public bool Restricted { get; set; }
 
@@ -436,18 +439,18 @@ public sealed class AppStatusBar : Control
     {
         var sample = _readMemory();
         static string Format(long bytes) => $"{bytes / 1_048_576d:N1} MiB";
-        string total = sample.WorkingSetBytes > 0 ? $"工作集 {Format(sample.WorkingSetBytes)}" : "工作集 —";
-        string text = sample.PrivateWorkingSetBytes is long privateBytes ? $"专用内存 {Format(privateBytes)}" : total;
+        string total = sample.WorkingSetBytes > 0 ? L10n.T("工作集 ", "Working set ") + Format(sample.WorkingSetBytes) : L10n.T("工作集 —", "Working set —");
+        string text = sample.PrivateWorkingSetBytes is long privateBytes ? L10n.T("专用内存 ", "Private ") + Format(privateBytes) : total;
         string details = sample.PrivateWorkingSetBytes.HasValue
-            ? $"{text}（专用工作集） · {total}（含共享页）"
-            : $"{total}（进程当前驻留内存，含共享页）";
+            ? text + L10n.T("（专用工作集） · ", " (private working set) · ") + total + L10n.T("（含共享页）", " (includes shared pages)")
+            : total + L10n.T("（进程当前驻留内存，含共享页）", " (resident memory, including shared pages)");
         if (WorkingSetText == text && _memoryDetails == details) return;
         WorkingSetText = text;
         _memoryDetails = details;
         UpdatePageContext();
     }
 
-    public string ShortcutHint { get; set; } = "Ctrl+K 搜索   Ctrl+, 设置   F5 同步";
+    public string ShortcutHint { get; set; } = L10n.T("Ctrl+K 搜索   Ctrl+, 设置   F5 同步", "Ctrl+K Search   Ctrl+, Settings   F5 Sync");
 
     public void Update(string status, IndexPhase phase, long nodes, bool restricted, bool paused)
     {
@@ -499,12 +502,12 @@ public sealed class AppStatusBar : Control
         // Reserve from the right only if a whole item fits. No hard-coded pixel reserves:
         // verbose status messages, long index counts and 200% DPI cannot collide.
         string mem = WorkingSetText;
-        string count = $"索引 {NodeCount:N0} 项";
+        string count = IndexCount;
         int memW = TextW(mem) + Px(4);
         int nodeW = TextW(count) + Px(25);
         string pageText=PageText.Replace("\r", " ").Replace("\n"," ");
         int pageMin=string.IsNullOrWhiteSpace(pageText)?0:Math.Min(TextW(pageText)+Px(30),Px(165));
-        int restrictW = Restricted ? TextW("受限模式") + Px(14) : 0;
+        int restrictW = Restricted ? TextW(L10n.T("受限模式", "Restricted mode")) + Px(14) : 0;
         int minStatus = Px(155) + (Restricted ? restrictW + Px(8) : 0);
         int hintW = ShortcutHint.Length > 0 ? TextW(ShortcutHint) + Px(14) : 0;
         if (hintW > 0 && right - left > minStatus + nodeW + pageMin + memW + hintW + Px(64))
@@ -529,13 +532,13 @@ public sealed class AppStatusBar : Control
             var restricted = new Rectangle(left, y, restrictW, h);
             using var wash = new SolidBrush(theme.WarningSubtle);
             Theme.FillRoundedRectangle(g, wash, restricted, Px(5));
-            TextRenderer.DrawText(g, "受限模式", font, Rectangle.Inflate(restricted, -Px(6), 0),
+            TextRenderer.DrawText(g, L10n.T("受限模式", "Restricted mode"), font, Rectangle.Inflate(restricted, -Px(6), 0),
                 theme.Warning, flags);
             left += restrictW + Px(8);
         }
         int glyph = Px(13), gap = Px(6), innerPad = Px(8), extra = glyph + gap + 2 * innerPad;
         int available = Math.Max(0, right - left - countReserve - Math.Min(pageMin,Math.Max(0,right-left-countReserve-Px(70))));
-        string status = Paused ? $"已暂停 · {StatusText}" : StatusText;
+        string status = DisplayStatus;
         int width = Math.Min(available, TextW(status) + extra);
         if (width > 0)
         {
@@ -603,8 +606,8 @@ public sealed class NoticeBar : Control
         SetStyle(ControlStyles.Selectable, true);
         TabStop = true;
         AccessibleRole = AccessibleRole.PushButton;
-        AccessibleName = "关闭提示";
-        AccessibleDefaultActionDescription = "关闭";
+        AccessibleName = L10n.T("关闭提示", "Dismiss notice");
+        AccessibleDefaultActionDescription = L10n.T("关闭", "Close");
     }
 
     public event Action? CloseRequested;
@@ -755,7 +758,7 @@ public sealed class MetricCard : Control
     protected override AccessibleObject CreateAccessibilityInstance() => new MetricAccessibility(this);
     private sealed class MetricAccessibility(MetricCard owner) : ControlAccessibleObject(owner)
     {
-        public override string? DefaultAction => owner.Actionable ? "打开" : null;
+        public override string? DefaultAction => owner.Actionable ? L10n.T("打开", "Open") : null;
         public override void DoDefaultAction()
         {
             if (owner.Actionable && owner.Enabled) owner.OnClick(EventArgs.Empty);
@@ -792,7 +795,7 @@ public sealed class MetricCard : Control
             }
 
             _value = next;
-            AccessibleName = $"{Title}，{next}";
+            AccessibleName = Title + L10n.T("，", ", ") + next;
             AccessibleDescription = Hint;
             _flash.Play(0, 1, 240, v =>
             {
@@ -930,12 +933,12 @@ internal sealed class NightTitleBar : Panel
 
     public NightTitleBar(Form owner, AppShell? shell, string title = "DiskAtlas")
     {
-        _owner=owner; _shell=shell; _title=title; Name="NightTitleBar"; AccessibleName=title+" 窗口标题栏";
+        _owner=owner; _shell=shell; _title=title; Name="NightTitleBar"; AccessibleName=title+L10n.T(" 窗口标题栏", " title bar");
         AccessibleRole=AccessibleRole.TitleBar; TabStop=false; DoubleBuffered=true; Dock=DockStyle.Top;
         SetStyle(ControlStyles.ResizeRedraw,true);
         if (_shell is not null)
         {
-            _theme = Make("CaptionTheme","切换外观",0,() =>
+            _theme = Make("CaptionTheme",L10n.T("切换外观", "Switch theme"),0,() =>
             {
                 _shell.SetAppearanceMode(NextMode(_shell.Config.Theme));
                 AppearanceChanged?.Invoke();
@@ -945,17 +948,17 @@ internal sealed class NightTitleBar : Panel
         if (owner.ControlBox)
         {
             if (owner.MinimizeBox)
-                _min = Make("CaptionMinimize","最小化",1,()=> owner.WindowState=FormWindowState.Minimized);
+                _min = Make("CaptionMinimize",L10n.T("最小化", "Minimize"),1,()=> owner.WindowState=FormWindowState.Minimized);
             if (owner.MaximizeBox)
-                _max = Make("CaptionMaximize","最大化",2,()=>owner.WindowState = owner.WindowState == FormWindowState.Maximized
+                _max = Make("CaptionMaximize",L10n.T("最大化", "Maximize"),2,()=>owner.WindowState = owner.WindowState == FormWindowState.Maximized
                     ? FormWindowState.Normal : FormWindowState.Maximized);
-            _close = Make("CaptionClose","关闭",3,owner.Close);
+            _close = Make("CaptionClose",L10n.T("关闭", "Close"),3,owner.Close);
         }
         RefreshChrome();
     }
 
     private static string NextMode(string mode) => mode switch { "Light" => "Dark", "Dark" => "System", _ => "Light" };
-    private static string ModeLabel(string mode) => mode switch { "Light" => "浅色", "Dark" => "深色", _ => "跟随系统" };
+    private static string ModeLabel(string mode) => mode switch { "Light" => L10n.T("浅色", "Light"), "Dark" => L10n.T("深色", "Dark"), _ => L10n.T("跟随系统", "System") };
 
     private void SyncAppearance()
     {
@@ -963,11 +966,11 @@ internal sealed class NightTitleBar : Panel
         string mode = _shell.Config.Theme;
         _theme.AppearanceMode = mode;
         string state = ModeLabel(mode);
-        if (mode is not ("Light" or "Dark")) state += _shell.Theme.IsDark ? "（深色）" : "（浅色）";
-        string next = "切换到" + ModeLabel(NextMode(mode));
-        _theme.AccessibleName = _theme.Text = "外观：" + state;
-        _theme.AccessibleDescription = next + "。顺序：跟随系统、浅色、深色。";
-        _tips.SetToolTip(_theme, _theme.AccessibleName + "；单击" + next);
+        if (mode is not ("Light" or "Dark")) state += _shell.Theme.IsDark ? L10n.T("（深色）", " (dark)") : L10n.T("（浅色）", " (light)");
+        string next = L10n.T("切换到", "Switch to ") + ModeLabel(NextMode(mode));
+        _theme.AccessibleName = _theme.Text = L10n.T("外观：", "Theme: ") + state;
+        _theme.AccessibleDescription = next + L10n.T("。顺序：跟随系统、浅色、深色。", ". Cycles through System, Light, and Dark.");
+        _tips.SetToolTip(_theme, _theme.AccessibleName + L10n.T("；单击", " · ") + next);
     }
 
     private CaptionButton Make(string id,string name,int kind,Action click)
@@ -993,7 +996,7 @@ internal sealed class NightTitleBar : Panel
         if (_max != null)
         {
             bool zoom = _owner.WindowState == FormWindowState.Maximized;
-            _max.AccessibleName = _max.Text = zoom ? "还原" : "最大化";
+            _max.AccessibleName = _max.Text = zoom ? L10n.T("还原", "Restore") : L10n.T("最大化", "Maximize");
             _max.Zoomed = zoom;
             _tips.SetToolTip(_max, _max.Text);
         }

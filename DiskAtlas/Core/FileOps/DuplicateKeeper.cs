@@ -17,11 +17,11 @@ public static class DuplicateKeeper
 {
     public static string Label(KeepStrategy strategy) => strategy switch
     {
-        KeepStrategy.Newest => "最新修改",
-        KeepStrategy.Earliest => "最早修改",
-        KeepStrategy.ShortestPath => "路径最短",
-        KeepStrategy.LargestSize => "体积最大",
-        _ => "按路径序",
+        KeepStrategy.Newest => L10n.T("最新修改", "Most recently modified"),
+        KeepStrategy.Earliest => L10n.T("最早修改", "Least recently modified"),
+        KeepStrategy.ShortestPath => L10n.T("路径最短", "Shortest path"),
+        KeepStrategy.LargestSize => L10n.T("体积最大", "Largest file"),
+        _ => L10n.T("按路径序", "Path order"),
     };
 
     /// <summary>
@@ -54,9 +54,9 @@ public static class DuplicateKeeper
         foreach (var file in group.Files)
         {
             file.Advice = ReferenceEquals(file, keep)
-                ? $"按「{Label(strategy)}」保留这一份"
-                : (approximate ? "与保留项画面近似，可删除（保留项已按策略选定）"
-                               : "与保留项内容完全一致，可删除");
+                ? (L10n.IsEnglish ? $"Keep this copy: {Label(strategy)}" : $"按「{Label(strategy)}」保留这一份")
+                : (approximate ? L10n.T("与保留项画面近似，可删除（保留项已按策略选定）", "Visually similar to the selected copy. Review before deleting.")
+                               : L10n.T("与保留项内容完全一致，可删除", "Identical to the selected copy. Can be removed."));
         }
 
         return keep;

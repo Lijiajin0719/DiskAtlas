@@ -56,8 +56,8 @@ public sealed class RecentPage : ResultGridPage
         _from = new CalendarField(shell);
         _to = new CalendarField(shell);
         // InlineLabel centers itself in the 32px row; a fixed margin drifts at high DPI.
-        _fromLabel = new InlineLabel("从") { RowHeight = 32, Margin = new Padding(0, 0, 6, 0) };
-        _toLabel = new InlineLabel("至") { RowHeight = 32, Margin = new Padding(0, 0, 6, 0) };
+        _fromLabel = new InlineLabel(L10n.T("从", "From")) { RowHeight = 32, Margin = new Padding(0, 0, 6, 0) };
+        _toLabel = new InlineLabel(L10n.T("至", "To")) { RowHeight = 32, Margin = new Padding(0, 0, 6, 0) };
         _fromLabel.FitWidth();
         _toLabel.FitWidth();
         BuildLayout();
@@ -82,8 +82,8 @@ public sealed class RecentPage : ResultGridPage
 
         // AutoSize parent plus Dock=Top AutoSize child inflate each other; use the table directly.
         _header.Dock = DockStyle.Top;
-        _header.Title = "近期新增";
-        _header.Subtitle = "按修改或创建时间查看最近变动的文件，可限定到某个文件夹及其子目录";
+        _header.Title = L10n.T("近期新增", "Recent files");
+        _header.Subtitle = L10n.T("按修改或创建时间查看最近变动的文件，可限定到某个文件夹及其子目录", "Browse recent changes by modified or created date, including subfolders.");
         _header.Padding = new Padding(18, 12, 18, 6);
 
         _topLayout.Dock = DockStyle.Top;
@@ -109,17 +109,17 @@ public sealed class RecentPage : ResultGridPage
 
         _chipContainer.AutoSize = true;
         _chipContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        _chipContainer.WrapContents = false;
+        _chipContainer.WrapContents = L10n.IsEnglish;
         _chipContainer.Margin = new Padding(0);
 
         (string Label, string Key)[] chips =
         {
-            ("今天", "today"),
-            ("昨天", "yesterday"),
-            ("本周", "week"),
-            ("本月", "month"),
-            ("近 7 天", "7d"),
-            ("近 30 天", "30d"),
+            (L10n.T("今天", "Today"), "today"),
+            (L10n.T("昨天", "Yesterday"), "yesterday"),
+            (L10n.T("本周", "This week"), "week"),
+            (L10n.T("本月", "This month"), "month"),
+            (L10n.T("近 7 天", "7 days"), "7d"),
+            (L10n.T("近 30 天", "30 days"), "30d"),
         };
 
         foreach (var (label, key) in chips)
@@ -169,7 +169,7 @@ public sealed class RecentPage : ResultGridPage
             UpdateChipStyles();
         };
 
-        _applyCustom.Text = "确定区间";
+        _applyCustom.Text = L10n.T("确定区间", "Apply dates");
         _applyCustom.Font = Shell.Theme.FontCaption;
         _applyCustom.Height = 30;
         _applyCustom.CommandRole = NightCommandRole.Utility;
@@ -181,40 +181,40 @@ public sealed class RecentPage : ResultGridPage
             ExecuteQueryNow();
         };
 
-        _useCreated.Text = "按创建时间";
+        _useCreated.Text = L10n.T("按创建时间", "Date created");
         _useCreated.Font = Shell.Theme.FontCaption;
         _useCreated.Height = 26;
         _useCreated.Margin = new Padding(10, 6, 8, 0);
         _useCreated.CheckedChanged += (_, _) => ExecuteQueryNow();
 
-        _includeFolders.Text = "包含文件夹";
+        _includeFolders.Text = L10n.T("包含文件夹", "Include folders");
         _includeFolders.Font = Shell.Theme.FontCaption;
         _includeFolders.Height = 26;
         _includeFolders.Margin = new Padding(16, 6, 10, 0);
         _includeFolders.CheckedChanged += (_, _) => ExecuteQueryNow();
 
-        _autoRefreshToggle.Text = "自动刷新";
+        _autoRefreshToggle.Text = L10n.T("自动刷新", "Auto-refresh");
         _autoRefreshToggle.Font = Shell.Theme.FontCaption;
         _autoRefreshToggle.Height = 26;
         _autoRefreshToggle.Margin = new Padding(0, 6, 0, 0);
         _autoRefreshToggle.Checked = Config.RecentAutoRefresh;
         _autoRefreshToggle.CheckedChanged += (_, _) => OnAutoRefreshToggled();
         _tooltip.SetToolTip(_autoRefreshToggle,
-            "关闭后不再定时重查（也不在后台触发索引同步）；" +
-            "进入本页、切换时间范围或点“刷新”时仍会查一次。");
+            L10n.T("关闭后不再定时重查（也不在后台触发索引同步）；", "Turn this off to stop timed searches and background index sync from this page. ") +
+            L10n.T("进入本页、切换时间范围或点“刷新”时仍会查一次。", "Opening this page, changing the date range or selecting Refresh still runs a search."));
 
-        _refreshButton.Text = "刷新";
+        _refreshButton.Text = L10n.T("刷新", "Refresh");
         _refreshButton.Font = Shell.Theme.FontCaption;
         _refreshButton.Height = 28;
-        _refreshButton.Width = 62;
+        _refreshButton.Width = L10n.IsEnglish ? 88 : 62;
         _refreshButton.CommandRole = NightCommandRole.Primary;
         _refreshButton.Margin = new Padding(12, 2, 8, 0);
         _refreshButton.Click += (_, _) => ExecuteQueryNow();
-        _tooltip.SetToolTip(_refreshButton, "立即按当前条件重查一次（不依赖自动刷新）");
+        _tooltip.SetToolTip(_refreshButton, L10n.T("立即按当前条件重查一次（不依赖自动刷新）", "Run this search now, regardless of the auto-refresh setting."));
 
         _optionsRow.AutoSize = true;
         _optionsRow.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        _optionsRow.WrapContents = false;
+        _optionsRow.WrapContents = L10n.IsEnglish;
         _optionsRow.Margin = new Padding(0);
         _optionsRow.Padding = new Padding(0);
 
@@ -233,7 +233,7 @@ public sealed class RecentPage : ResultGridPage
 
         var folderLabel = new Label
         {
-            Text = "文件夹",
+            Text = L10n.T("文件夹", "Folder"),
             AutoSize = true,
             Font = Shell.Theme.FontCaption,
             ForeColor = Shell.Theme.TextSecondary,
@@ -246,7 +246,7 @@ public sealed class RecentPage : ResultGridPage
         _folderBox.Width = 240;
         _folderBox.Height = 32;
         _folderBox.Margin = new Padding(0, 6, 10, 0);
-        _folderBox.PlaceholderText = "输入文件夹地址";
+        _folderBox.PlaceholderText = L10n.T("输入文件夹地址", "Enter a folder path");
         _folderBox.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -271,18 +271,18 @@ public sealed class RecentPage : ResultGridPage
             }
         };
 
-        _folderBrowse.Text = "浏览";
+        _folderBrowse.Text = L10n.T("浏览", "Browse");
         _folderBrowse.Font = Shell.Theme.FontCaption;
         _folderBrowse.Height = 28;
-        _folderBrowse.Width = 72;
+        _folderBrowse.Width = L10n.IsEnglish ? 84 : 72;
         _folderBrowse.CommandRole = NightCommandRole.Utility;
         _folderBrowse.Margin = new Padding(0, 4, 8, 0);
         _folderBrowse.Click += (_, _) => BrowseFolder();
 
-        _folderClear.Text = "清除";
+        _folderClear.Text = L10n.T("清除", "Clear");
         _folderClear.Font = Shell.Theme.FontCaption;
         _folderClear.Height = 28;
-        _folderClear.Width = 64;
+        _folderClear.Width = L10n.IsEnglish ? 70 : 64;
         _folderClear.CommandRole = NightCommandRole.Utility;
         _folderClear.Margin = new Padding(0, 4, 0, 0);
         _folderClear.Enabled = false;
@@ -319,8 +319,8 @@ public sealed class RecentPage : ResultGridPage
         BuildGrid();
         Grid.Dock = DockStyle.Fill;
         Grid.EmptyIcon = AppIcon.Clock;
-        Grid.EmptyTitle = "这个时间范围内没有变化";
-        Grid.EmptySubtitle = "换一个更大的时间范围，或勾选“按创建时间”换个维度；也可以用文件夹范围缩小到某个项目。";
+        Grid.EmptyTitle = L10n.T("这个时间范围内没有变化", "No changes in this date range");
+        Grid.EmptySubtitle = L10n.T("换一个更大的时间范围，或勾选“按创建时间”换个维度；也可以用文件夹范围缩小到某个项目。", "Widen the range or use Date created. You can also limit results to a project folder.");
 
         _gridCard.Dock = DockStyle.Fill;
         _gridCard.Padding = new Padding(1);
@@ -390,7 +390,7 @@ public sealed class RecentPage : ResultGridPage
             bool isSelected = (btn.Tag as string) == _range;
             btn.Toggled = isSelected;
             btn.Font = Shell.Theme.FontBodyMedium;
-            btn.AccessibleDescription = isSelected ? "当前日期范围" : "切换日期范围";
+            btn.AccessibleDescription = isSelected ? L10n.T("当前日期范围", "Current date range") : L10n.T("切换日期范围", "Change date range");
             btn.Invalidate();
         }
     }
@@ -400,7 +400,7 @@ public sealed class RecentPage : ResultGridPage
     {
         using var dialog = new FolderBrowserDialog
         {
-            Description = "选择要筛选的文件夹（包含其所有子文件夹）",
+            Description = L10n.T("选择要筛选的文件夹（包含其所有子文件夹）", "Select a folder to include it and its subfolders"),
             UseDescriptionForTitle = true,
             ShowNewFolderButton = false,
             SelectedPath = _folderRoot ?? SuggestInitialFolder(),
@@ -453,7 +453,7 @@ public sealed class RecentPage : ResultGridPage
 
         if (root.Length < 3 || root[1] != ':' || !System.IO.Path.IsPathRooted(root))
         {
-            Summary.Text = "文件夹要填绝对路径，例如 D:\\projects（留空表示不限文件夹）。";
+            Summary.Text = L10n.T("文件夹要填绝对路径，例如 D:\\projects（留空表示不限文件夹）。", "Enter a full folder path such as D:\\projects. Leave blank for all folders.");
             _folderBox.Text = _folderRoot ?? string.Empty;
             return;
         }
@@ -482,14 +482,14 @@ public sealed class RecentPage : ResultGridPage
     private void UpdateStatCard()
     {
         string size = Ui.FormatSize(_lastTotalBytes);
-        string shortText = $"范围统计：{Results.Count:N0} 项 · {size}";
+        string shortText = (L10n.IsEnglish ? $"{Results.Count:N0} items · {size}" : $"范围统计：{Results.Count:N0} 项 · {size}");
         if (_folderRoot is not null)
         {
             shortText += $" · {_folderRoot}";
         }
 
-        string full = $"范围统计：{Results.Count:N0} 项，合计 {size}　·　{FolderScopeLabel}" +
-                      (Config.RecentAutoRefresh ? "　·　自动刷新开启" : "　·　自动刷新已关闭");
+        string full = (L10n.IsEnglish ? $"{Results.Count:N0} items · {size} total · {FolderScopeLabel}" : $"范围统计：{Results.Count:N0} 项，合计 {size}　·　{FolderScopeLabel}") +
+                      (Config.RecentAutoRefresh ? L10n.T("　·　自动刷新开启", " · Auto-refresh on") : L10n.T("　·　自动刷新已关闭", " · Auto-refresh off"));
 
         _header.Meta = shortText;
         _header.Tag = full;
@@ -532,11 +532,12 @@ public sealed class RecentPage : ResultGridPage
         if (_timeRow.MaximumSize.Width != rowWidth)
         {
             _timeRow.MaximumSize = new Size(rowWidth, 0);
+            if (L10n.IsEnglish) _optionsRow.MaximumSize = _chipContainer.MaximumSize = _timeRow.MaximumSize;
         }
     }
 
     private string FolderScopeLabel =>
-        _folderRoot is null ? "全部文件夹" : $"{_folderRoot}（含子文件夹）";
+        _folderRoot is null ? L10n.T("全部文件夹", "All folders") : (L10n.IsEnglish ? $"{_folderRoot} (including subfolders)" : $"{_folderRoot}（含子文件夹）");
 
     private static (DateTime From, DateTime To) BoundsFor(string range)
     {
@@ -588,8 +589,8 @@ public sealed class RecentPage : ResultGridPage
             {
                 _indexWaitOwner = new object();
                 Band.ShowStop = true;
-                Band.Begin(_indexWaitOwner, "正在加载索引…");
-                Ui.SetSummary(Summary, "索引可用后将显示近期文件");
+                Band.Begin(_indexWaitOwner, L10n.T("正在加载索引…", "Loading index…"));
+                Ui.SetSummary(Summary, L10n.T("索引可用后将显示近期文件", "Recent files will appear when the index is ready."));
             }
             return;
         }
@@ -639,7 +640,7 @@ public sealed class RecentPage : ResultGridPage
             SecondarySort = "name";
             SecondarySortDescending = false;
         }
-        StartQuery(query, "近期变更 {0:N0} 项（耗时 {1} ms）", "近期变更 {0:N0} 项 · {1} ms", background: refresh);
+        StartQuery(query, L10n.T("近期变更 {0:N0} 项（耗时 {1} ms）", "{0:N0} recent changes in {1} ms"), L10n.T("近期变更 {0:N0} 项 · {1} ms", "{0:N0} changes · {1} ms"), background: refresh);
     }
 
     private void MarkIndexChanged()
@@ -703,7 +704,7 @@ public sealed class RecentPage : ResultGridPage
         _stopped = true;
         _waitingForIndex = false;
         EndIndexWait();
-        Ui.SetSummary(Summary, "查询已取消");
+        Ui.SetSummary(Summary, L10n.T("查询已取消", "Search canceled"));
     }
 
     protected override void Dispose(bool disposing)
@@ -735,7 +736,7 @@ public sealed class RecentPage : ResultGridPage
             return;
         }
 
-        Ui.SetSummary(Summary, $"没有匹配项 · {ShortEmptyReason()}", EmptyFolderMessage());
+        Ui.SetSummary(Summary, (L10n.IsEnglish ? $"No matches · {ShortEmptyReason()}" : $"没有匹配项 · {ShortEmptyReason()}"), EmptyFolderMessage());
     }
 
     private string ShortEmptyReason()
@@ -743,15 +744,15 @@ public sealed class RecentPage : ResultGridPage
         string folder = _folderRoot ?? string.Empty;
         if (!System.IO.Directory.Exists(folder))
         {
-            return "文件夹不存在";
+            return L10n.T("文件夹不存在", "Folder unavailable");
         }
 
         if (folder.Length >= 2 && folder[1] == ':' && Service.Engine.GetVolume(char.ToUpperInvariant(folder[0])) is null)
         {
-            return "该盘未索引";
+            return L10n.T("该盘未索引", "Drive not indexed");
         }
 
-        return "区间内无变化";
+        return L10n.T("区间内无变化", "No changes in range");
     }
 
     /// <summary>Distinguishes a missing path, an unindexed drive and a truly empty range.</summary>
@@ -762,9 +763,9 @@ public sealed class RecentPage : ResultGridPage
 
         if (!System.IO.Directory.Exists(folder))
         {
-            return $"文件夹不存在或当前不可访问：{folder}。" +
-                   "如果它刚被改名、移动或所在盘未连接，索引可能还没同步 —— " +
-                   "可在“索引与设置”里重新索引，或点“清除”取消文件夹筛选。";
+            return (L10n.IsEnglish ? $"Folder missing or inaccessible: {folder}. " : $"文件夹不存在或当前不可访问：{folder}。") +
+                   L10n.T("如果它刚被改名、移动或所在盘未连接，索引可能还没同步 —— ", "It may have been moved or renamed, or the drive may be disconnected. ") +
+                   L10n.T("可在“索引与设置”里重新索引，或点“清除”取消文件夹筛选。", "Rebuild the index in Settings or select Clear to remove the folder filter.");
         }
 
         if (folder.Length >= 2 && folder[1] == ':')
@@ -773,16 +774,16 @@ public sealed class RecentPage : ResultGridPage
             if (Service.Engine.GetVolume(letter) is null)
             {
                 string indexed = Service.Engine.Letters.Count == 0
-                    ? "（当前没有已索引的盘）"
-                    : $"（当前已索引：{string.Join("、", Service.Engine.Letters.Select(l => char.ToUpperInvariant(l) + ":"))}）";
-                return $"“{folder}” 所在的 {letter}: 盘没有建立索引{indexed}，" +
-                       "所以在这个范围里找不到任何对象。可在“索引与设置”里加上这个盘。";
+                    ? L10n.T("（当前没有已索引的盘）", " (no drives indexed)")
+                    : (L10n.IsEnglish ? $" (indexed: {string.Join(", ", Service.Engine.Letters.Select(l => char.ToUpperInvariant(l) + ":"))})" : $"（当前已索引：{string.Join("、", Service.Engine.Letters.Select(l => char.ToUpperInvariant(l) + ":"))}）");
+                return (L10n.IsEnglish ? $"“{folder}” is on drive {letter}:, which is not indexed{indexed}. " : $"“{folder}” 所在的 {letter}: 盘没有建立索引{indexed}，") +
+                       L10n.T("所以在这个范围里找不到任何对象。可在“索引与设置”里加上这个盘。", "Add this drive in Settings to include it in searches.");
             }
         }
 
-        return $"“{folder}” 及其所有子文件夹在 {range} 内没有新增或修改的对象。" +
-               "可以试试：① 换成“最近 30 天”或更早的区间；② 勾选“按创建时间”换个维度；" +
-               "③ 点“清除”取消文件夹筛选。";
+        return (L10n.IsEnglish ? $"No files were created or changed in “{folder}” or its subfolders during {range}. " : $"“{folder}” 及其所有子文件夹在 {range} 内没有新增或修改的对象。") +
+               L10n.T("可以试试：① 换成“最近 30 天”或更早的区间；② 勾选“按创建时间”换个维度；", "Try the last 30 days, an earlier range or Date created. ") +
+               L10n.T("③ 点“清除”取消文件夹筛选。", "Select Clear to remove the folder filter.");
     }
 
     public void StopRefresh()

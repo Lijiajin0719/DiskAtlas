@@ -16,26 +16,26 @@ public sealed class HotkeyHelpOverlay : DeskDialog
     private readonly FluentButton _close;
     private int _firstRow;
 
-    private static readonly (string Keys, string What)[] Rows =
+    private readonly (string Keys, string What)[] Rows =
     {
-        ("Ctrl + K / Ctrl + F", "打开文件检索并聚焦搜索框"),
-        ("Ctrl + ,", "索引与设置页"),
-        ("Ctrl + 1 ~ Ctrl + 8", "切换检索、统计、设置等页面"),
-        ("Ctrl + 9 / Ctrl + 0", "打开 AI 空间 / 后台管理"),
-        ("Ctrl + Q", "退出"),
-        ("F5", "刷新 AI 空间或后台管理；其他页面同步索引"),
-        ("Ctrl + Shift + R", "后台全盘重建索引"),
-        ("Ctrl + Shift + B", "显示 / 隐藏悬浮球"),
-        ("F1 / ?", "打开本快捷键速查"),
-        ("Esc", "关闭弹窗、清空输入或返回文件检索"),
-        ("空格", "预览选中的文件"),
-        ("Enter / 双击", "打开"),
-        ("Ctrl + Enter", "打开所在目录并选中"),
-        ("F2 / Delete", "重命名 / 删除到回收站"),
-        ("Ctrl + C / Ctrl + Shift + C", "复制完整路径 / 文件名"),
-        ("Ctrl + Shift + E", "导出当前结果集（CSV/TSV/纯路径/JSON/EFU）"),
-        ("表头单击 / Ctrl + 表头单击", "按列排序 / 设置二级排序"),
-        ("表头右键", "列显隐、列顺序、按相关度排序（最匹配）"),
+        ("Ctrl + K / Ctrl + F", L10n.T("打开文件检索并聚焦搜索框", "Open File search and focus the search box")),
+        ("Ctrl + ,", L10n.T("索引与设置页", "Open Settings")),
+        ("Ctrl + 1 ~ Ctrl + 8", L10n.T("切换检索、统计、设置等页面", "Switch pages, including File search and Statistics")),
+        ("Ctrl + 9 / Ctrl + 0", L10n.T("打开 AI 空间 / 后台管理", "Open AI Space / Background Manager")),
+        ("Ctrl + Q", L10n.T("退出", "Exit")),
+        ("F5", L10n.T("刷新 AI 空间或后台管理；其他页面同步索引", "Refresh AI Space or Background Manager; elsewhere, sync the index")),
+        ("Ctrl + Shift + R", L10n.T("后台全盘重建索引", "Rebuild the full index in the background")),
+        ("Ctrl + Shift + B", L10n.T("显示 / 隐藏悬浮球", "Show or hide Quick search")),
+        ("F1 / ?", L10n.T("打开本快捷键速查", "Show keyboard shortcuts")),
+        ("Esc", L10n.T("关闭弹窗、清空输入或返回文件检索", "Close a dialog, clear the input, or return to File search")),
+        (L10n.T("空格", "Space"), L10n.T("预览选中的文件", "Preview the selected file")),
+        (L10n.T("Enter / 双击", "Enter / double-click"), L10n.T("打开", "Open")),
+        ("Ctrl + Enter", L10n.T("打开所在目录并选中", "Show the selected item in File Explorer")),
+        ("F2 / Delete", L10n.T("重命名 / 删除到回收站", "Rename / move to the Recycle Bin")),
+        ("Ctrl + C / Ctrl + Shift + C", L10n.T("复制完整路径 / 文件名", "Copy full path / file name")),
+        ("Ctrl + Shift + E", L10n.T("导出当前结果集（CSV/TSV/纯路径/JSON/EFU）", "Export results as CSV, TSV, paths, JSON, or EFU")),
+        (L10n.T("表头单击 / Ctrl + 表头单击", "Header click / Ctrl + click"), L10n.T("按列排序 / 设置二级排序", "Sort by column / add a secondary sort")),
+        (L10n.T("表头右键", "Right-click a header"), L10n.T("列显隐、列顺序、按相关度排序（最匹配）", "Show, hide, or reorder columns; sort by relevance")),
     };
 
     /// <summary>True while an overlay is open; MainForm checks it for layered Esc handling.</summary>
@@ -74,7 +74,7 @@ public sealed class HotkeyHelpOverlay : DeskDialog
 
     private HotkeyHelpOverlay(Form owner)
     {
-        Text = AccessibleName = "快捷键速查";
+        Text = AccessibleName = L10n.T("快捷键速查", "Keyboard shortcuts");
         Icon = Ui.AppIcon();
         _theme = Theme.Current;
         FormBorderStyle = FormBorderStyle.None;
@@ -95,7 +95,7 @@ public sealed class HotkeyHelpOverlay : DeskDialog
         int width = Math.Min(work.Width - D(16), Math.Max(D(620), _keyColW + descW + D(96)));
         _sheet = new DialogStyle.Sheet(dpi, width, 0, false);
         _rowH = Math.Max(_sheet.Row, Ui.MeasureHeight(_theme.FontCaption) + D(12));
-        _close = new FluentButton { Text = "关闭", AutoFit = false, Name = "HotkeyClose" };
+        _close = new FluentButton { Text = L10n.T("关闭", "Close"), AutoFit = false, Name = "HotkeyClose" };
         DialogStyle.Command(_close);
         _close.Click += (_, _) => Close();
         Controls.Add(_close);
@@ -105,7 +105,7 @@ public sealed class HotkeyHelpOverlay : DeskDialog
         int height = _sheet.Buttons(TableTop + _visibleRows * _rowH + D(16), true, _close);
         SetSheetBounds(_sheet.Card(height));
         ClientSize = new Size(width, height);
-        AccessibleDescription = string.Join(Environment.NewLine, Rows.Select(row => row.Keys + "：" + row.What));
+        AccessibleDescription = string.Join(Environment.NewLine, Rows.Select(row => row.Keys + L10n.T("：", ": ") + row.What));
 
         int x = owner.Left + (owner.Width - width) / 2;
         int y = owner.Top + (owner.Height - height) / 2;
@@ -203,8 +203,8 @@ public sealed class HotkeyHelpOverlay : DeskDialog
         }
 
         string hint = _visibleRows < Rows.Length
-            ? $"{_firstRow + 1}–{_firstRow + _visibleRows} / {Rows.Length}　滚轮或 ↑ ↓ 浏览"
-            : "按 Esc 或点击窗口外部关闭";
+            ? $"{_firstRow + 1}–{_firstRow + _visibleRows} / {Rows.Length}" + L10n.T("　滚轮或 ↑ ↓ 浏览", " · Scroll or press ↑ ↓")
+            : L10n.T("按 Esc 或点击窗口外部关闭", "Press Esc or click outside to close");
         TextRenderer.DrawText(g, hint, _theme.FontCaption,
             new Rectangle(d.Outer, _close.Top, _close.Left - d.Outer - d.Space, d.Row),
             _theme.TextSecondary, flags);

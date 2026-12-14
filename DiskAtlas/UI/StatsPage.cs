@@ -9,14 +9,14 @@ public sealed class StatsPage : UserControl
     private readonly AppShell _shell;
     private readonly IndexService _service;
 
-    private readonly ThemedComboBox _dimension = new(){AccessibleName="统计维度"};
+    private readonly ThemedComboBox _dimension = new(){AccessibleName=L10n.T("统计维度", "Group by")};
     private readonly ThemedCheckBox _includeFolders = new();
     private readonly BufferedGrid _grid = new();
     private readonly FluentButton _export = new();
     private readonly FluentButton _refresh = new();
     private readonly FluentButton _cancel = new();
     private readonly FluentButton _dirSizes = new();
-    private readonly ThemedComboBox _chartType = new(){AccessibleName="图表类型"};
+    private readonly ThemedComboBox _chartType = new(){AccessibleName=L10n.T("图表类型", "Chart type")};
     private readonly PageStatusLabel _summary = new();
     internal PageStatusLabel PageSummary => _summary;
     private Ui.FollowToolTip? _summaryTip;
@@ -84,8 +84,8 @@ public sealed class StatsPage : UserControl
         BackColor = _shell.Theme.Background;
 
         _header.Dock = DockStyle.Top;
-        _header.Title = "分类统计";
-        _header.Subtitle = "按类型、扩展名、目录、磁盘、大小与时间六个维度切分整盘索引";
+        _header.Title = L10n.T("分类统计", "Statistics");
+        _header.Subtitle = L10n.T("按类型、扩展名、目录、磁盘、大小与时间六个维度切分整盘索引", "Explore the index by type, extension, folder, drive, size or date.");
         _header.Padding = new Padding(18, 12, 18, 6);
 
         // Height must include this container's vertical padding, or the cards lose their spacing.
@@ -108,10 +108,10 @@ public sealed class StatsPage : UserControl
 
         cardsTable.RowStyles.Add(new RowStyle(SizeType.Absolute, MetricCardHeight));
 
-        cardsTable.Controls.Add(CreateMetricCard("总对象数", _cardTotalFiles, AppIcon.Folder, "个文件与文件夹"), 0, 0);
-        cardsTable.Controls.Add(CreateMetricCard("已索引空间", _cardTotalSize, AppIcon.Disk, "索引内对象合计"), 1, 0);
-        cardsTable.Controls.Add(CreateMetricCard("今日变动", _cardTodayCount, AppIcon.Bolt, "今日零点以来修改的文件"), 2, 0);
-        cardsTable.Controls.Add(CreateMetricCard("可清理预估", _cardCleanableSize, AppIcon.Broom, "扫描用途后估算"), 3, 0);
+        cardsTable.Controls.Add(CreateMetricCard(L10n.T("总对象数", "Items"), _cardTotalFiles, AppIcon.Folder, L10n.T("个文件与文件夹", "Files and folders")), 0, 0);
+        cardsTable.Controls.Add(CreateMetricCard(L10n.T("已索引空间", "Indexed size"), _cardTotalSize, AppIcon.Disk, L10n.T("索引内对象合计", "Sum of known sizes")), 1, 0);
+        cardsTable.Controls.Add(CreateMetricCard(L10n.T("今日变动", "Changed today"), _cardTodayCount, AppIcon.Bolt, L10n.T("今日零点以来修改的文件", "Modified since midnight")), 2, 0);
+        cardsTable.Controls.Add(CreateMetricCard(L10n.T("可清理预估", "Cleanup estimate"), _cardCleanableSize, AppIcon.Broom, L10n.T("扫描用途后估算", "After a cleanup scan")), 3, 0);
 
         _cardCleanableSize.Cursor = Cursors.Hand;
         _cardCleanableSize.Click += (_, _) => _shell.Main?.ShowPage("cleanup");
@@ -129,7 +129,7 @@ public sealed class StatsPage : UserControl
 
         var label = new Label
         {
-            Text = "统计维度：",
+            Text = L10n.T("统计维度：", "Group by:"),
             AutoSize = true,
             Font = _shell.Theme.FontCaption,
             ForeColor = _shell.Theme.TextSecondary,
@@ -142,28 +142,28 @@ public sealed class StatsPage : UserControl
         _dimension.Height = 30;
         _dimension.Items.AddRange(new object[]
         {
-            "文件类型", "扩展名", "所在文件夹", "磁盘分区", "大小区间", "时间维度",
+            L10n.T("文件类型", "File type"), L10n.T("扩展名", "Extension"), L10n.T("所在文件夹", "Folder"), L10n.T("磁盘分区", "Drive"), L10n.T("大小区间", "Size range"), L10n.T("时间维度", "Date range"),
         });
         _dimension.FitToContent();
         _dimension.SelectedIndex = 0;
         _dimension.SelectedIndexChanged += (_, _) => Compute();
 
-        _includeFolders.Text = "包含文件夹";
+        _includeFolders.Text = L10n.T("包含文件夹", "Include folders");
         _includeFolders.Height = 26;
         _includeFolders.Margin = new Padding(0, 5, 12, 4);
         _includeFolders.Font = _shell.Theme.FontCaption;
         _includeFolders.CheckedChanged += (_, _) => Compute();
 
-        _refresh.Text = "重新统计";
+        _refresh.Text = L10n.T("重新统计", "Refresh");
         _refresh.Height = 30;
         _refresh.Margin = new Padding(0, 2, 8, 4);
         _refresh.CommandRole = NightCommandRole.Primary;
-        _dimension.AccessibleName = "统计维度";
-        _chartType.AccessibleName = "图表形态";
+        _dimension.AccessibleName = L10n.T("统计维度", "Group by");
+        _chartType.AccessibleName = L10n.T("图表形态", "Chart type");
         _dimension.Cursor = _chartType.Cursor = Cursors.Hand;
         _refresh.Click += (_, _) => Compute(force: true);
 
-        _cancel.Text = "取消统计";
+        _cancel.Text = L10n.T("取消统计", "Stop");
         _cancel.Height = 30;
         _cancel.Margin = new Padding(0, 2, 8, 4);
         _cancel.CommandRole = NightCommandRole.Utility;
@@ -177,16 +177,16 @@ public sealed class StatsPage : UserControl
 
             _cancelled = true;
             StopCalculation();
-            Ui.SetSummary(_summary, "统计已取消", "统计已取消（后台计算会在下一个检查点停止）");
+            Ui.SetSummary(_summary, L10n.T("统计已取消", "Analysis stopped"), L10n.T("统计已取消（后台计算会在下一个检查点停止）", "Analysis stopped. Background work will end at the next checkpoint."));
         };
 
-        _dirSizes.Text = "最大文件夹";
+        _dirSizes.Text = L10n.T("最大文件夹", "Largest folders");
         _dirSizes.Height = 30;
         _dirSizes.Margin = new Padding(0, 2, 8, 4);
         _dirSizes.CommandRole = NightCommandRole.Utility;
         _dirSizes.Click += (_, _) => ShowDirectorySizes();
 
-        _export.Text = "导出 CSV";
+        _export.Text = L10n.T("导出 CSV", "Export CSV");
         _export.Height = 30;
         _export.Margin = new Padding(0, 2, 12, 4);
         _export.CommandRole = NightCommandRole.Utility;
@@ -194,14 +194,14 @@ public sealed class StatsPage : UserControl
 
         _chartType.Height = 30;
         _chartType.Margin = new Padding(0, 2, 0, 4);
-        _chartType.Items.AddRange(new object[] { "环形图", "柱状图", "树图" });
+        _chartType.Items.AddRange(new object[] { L10n.T("环形图", "Donut"), L10n.T("柱状图", "Bars"), L10n.T("树图", "Treemap") });
         _chartType.FitToContent();
         _chartType.SelectedIndex = 0;
         _chartType.SelectedIndexChanged += (_, _) => SwitchChart(_chartType.SelectedIndex);
 
         var chartLabel = new Label
         {
-            Text = "图表形态：",
+            Text = L10n.T("图表形态：", "Chart:"),
             AutoSize = true,
             Font = _shell.Theme.FontCaption,
             ForeColor = _shell.Theme.TextSecondary,
@@ -262,7 +262,7 @@ public sealed class StatsPage : UserControl
         _chartTitle.Height = Ui.LineHeight(_shell.Theme.FontBodyMedium, 18);
         _chartTitle.Font = _shell.Theme.FontBodyMedium;
         _chartTitle.ForeColor = _shell.Theme.TextPrimary;
-        _chartTitle.Text = "分布环形图（悬停查看明细，点击可连接筛选）";
+        _chartTitle.Text = L10n.T("分布环形图（悬停查看明细，点击可连接筛选）", "Donut chart · Hover for details, click to filter");
 
         AttachChart(_chartCard, _pie);
         AttachChart(_chartCard, _bar);
@@ -295,10 +295,10 @@ public sealed class StatsPage : UserControl
         _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         _grid.MultiSelect = false;
         _grid.CellDoubleClick += (_, _) => DrillDown();
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "key", HeaderText = "分组名称", FillWeight = 260 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "count", HeaderText = "对象数量", FillWeight = 150 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "size", HeaderText = "占用空间", FillWeight = 160 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "unknown", HeaderText = "大小未知项", FillWeight = 140 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "key", HeaderText = L10n.T("分组名称", "Group"), FillWeight = 260 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "count", HeaderText = L10n.T("对象数量", "Items"), FillWeight = 150 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "size", HeaderText = L10n.T("占用空间", "Size"), FillWeight = 160 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "unknown", HeaderText = L10n.T("大小未知项", "Unknown size"), FillWeight = 140 });
         _grid.CellValueNeeded += OnCellValueNeeded;
         _grid.VirtualMode = true;
         Ui.StyleGrid(_grid, _shell.Theme);
@@ -343,7 +343,7 @@ public sealed class StatsPage : UserControl
         card.Title = title;
         card.Icon = icon;
         card.Hint = hint;
-        card.Value = "计算中…";
+        card.Value = L10n.T("计算中…", "Calculating…");
         return card;
     }
 
@@ -362,7 +362,7 @@ public sealed class StatsPage : UserControl
             {
                 // Four narrow tiles elide units; fit full values, wrap to two columns only if needed.
                 int tileNeed=Math.Max(Ui.MeasureWidth("999.99 GB",_shell.Theme.FontDisplay),
-                    Ui.MeasureWidth("扫描后展示",_shell.Theme.FontDisplay))+54;
+                    Ui.MeasureWidth(L10n.T("扫描后展示", "Scan first"),_shell.Theme.FontDisplay))+54;
                 int cols=(table.ClientSize.Width-table.Padding.Horizontal)/4<tileNeed?2:4, nRows=4/cols;
                 var tiles=new[]{_cardTotalFiles,_cardTotalSize,_cardTodayCount,_cardCleanableSize};
                 bool compact=cols==2;
@@ -466,7 +466,7 @@ public sealed class StatsPage : UserControl
             return;
         }
 
-        string full = _chart.Title + "（悬停查看明细，点击可连接筛选）";
+        string full = _chart.Title + L10n.T("（悬停查看明细，点击可连接筛选）", " · Hover for details, click to filter");
         int avail = Math.Max(24, _chartCard.ClientSize.Width - _chartTitle.Padding.Horizontal - 8);
         string wanted = Ui.MeasureWidth(full, _chartTitle.Font) <= avail ? full : _chart.Title;
         if (_chartTitle.Text != wanted)
@@ -547,13 +547,13 @@ public sealed class StatsPage : UserControl
         var snap = CleanupPage.LastScan;
         if (snap is null)
         {
-            _cardCleanableSize.Value = "扫描后展示";
-            _cardCleanableSize.Hint = "点击卡片去用途清理扫描";
+            _cardCleanableSize.Value = L10n.T("扫描后展示", "Scan first");
+            _cardCleanableSize.Hint = L10n.T("点击卡片去用途清理扫描", "Open cleanup scan");
             return;
         }
 
         _cardCleanableSize.Value = Ui.FormatSize(snap.CleanableBytes);
-        _cardCleanableSize.Hint = $"清理扫描 {snap.At:MM-dd HH:mm} · {snap.Count:N0} 条建议";
+        _cardCleanableSize.Hint = (L10n.IsEnglish ? $"Scanned {snap.At:MM-dd HH:mm} · {snap.Count:N0} suggestions" : $"清理扫描 {snap.At:MM-dd HH:mm} · {snap.Count:N0} 条建议");
     }
 
     private void StopCalculation()
@@ -581,7 +581,7 @@ public sealed class StatsPage : UserControl
         StopCalculation();
         if (_service.IsBusy && !_service.IndexLoaded && _service.Engine.TotalNodes == 0)
         {
-            Ui.SetSummary(_summary, "正在等待索引…", "索引载入后自动统计");
+            Ui.SetSummary(_summary, L10n.T("正在等待索引…", "Waiting for index…"), L10n.T("索引载入后自动统计", "Analysis starts when the index is loaded."));
             return;
         }
 
@@ -602,7 +602,7 @@ public sealed class StatsPage : UserControl
         var token = request.Token;
         _computing = true;
         _cancel.Enabled = true;
-        if (!keepResult) Ui.SetSummary(_summary, selection.DirectorySizes ? "正在聚合目录大小…" : "正在统计…");
+        if (!keepResult) Ui.SetSummary(_summary, selection.DirectorySizes ? L10n.T("正在聚合目录大小…", "Computing folder sizes…") : L10n.T("正在统计…", "Analyzing…"));
 
         void Finish(StatsReport? report, string? error)
         {
@@ -618,14 +618,14 @@ public sealed class StatsPage : UserControl
                 if (!retry) Calculate(_selection, false, retry: true);
                 else
                 {
-                    Ui.SetSummary(_summary, "索引有变化，稍后自动刷新");
+                    Ui.SetSummary(_summary, L10n.T("索引有变化，稍后自动刷新", "Index changed. Refreshing shortly…"));
                     _settle.Start();
                 }
                 return;
             }
             if (report == null)
             {
-                if (CanRefresh) Ui.SetSummary(_summary, "统计失败", "统计失败：" + error);
+                if (CanRefresh) Ui.SetSummary(_summary, L10n.T("统计失败", "Analysis failed"), L10n.T("统计失败：", "Analysis failed: ") + error);
                 return;
             }
             _cache[selection] = report;
@@ -662,15 +662,15 @@ public sealed class StatsPage : UserControl
 
         _cardTotalFiles.Value = $"{report.TotalCount:N0}";
         _cardTotalSize.Value = Ui.FormatSize(report.TotalBytes);
-        _cardTodayCount.Value = $"{todayCount:N0} 项";
+        _cardTodayCount.Value = (L10n.IsEnglish ? $"{todayCount:N0} items" : $"{todayCount:N0} 项");
         UpdateCleanableCard();
 
         // Keep three key numbers in the bar; details go into the tooltip.
         Ui.SetSummary(
             _summary,
-            $"{report.DimensionLabel}：{report.TotalCount:N0} 项 · {Ui.FormatSize(report.TotalBytes)} · {report.ElapsedMs} ms",
-            $"{report.DimensionLabel}统计：共 {report.TotalCount:N0} 项，占用 {Ui.FormatSize(report.TotalBytes)}" +
-            $"（大小未知 {report.UnknownSize:N0} 项），耗时 {report.ElapsedMs} ms");
+            (L10n.IsEnglish ? $"{report.DimensionLabel}: {report.TotalCount:N0} items · {Ui.FormatSize(report.TotalBytes)} · {report.ElapsedMs} ms" : $"{report.DimensionLabel}：{report.TotalCount:N0} 项 · {Ui.FormatSize(report.TotalBytes)} · {report.ElapsedMs} ms"),
+            (L10n.IsEnglish ? $"{report.DimensionLabel}: {report.TotalCount:N0} items, {Ui.FormatSize(report.TotalBytes)}" : $"{report.DimensionLabel}统计：共 {report.TotalCount:N0} 项，占用 {Ui.FormatSize(report.TotalBytes)}") +
+            (L10n.IsEnglish ? $" ({report.UnknownSize:N0} unknown sizes) · {report.ElapsedMs} ms" : $"（大小未知 {report.UnknownSize:N0} 项），耗时 {report.ElapsedMs} ms"));
     }
 
     private void OnCellValueNeeded(object? sender, DataGridViewCellValueEventArgs e)
@@ -684,7 +684,7 @@ public sealed class StatsPage : UserControl
         var row = _report.Rows[e.RowIndex];
         e.Value = e.ColumnIndex switch
         {
-            0 => row.Key,
+            0 => row.DisplayKey,
             1 => row.Count.ToString("N0"),
             2 => Ui.FormatSize(row.Bytes),
             3 => row.Unknown.ToString("N0"),
@@ -719,11 +719,11 @@ public sealed class StatsPage : UserControl
 
         if (string.IsNullOrEmpty(query))
         {
-            Ui.SetSummary(_summary, "这一类暂时无法连接检索", $"“{row.Key}”这一类暂时无法连接检索");
+            Ui.SetSummary(_summary, L10n.T("这一类暂时无法连接检索", "No search filter for this group"), (L10n.IsEnglish ? $"No search filter for “{row.DisplayKey}”." : $"“{row.Key}”这一类暂时无法连接检索"));
             return;
         }
 
-        _shell.ShowSearch($"分类统计连接：{row.Key}", query);
+        _shell.ShowSearch((L10n.IsEnglish ? $"Statistics: {row.DisplayKey}" : $"分类统计连接：{row.Key}"), query);
     }
 
     private static string QueryForBucket(string key) => key switch
@@ -756,8 +756,8 @@ public sealed class StatsPage : UserControl
         }
 
         // Kind labels contain no spaces; quoting them would parse as an invalid value.
-        return DiskAtlas.Core.Search.QueryParser.TryResolveKind(key, out _)
-            ? $"kind:{key}"
+        return DiskAtlas.Core.Search.QueryParser.TryResolveKind(key, out var kind)
+            ? L10n.IsEnglish ? $"kind:{kind}" : $"kind:{key}"
             : string.Empty;
     }
 
@@ -765,13 +765,13 @@ public sealed class StatsPage : UserControl
     {
         if (_report is null || _report.Rows.Count == 0)
         {
-            Ui.ShowInfo(this, "当前没有可导出的统计结果");
+            Ui.ShowInfo(this, L10n.T("当前没有可导出的统计结果", "No statistics to export."));
             return;
         }
 
         using var dialog = new SaveFileDialog
         {
-            Filter = "CSV 文件|*.csv|所有文件|*.*",
+            Filter = L10n.T("CSV 文件|*.csv|所有文件|*.*", "CSV files|*.csv|All files|*.*"),
             FileName = $"diskatlas-{_report.Dimension}-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         };
@@ -779,18 +779,18 @@ public sealed class StatsPage : UserControl
 
         try
         {
-            var lines = new List<string> { "分组,数量,占用空间(字节),大小未知" };
+            var lines = new List<string> { L10n.T("分组,数量,占用空间(字节),大小未知", "Group,Count,Bytes,Unknown size") };
             foreach (var row in _report.Rows)
             {
-                lines.Add($"\"{row.Key.Replace("\"", "\"\"")}\",{row.Count},{row.Bytes},{row.Unknown}");
+                lines.Add($"\"{row.DisplayKey.Replace("\"", "\"\"")}\",{row.Count},{row.Bytes},{row.Unknown}");
             }
             File.WriteAllLines(dialog.FileName, lines, System.Text.Encoding.UTF8);
-            Ui.SetSummary(_summary, "已导出", "已导出：" + dialog.FileName);
-            _service.Operations.Record("导出统计", dialog.FileName, $"导出 {_report.Rows.Count} 行");
+            Ui.SetSummary(_summary, L10n.T("已导出", "Exported"), L10n.T("已导出：", "Exported: ") + dialog.FileName);
+            _service.Operations.Record(L10n.T("导出统计", "Export statistics"), dialog.FileName, (L10n.IsEnglish ? $"{_report.Rows.Count} rows exported" : $"导出 {_report.Rows.Count} 行"));
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "导出失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("导出失败：", "Export failed: ") + ex.Message);
         }
     }
 

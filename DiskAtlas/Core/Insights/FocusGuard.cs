@@ -52,22 +52,22 @@ public static class FocusGuard
         {
             if (SHQueryUserNotificationState(out int state) != 0)
             {
-                return "未知";
+                return L10n.T("未知", "Unknown");
             }
 
             return (UserNotificationState)state switch
             {
-                UserNotificationState.Busy => "系统忙（有全屏程序）",
-                UserNotificationState.RunningD3DFullScreen => "全屏应用运行中",
-                UserNotificationState.PresentationMode => "演示模式",
-                UserNotificationState.QuietTime => "免打扰时段",
-                UserNotificationState.NotPresent => "用户不在",
-                _ => "正常",
+                UserNotificationState.Busy => L10n.T("系统忙（有全屏程序）", "Busy (full-screen app)"),
+                UserNotificationState.RunningD3DFullScreen => L10n.T("全屏应用运行中", "Full-screen app running"),
+                UserNotificationState.PresentationMode => L10n.T("演示模式", "Presentation mode"),
+                UserNotificationState.QuietTime => L10n.T("免打扰时段", "Quiet hours"),
+                UserNotificationState.NotPresent => L10n.T("用户不在", "Away"),
+                _ => L10n.T("正常", "Normal"),
             };
         }
         catch
         {
-            return "不支持";
+            return L10n.T("不支持", "Unsupported");
         }
     }
 }
@@ -230,7 +230,7 @@ public static class AccessTracker
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("保存访问热度失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("保存访问热度失败：", "Could not save usage data: ") + ex.Message);
         }
     }
 }

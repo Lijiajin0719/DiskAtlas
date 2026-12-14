@@ -376,6 +376,8 @@ public sealed class SettingsFieldRow : Control
     private float _scale = 1f;
     private int _gap = 8;
     private int _stackGap = 4;
+    private int _comboWidth;
+    private int _captionWidth;
 
     public SettingsFieldRow(string labelText, Control field)
     {
@@ -409,6 +411,16 @@ public sealed class SettingsFieldRow : Control
         _label.Font = theme.FontBody;
         _label.ForeColor = theme.TextPrimary;
         _label.BackColor = theme.Surface;
+        if (_field is ThemedComboBox && Parent is { } card)
+        {
+            _comboWidth = _captionWidth = 0;
+            foreach (var row in card.Controls.OfType<SettingsFieldRow>())
+            {
+                if (row.Field is not ThemedComboBox combo) continue;
+                _comboWidth = Math.Max(_comboWidth, combo.MeasureContentWidth());
+                _captionWidth = Math.Max(_captionWidth, MeasureLabelWidth(row.Caption.Text, theme.FontBody));
+            }
+        }
         PerformLayout();
     }
 
@@ -416,11 +428,11 @@ public sealed class SettingsFieldRow : Control
     {
         base.OnLayout(e);
         int width = Math.Max(1, ClientSize.Width);
-        int fieldWidth = Math.Max(1, Math.Min(_field.Width, width));
+        int fieldWidth = Math.Max(1, Math.Min(_comboWidth > 0 ? _comboWidth : _field.Width, width));
         int fieldHeight = Math.Max(1, _field.Height);
 
         // Measure the label with the Label's own padding; 2-3px short and WordBreak wraps the text.
-        int labelWidth = Math.Min(width, MeasureLabelWidth(_label.Text, _label.Font));
+        int labelWidth = Math.Min(width, Math.Max(_captionWidth, MeasureLabelWidth(_label.Text, _label.Font)));
         int labelHeight = Math.Max(Ui.MeasureHeight(_label.Font),
             TextMetrics.WrappedHeight(_label.Text, _label.Font, Math.Max(1, labelWidth)));
 
@@ -680,7 +692,7 @@ public sealed class CodeEditorPanel : Panel
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         BackColor = Theme.Current.SecondarySurface;
 
-        _textBox.AccessibleName = "规则编辑器";
+        _textBox.AccessibleName = L10n.T("规则编辑器", "Rule editor");
         _textBox.GotFocus += (_,_) => Invalidate(); _textBox.LostFocus += (_,_) => Invalidate();
         _textBox.Multiline = true;
         _textBox.WordWrap = false;
@@ -749,7 +761,7 @@ public sealed class SettingsActionBar : Panel
         BackColor = Theme.Current.Surface;
     }
 
-    public string StatusText { get; set; } = "设置改动即时生效并自动保存";
+    public string StatusText { get; set; } = L10n.T("设置改动自动保存", "Settings saved automatically");
 
     public Color StatusColor
     {

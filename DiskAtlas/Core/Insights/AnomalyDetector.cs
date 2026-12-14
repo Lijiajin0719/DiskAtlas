@@ -206,13 +206,21 @@ public static class AnomalyDetector
 
         alert.Samples.AddRange(bucket.Samples);
 
-        string where = topDirectory.Length > 0 ? $"，集中在 {topDirectory}" : string.Empty;
+        string where = topDirectory.Length > 0 ? (L10n.IsEnglish ? $", mostly in {topDirectory}" : $"，集中在 {topDirectory}") : string.Empty;
         alert.Summary =
-            $"{bucket.Hour:MM-dd HH:mm} 这一小时内共有 {bucket.Total:N0} 个文件的修改时间落点相同" +
-            $"（以{topCategory}为主{where}）。这通常是批量写入造成的，常见原因包括：" +
-            "备份/还原工具、编译或安装过程、同步盘批量同步、杀毒软件扫描或加密，" +
-            "也可能是勒索软件在加密文件；请核对当时正在运行的程序，并抽查上方的样本文件。";
+            (L10n.IsEnglish ? $"{bucket.Total:N0} files share a modification time in the hour starting {bucket.Hour:MM-dd HH:mm}" : $"{bucket.Hour:MM-dd HH:mm} 这一小时内共有 {bucket.Total:N0} 个文件的修改时间落点相同") +
+            (L10n.IsEnglish ? $" (mostly {FileClassifier.DisplayLabel(topCategory)}{where}). Common causes include " : $"（以{topCategory}为主{where}）。这通常是批量写入造成的，常见原因包括：") +
+            L10n.T("备份/还原工具、编译或安装过程、同步盘批量同步、杀毒软件扫描或加密，", "backup or restore jobs, builds, installers, large sync operations and security scans. ") +
+            L10n.T("也可能是勒索软件在加密文件；请核对当时正在运行的程序，并抽查上方的样本文件。", "Encryption or ransomware can also cause this. Check running apps and the sample files.");
 
         return alert;
     }
+}
+
+internal static class InsightLabels
+{
+    internal static string Severity(string value) => !L10n.IsEnglish ? value : value switch
+    {
+        "高" => "High", "中" => "Medium", "低" => "Low", _ => value
+    };
 }

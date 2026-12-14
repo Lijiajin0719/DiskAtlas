@@ -67,9 +67,9 @@ public sealed class IndexMetrics
     public string ToMarkdown()
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"采样时间：{SampledAt:yyyy-MM-dd HH:mm:ss}（耗时 {ElapsedMs:N0} ms）");
+        sb.AppendLine((L10n.IsEnglish ? $"Sampled {SampledAt:yyyy-MM-dd HH:mm:ss} ({ElapsedMs:N0} ms)" : $"采样时间：{SampledAt:yyyy-MM-dd HH:mm:ss}（耗时 {ElapsedMs:N0} ms）"));
         sb.AppendLine();
-        sb.AppendLine($"| 卷 | 文件系统 | 节点数 | 墓碑 | 唯一短名 | 名字表 | 目录表 | 估算占用 |");
+        sb.AppendLine((L10n.IsEnglish ? $"| Drive | File system | Nodes | Deleted | Unique names | Name table | Folders | Est. memory |" : $"| 卷 | 文件系统 | 节点数 | 墓碑 | 唯一短名 | 名字表 | 目录表 | 估算占用 |"));
         sb.AppendLine("|---|---|---|---|---|---|---|---|");
         foreach (var volume in Volumes)
         {
@@ -79,14 +79,14 @@ public sealed class IndexMetrics
         }
 
         sb.AppendLine();
-        sb.AppendLine($"- 索引估算合计：**{InsightFormat.Bytes(TotalBytes)}**（{LiveNodes:N0} 个有效对象，"
-            + $"约 {InsightFormat.Bytes(LiveNodes > 0 ? TotalBytes / LiveNodes : 0)}/对象）");
-        sb.AppendLine($"- 进程：GC 堆 {InsightFormat.Bytes(GcHeapBytes)} · 工作集 {InsightFormat.Bytes(WorkingSetBytes)} · "
-            + $"私有内存 {InsightFormat.Bytes(PrivateMemoryBytes)}");
-        sb.AppendLine($"- 索引文件：{InsightFormat.Bytes(IndexFileBytes)}（格式 v{FormatVersion}）");
+        sb.AppendLine((L10n.IsEnglish ? $"- Estimated index memory: **{InsightFormat.Bytes(TotalBytes)}** ({LiveNodes:N0} live items, " : $"- 索引估算合计：**{InsightFormat.Bytes(TotalBytes)}**（{LiveNodes:N0} 个有效对象，")
+            + (L10n.IsEnglish ? $"about {InsightFormat.Bytes(LiveNodes > 0 ? TotalBytes / LiveNodes : 0)} per item)" : $"约 {InsightFormat.Bytes(LiveNodes > 0 ? TotalBytes / LiveNodes : 0)}/对象）"));
+        sb.AppendLine((L10n.IsEnglish ? $"- Process: GC heap {InsightFormat.Bytes(GcHeapBytes)} · Working set {InsightFormat.Bytes(WorkingSetBytes)} · " : $"- 进程：GC 堆 {InsightFormat.Bytes(GcHeapBytes)} · 工作集 {InsightFormat.Bytes(WorkingSetBytes)} · ")
+            + (L10n.IsEnglish ? $"Private memory {InsightFormat.Bytes(PrivateMemoryBytes)}" : $"私有内存 {InsightFormat.Bytes(PrivateMemoryBytes)}"));
+        sb.AppendLine((L10n.IsEnglish ? $"- Index file: {InsightFormat.Bytes(IndexFileBytes)} (format v{FormatVersion})" : $"- 索引文件：{InsightFormat.Bytes(IndexFileBytes)}（格式 v{FormatVersion}）"));
         sb.AppendLine();
-        sb.AppendLine("> 口径说明：字符串对象按「对象头 16 + 长度 4 + 2×字符数，8 字节对齐」估算，"
-            + "与 mem-audit 测试工具一致；GC 堆含临时对象，与任务管理器的工作集不等。");
+        sb.AppendLine(L10n.T("> 口径说明：字符串对象按「对象头 16 + 长度 4 + 2×字符数，8 字节对齐」估算，", "> String sizes assume a 16-byte header, a 4-byte length and 2 bytes per character, aligned to 8 bytes, ")
+            + L10n.T("与 mem-audit 测试工具一致；GC 堆含临时对象，与任务管理器的工作集不等。", "as in mem-audit. The GC heap includes temporary objects and differs from the working set in Task Manager."));
         return sb.ToString();
     }
 }

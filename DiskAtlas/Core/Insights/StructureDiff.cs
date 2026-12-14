@@ -125,7 +125,7 @@ public static class StructureDiff
         }
         catch (Exception ex)
         {
-            report.Error = $"历史快照重建失败：{ex.Message}";
+            report.Error = (L10n.IsEnglish ? $"Could not reconstruct snapshot: {ex.Message}" : $"历史快照重建失败：{ex.Message}");
             return report;
         }
 
@@ -134,7 +134,7 @@ public static class StructureDiff
         if (sideHistory is null)
         {
             report.Error = string.IsNullOrEmpty(report.Error)
-                ? "历史快照无法映射到该目录（快照中的目录归属不可知）"
+                ? L10n.T("历史快照无法映射到该目录（快照中的目录归属不可知）", "The folder cannot be resolved in this snapshot.")
                 : report.Error;
             return report;
         }
@@ -162,7 +162,7 @@ public static class StructureDiff
         string normalized = PathUtil.Normalize(folder);
         if (normalized.Length < 3 || normalized[1] != ':' || !char.IsLetter(normalized[0]))
         {
-            report.Error = $"目录路径无效：{folder}（需要形如 D:\\目录 的绝对路径）";
+            report.Error = (L10n.IsEnglish ? $"Invalid folder: {folder}. Enter an absolute path such as D:\\Projects." : $"目录路径无效：{folder}（需要形如 D:\\目录 的绝对路径）");
             return null;
         }
 
@@ -170,7 +170,7 @@ public static class StructureDiff
         var volume = engine.GetVolume(letter);
         if (volume is null)
         {
-            report.Error = $"卷 {letter}: 不在索引中，无法对比该目录";
+            report.Error = (L10n.IsEnglish ? $"Drive {letter}: is not indexed. This folder cannot be compared." : $"卷 {letter}: 不在索引中，无法对比该目录");
             return null;
         }
 

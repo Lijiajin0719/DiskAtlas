@@ -15,13 +15,13 @@ internal sealed record SearchBenchSnapshot(string Query, string[] Paths, string 
         if (distinct.Length > MaxPaths)
         {
             distinct = distinct[..MaxPaths];
-            coverage = AddCoverage(coverage, $"只取前 {MaxPaths:N0} 个唯一结果（原结果 {resultCount:N0} 项）");
+            coverage = AddCoverage(coverage, (L10n.IsEnglish ? $"First {MaxPaths:N0} unique paths out of {resultCount:N0} results" : $"只取前 {MaxPaths:N0} 个唯一结果（原结果 {resultCount:N0} 项）"));
         }
         return new(query, distinct, coverage);
     }
 
     internal static string AddCoverage(string current, string note) =>
-        string.IsNullOrEmpty(current) ? note : current + "；" + note;
+        string.IsNullOrEmpty(current) ? note : current + L10n.T("；", "; ") + note;
 
     internal static (string[] Added, string[] Removed, int Common) Compare(
         SearchBenchSnapshot baseline, SearchBenchSnapshot current)
@@ -36,14 +36,14 @@ internal sealed record SearchBenchSnapshot(string Query, string[] Paths, string 
 
 internal sealed partial class SearchBenchDialog : NightDeskWindow
 {
-    internal static readonly (string Name, string Query)[] Recipes =
+    internal static (string Name, string Query)[] Recipes =>
     [
-        ("近期资料", "type:file ext:pdf,docx,pptx,md date:7d"),
-        ("大型文件", "type:file size:>=512mb"),
-        ("今日图片", "type:file ext:png,jpg,webp dc:today"),
-        ("代码与配置", "type:file ext:cs,py,js,ts,json,yaml date:7d"),
-        ("历史快照", "asof:-3d type:file"),
-        ("自由输入", ""),
+        (L10n.T("近期资料", "Docs"), "type:file ext:pdf,docx,pptx,md date:7d"),
+        (L10n.T("大型文件", "Large files"), "type:file size:>=512mb"),
+        (L10n.T("今日图片", "Pictures"), "type:file ext:png,jpg,webp dc:today"),
+        (L10n.T("代码与配置", "Code"), "type:file ext:cs,py,js,ts,json,yaml date:7d"),
+        (L10n.T("历史快照", "Snapshot"), "asof:-3d type:file"),
+        (L10n.T("自由输入", "Custom"), ""),
     ];
 
     private readonly StudioPanel _work = new() { Name = "DeskMainLayout" };
@@ -51,23 +51,24 @@ internal sealed partial class SearchBenchDialog : NightDeskWindow
     private readonly StudioPanel _desk = new(true) { Name = "DeskComparison" };
     private readonly StudioPanel _footer = new() { Name = "DeskCommandFooter" };
     private readonly StudioPanel _output = new(true) { Name = "DeskOutput" };
-    private readonly ThemedTextBox _input = Field("DeskInput", "查询内容", "例如：昨天修改的 PDF");
+    private readonly ThemedTextBox _input = Field("DeskInput", L10n.T("查询内容", "Search for"), L10n.T("例如：昨天修改的 PDF", "e.g. ext:pdf date:yesterday"));
     private readonly TextBox _code = new()
     {
-        Name = "DeskExpression", AccessibleName = "生成的搜索指令", ReadOnly = true,
-        AccessibleDescription = "按 Ctrl+C 或 Alt+C 复制完整指令。", WordWrap = true,
+        Name = "DeskExpression", AccessibleName = L10n.T("生成的搜索指令", "Generated search query"), ReadOnly = true,
+        AccessibleDescription = L10n.T("按 Ctrl+C 或 Alt+C 复制完整指令。", "Press Ctrl+C or Alt+C to copy the full query."), WordWrap = true,
         Multiline = true, BorderStyle = BorderStyle.None, TabStop = true, ShortcutsEnabled = true,
         ScrollBars = ScrollBars.None
     };
-    private readonly Label _title = Line("查询模板");
-    private readonly Label _inputTitle = Line("查询内容");
-    private readonly Label _outputTitle = Line("搜索指令");
+    private readonly Label _title = Line(L10n.T("查询模板", "Query templates"));
+    private readonly Label _inputTitle = Line(L10n.T("查询内容", "Search for"));
+    private readonly Label _outputTitle = Line(L10n.T("搜索指令", "Query"));
     private readonly Label _feedback = Line("");
-    private readonly Label _copyHint = Line("Alt+C 复制");
-    private readonly RecipeTile[] _tiles = new RecipeTile[Recipes.Length];
+    private readonly Label _copyHint = Line(L10n.T("Alt+C 复制", "Alt+C to copy"));
+    private readonly (string Name, string Query)[] _recipes = Recipes;
+    private readonly RecipeTile[] _tiles;
     private readonly FluentButton _copy, _apply, _close;
     private string _generated = "";
-    private int _recipe = Recipes.Length - 1;
+    private int _recipe;
     private bool _ready, _layingOut;
 
     internal string? QueryToApply { get; private set; }
@@ -114,10 +115,12 @@ internal sealed partial class SearchBenchDialog : NightDeskWindow
         _work.SizeChanged += (_, _) => Arrange();
 
         _tools.Controls.Add(_title);
-        for (int i = 0; i < Recipes.Length; i++)
+        _tiles = new RecipeTile[_recipes.Length];
+        _recipe = _recipes.Length - 1;
+        for (int i = 0; i < _recipes.Length; i++)
         {
             int index = i;
-            var tile = _tiles[i] = new RecipeTile(index, Recipes[i].Name);
+            var tile = _tiles[i] = new RecipeTile(index, _recipes[i].Name);
             tile.Click += (_, _) =>
             {
                 _recipe = index;
@@ -129,8 +132,8 @@ internal sealed partial class SearchBenchDialog : NightDeskWindow
         _input.Text = initial;
         _input.TextChanged += (_, _) => Generate();
         _tools.Controls.AddRange([_inputTitle, _input, _output, _feedback]);
-        _copy = ActionButton("DeskCopyExpression", "复制", CopyCommand);
-        _copy.AccessibleName = "复制搜索指令 (Alt+C)";
+        _copy = ActionButton("DeskCopyExpression", L10n.T("复制", "Copy"), CopyCommand);
+        _copy.AccessibleName = L10n.T("复制搜索指令 (Alt+C)", "Copy query (Alt+C)");
         _copy.Visible = false;
         _output.Controls.AddRange([_outputTitle, _code, _copyHint, _copy]);
         _copy.BringToFront();
@@ -152,19 +155,19 @@ internal sealed partial class SearchBenchDialog : NightDeskWindow
                 CopyCommand();
             }
         };
-        _apply = ActionButton("DeskApply", "应用到搜索", () =>
+        _apply = ActionButton("DeskApply", L10n.T("应用到搜索", "Run search"), () =>
         {
             if (_generated.Length == 0) return;
             QueryToApply = _generated;
             DialogResult = DialogResult.OK;
         }, true);
-        _close = ActionButton("DeskClose", "关闭", () => DialogResult = DialogResult.Cancel);
+        _close = ActionButton("DeskClose", L10n.T("关闭", "Close"), () => DialogResult = DialogResult.Cancel);
         _close.DialogResult = DialogResult.Cancel;
         CancelButton = _close;
         _footer.Controls.Add(_apply);
         BuildComparison();
         _footer.Controls.Add(_close);
-        InstallDeskFrame(_work, shell, "对照与收藏");
+        InstallDeskFrame(_work, shell, L10n.T("对照与收藏", "Compare & save"));
         _ready = true;
         Generate();
         SelectMode(Mode.Folders);
@@ -175,18 +178,18 @@ internal sealed partial class SearchBenchDialog : NightDeskWindow
     private void Generate()
     {
         for (int i = 0; i < _tiles.Length; i++) _tiles[i].Selected = i == _recipe;
-        bool ok = QueryComposer.TryGenerate(_input.Text, Recipes[_recipe].Query, out string generated, out string note);
+        bool ok = QueryComposer.TryGenerate(_input.Text, _recipes[_recipe].Query, out string generated, out string note);
         _generated = ok ? generated : "";
         _code.Text = _generated;
         FitOutput();
         _code.SelectionStart = 0;
         _code.ScrollToCaret();
-        _code.AccessibleDescription = ok ? "按 Ctrl+C 或 Alt+C 复制完整指令。" : note;
+        _code.AccessibleDescription = ok ? L10n.T("按 Ctrl+C 或 Alt+C 复制完整指令。", "Press Ctrl+C or Alt+C to copy the full query.") : note;
         _copy.Enabled = _apply.Enabled = ok;
         _copyHint.ForeColor = ok ? Theme.Current.TextSecondary : Theme.Current.TextMuted;
         _feedback.ForeColor = ok || string.IsNullOrWhiteSpace(_input.Text) ? Theme.Current.TextSecondary : Theme.Current.Danger;
         _feedback.Text = ok ? note : string.IsNullOrWhiteSpace(_input.Text)
-            ? "选择模板或输入要找的内容，自动生成搜索指令。" : note;
+            ? L10n.T("选择模板或输入要找的内容，自动生成搜索指令。", "Choose a template or type a name or filter to build a query.") : note;
         _feedback.AccessibleName = _feedback.Text;
     }
 
@@ -211,7 +214,7 @@ internal sealed partial class SearchBenchDialog : NightDeskWindow
     private void CopyCommand()
     {
         if (_generated.Length > 0)
-            _feedback.Text = TryCopy(_generated) ? "已复制。可直接粘贴到文件检索框。" : "剪贴板正忙，请稍后再试。";
+            _feedback.Text = TryCopy(_generated) ? L10n.T("已复制。可直接粘贴到文件检索框。", "Copied. Paste the query in File search.") : L10n.T("剪贴板正忙，请稍后再试。", "Clipboard busy. Try again shortly.");
     }
 
     private bool TryCopy(string text)

@@ -5,7 +5,7 @@ internal sealed class ResultColumnMenu : ContextMenuStrip
 {
     internal ResultColumnMenu()
     {
-        AccessibleName = "结果列选项";
+        AccessibleName = L10n.T("结果列选项", "Result columns");
         ThemedMenus.Apply(this);
         // Column visibility is state, so this menu keeps the check gutter the other menus drop.
         ShowImageMargin = true;

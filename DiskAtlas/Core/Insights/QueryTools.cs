@@ -102,28 +102,28 @@ public static class QueryAction
     {
         if (plan.Count == 0)
         {
-            return "没有命中任何文件，操作不会执行";
+            return L10n.T("没有命中任何文件，操作不会执行", "No matches. No action will run.");
         }
 
         string verb = action switch
         {
-            "del" => "删除到回收站",
-            "move" => "移动",
-            "tag" => "标记",
-            _ => "处理",
+            "del" => L10n.T("删除到回收站", "Move to Recycle Bin"),
+            "move" => L10n.T("移动", "Move"),
+            "tag" => L10n.T("标记", "Tag"),
+            _ => L10n.T("处理", "Process"),
         };
 
         var parts = new List<string>
         {
-            $"将对 {plan.Count:N0} 项执行「{verb}」，合计 {InsightFormat.Bytes(plan.TotalBytes)}，分布在 {plan.DirectoryCount:N0} 个目录",
+            (L10n.IsEnglish ? $"{verb}: {plan.Count:N0} items, {InsightFormat.Bytes(plan.TotalBytes)} across {plan.DirectoryCount:N0} folders" : $"将对 {plan.Count:N0} 项执行「{verb}」，合计 {InsightFormat.Bytes(plan.TotalBytes)}，分布在 {plan.DirectoryCount:N0} 个目录"),
         };
 
         if (plan.IrreversibleCount > 0)
         {
-            parts.Add($"其中 {plan.IrreversibleCount} 项位于网络路径，删除后无法从回收站恢复");
+            parts.Add((L10n.IsEnglish ? $"{plan.IrreversibleCount} items on network paths cannot be restored from the Recycle Bin." : $"其中 {plan.IrreversibleCount} 项位于网络路径，删除后无法从回收站恢复"));
         }
 
-        return string.Join("；", parts);
+        return string.Join(L10n.T("；", "; "), parts);
     }
 }
 
@@ -134,30 +134,30 @@ public static class NlQuery
 
     private static readonly Rule[] Rules =
     {
-        new(new Regex(@"今天|今日", RegexOptions.Compiled), _ => "date:today", "今天"),
-        new(new Regex(@"昨天|昨日", RegexOptions.Compiled), _ => "date:yesterday", "昨天"),
-        new(new Regex(@"前天", RegexOptions.Compiled), _ => "date:>2d", "前天以来"),
-        new(new Regex(@"本周|这周|这一周", RegexOptions.Compiled), _ => "date:week", "本周"),
-        new(new Regex(@"上周|上一周", RegexOptions.Compiled), _ => "date:>14d", "近两周"),
-        new(new Regex(@"本月|这个月", RegexOptions.Compiled), _ => "date:month", "本月"),
-        new(new Regex(@"今年", RegexOptions.Compiled), _ => "date:year", "今年"),
-        new(new Regex(@"最近\s*(\d+)\s*天", RegexOptions.Compiled), m => $"date:>{m.Groups[1].Value}d", "最近 N 天"),
-        new(new Regex(@"最近\s*(\d+)\s*(个)?(小时|钟头)", RegexOptions.Compiled), m => "date:today", "最近几小时"),
+        new(new Regex(@"今天|今日", RegexOptions.Compiled), _ => "date:today", L10n.T("今天", "Today")),
+        new(new Regex(@"昨天|昨日", RegexOptions.Compiled), _ => "date:yesterday", L10n.T("昨天", "Yesterday")),
+        new(new Regex(@"前天", RegexOptions.Compiled), _ => "date:>2d", L10n.T("前天以来", "Since two days ago")),
+        new(new Regex(@"本周|这周|这一周", RegexOptions.Compiled), _ => "date:week", L10n.T("本周", "This week")),
+        new(new Regex(@"上周|上一周", RegexOptions.Compiled), _ => "date:>14d", L10n.T("近两周", "Last two weeks")),
+        new(new Regex(@"本月|这个月", RegexOptions.Compiled), _ => "date:month", L10n.T("本月", "This month")),
+        new(new Regex(@"今年", RegexOptions.Compiled), _ => "date:year", L10n.T("今年", "This year")),
+        new(new Regex(@"最近\s*(\d+)\s*天", RegexOptions.Compiled), m => $"date:>{m.Groups[1].Value}d", L10n.T("最近 N 天", "Last N days")),
+        new(new Regex(@"最近\s*(\d+)\s*(个)?(小时|钟头)", RegexOptions.Compiled), m => "date:today", L10n.T("最近几小时", "Recent hours")),
 
-        new(new Regex(@"图片|照片|图像|截图", RegexOptions.Compiled), _ => "kind:image", "图片"),
-        new(new Regex(@"视频|影片|录像|录屏", RegexOptions.Compiled), _ => "kind:video", "视频"),
-        new(new Regex(@"音频|音乐|录音|歌曲", RegexOptions.Compiled), _ => "kind:audio", "音频"),
-        new(new Regex(@"文档|word|pdf", RegexOptions.Compiled | RegexOptions.IgnoreCase), _ => "kind:doc", "文档"),
-        new(new Regex(@"代码|源码|脚本", RegexOptions.Compiled), _ => "kind:code", "代码"),
-        new(new Regex(@"压缩包|压缩文件|zip|rar", RegexOptions.Compiled | RegexOptions.IgnoreCase), _ => "kind:archive", "压缩包"),
+        new(new Regex(@"图片|照片|图像|截图", RegexOptions.Compiled), _ => "kind:image", L10n.T("图片", "Images")),
+        new(new Regex(@"视频|影片|录像|录屏", RegexOptions.Compiled), _ => "kind:video", L10n.T("视频", "Videos")),
+        new(new Regex(@"音频|音乐|录音|歌曲", RegexOptions.Compiled), _ => "kind:audio", L10n.T("音频", "Audio")),
+        new(new Regex(@"文档|word|pdf", RegexOptions.Compiled | RegexOptions.IgnoreCase), _ => "kind:doc", L10n.T("文档", "Documents")),
+        new(new Regex(@"代码|源码|脚本", RegexOptions.Compiled), _ => "kind:code", L10n.T("代码", "Code")),
+        new(new Regex(@"压缩包|压缩文件|zip|rar", RegexOptions.Compiled | RegexOptions.IgnoreCase), _ => "kind:archive", L10n.T("压缩包", "Archives")),
 
         new(new Regex(@"(大于|超过|不小于|至少)\s*(\d+(?:\.\d+)?)\s*(kb|mb|gb|tb)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-            m => $"size:>{m.Groups[2].Value}{m.Groups[3].Value}", "大于"),
+            m => $"size:>{m.Groups[2].Value}{m.Groups[3].Value}", L10n.T("大于", "Larger than")),
         new(new Regex(@"(小于|不到|不超过|最多)\s*(\d+(?:\.\d+)?)\s*(kb|mb|gb|tb)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-            m => $"size:<{m.Groups[2].Value}{m.Groups[3].Value}", "小于"),
+            m => $"size:<{m.Groups[2].Value}{m.Groups[3].Value}", L10n.T("小于", "Smaller than")),
 
-        new(new Regex(@"文件夹|目录", RegexOptions.Compiled), _ => "type:dir", "只看文件夹"),
-        new(new Regex(@"只找文件|仅文件", RegexOptions.Compiled), _ => "type:file", "只看文件"),
+        new(new Regex(@"文件夹|目录", RegexOptions.Compiled), _ => "type:dir", L10n.T("只看文件夹", "Folders only")),
+        new(new Regex(@"只找文件|仅文件", RegexOptions.Compiled), _ => "type:file", L10n.T("只看文件", "Files only")),
     };
 
     /// <summary>Chinese function words that mark natural-language input.</summary>
@@ -174,7 +174,7 @@ public static class NlQuery
 
         public string Explanation => Labels.Count == 0
             ? string.Empty
-            : "理解为：" + string.Join(" + ", Labels);
+            : L10n.T("理解为：", "Interpreted as: ") + string.Join(" + ", Labels);
     }
 
     /// <summary>Applies rules only when the input looks natural and at least one rule hits.</summary>
@@ -332,7 +332,7 @@ public static class WorkspaceStore
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("保存工作现场失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("保存工作现场失败：", "Could not save workspace: ") + ex.Message);
         }
     }
 }
@@ -492,7 +492,7 @@ public static class QueryMemory
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("保存查询记忆失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("保存查询记忆失败：", "Could not save query memory: ") + ex.Message);
         }
     }
 }

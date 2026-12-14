@@ -194,7 +194,7 @@ public static class QueryHistoryStore
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("保存查询历史失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("保存查询历史失败：", "Could not save search history: ") + ex.Message);
         }
     }
 }

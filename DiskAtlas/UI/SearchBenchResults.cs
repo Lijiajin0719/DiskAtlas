@@ -10,17 +10,17 @@ internal sealed partial class SearchBenchDialog
     private SearchBenchSnapshot? _baseline;
     private readonly List<string> _basket;
     private readonly IReadOnlyList<string> _selectedPaths;
-    private readonly Label _rightTitle = Line("结果对照");
+    private readonly Label _rightTitle = Line(L10n.T("结果对照", "Compare"));
     private readonly Label _status = Line("");
     private readonly Label _leftName = Line("A");
     private readonly Label _rightName = Line("B");
     private readonly Label _metadata = Line("");
-    private readonly ThemedTextBox _a = Field("DeskFolderA", "文件夹 A", "基准文件夹，如备份目录");
-    private readonly ThemedTextBox _b = Field("DeskFolderB", "文件夹 B", "对比文件夹，如当前目录");
+    private readonly ThemedTextBox _a = Field("DeskFolderA", L10n.T("文件夹 A", "Folder A"), L10n.T("基准文件夹，如备份目录", "Baseline, e.g. backup"));
+    private readonly ThemedTextBox _b = Field("DeskFolderB", L10n.T("文件夹 B", "Folder B"), L10n.T("对比文件夹，如当前目录", "Compare, e.g. current folder"));
     private readonly Label _saved = Line(""), _now = Line("");
     private readonly BufferedGrid _grid = new()
     {
-        Name = "DeskResults", AccessibleName = "对照结果和路径", VirtualMode = true, CompactEmpty = true,
+        Name = "DeskResults", AccessibleName = L10n.T("对照结果和路径", "Comparison and saved paths"), VirtualMode = true, CompactEmpty = true,
         ClipboardCopyMode = DataGridViewClipboardCopyMode.Disable
     };
     private FluentButton _compare = null!, _browseA = null!, _browseB = null!, _pin = null!, _clear = null!;
@@ -38,34 +38,34 @@ internal sealed partial class SearchBenchDialog
         _desk.Controls.Add(_rightTitle);
         _modes =
         [
-            ActionButton("DeskFolders", "文件夹", () => SelectMode(Mode.Folders)),
-            ActionButton("DeskQueries", "查询结果", () => SelectMode(Mode.Queries)),
-            ActionButton("DeskBasket", "收集篮", () => SelectMode(Mode.Basket))
+            ActionButton("DeskFolders", L10n.T("文件夹", "Folders"), () => SelectMode(Mode.Folders)),
+            ActionButton("DeskQueries", L10n.T("查询结果", "Results"), () => SelectMode(Mode.Queries)),
+            ActionButton("DeskBasket", L10n.T("收集篮", "Saved"), () => SelectMode(Mode.Basket))
         ];
         _desk.Controls.AddRange(_modes);
-        _browseA = ActionButton("DeskBrowseA", "浏览", () => Browse(_a, "A"));
-        _browseB = ActionButton("DeskBrowseB", "浏览", () => Browse(_b, "B"));
-        _browseA.AccessibleName = "浏览文件夹 A";
-        _browseB.AccessibleName = "浏览文件夹 B";
+        _browseA = ActionButton("DeskBrowseA", L10n.T("浏览", "Browse"), () => Browse(_a, "A"));
+        _browseB = ActionButton("DeskBrowseB", L10n.T("浏览", "Browse"), () => Browse(_b, "B"));
+        _browseA.AccessibleName = L10n.T("浏览文件夹 A", "Browse for folder A");
+        _browseB.AccessibleName = L10n.T("浏览文件夹 B", "Browse for folder B");
         _a.TextChanged += (_, _) => PathChanged();
         _b.TextChanged += (_, _) => PathChanged();
-        _compare = ActionButton("DeskCompare", "开始对照", CompareFolders, true);
+        _compare = ActionButton("DeskCompare", L10n.T("开始对照", "Compare"), CompareFolders, true);
         _footer.Controls.Add(_compare);
-        _pin = ActionButton("DeskPin", "将 B 设为 A", () =>
+        _pin = ActionButton("DeskPin", L10n.T("将 B 设为 A", "Use B as A"), () =>
         {
             _baseline = _snapshot;
             PinCurrent = true;
             ClearBaseline = false;
             SelectMode(Mode.Queries);
         });
-        _clear = ActionButton("DeskClear", "清空 A", () =>
+        _clear = ActionButton("DeskClear", L10n.T("清空 A", "Clear A"), () =>
         {
             _baseline = null;
             ClearBaseline = true;
             PinCurrent = false;
             SelectMode(Mode.Queries);
         });
-        _fromMain = ActionButton("DeskFromMain", "收集主窗口选中项", () => Collect(_selectedPaths));
+        _fromMain = ActionButton("DeskFromMain", L10n.T("收集主窗口选中项", "Save selection"), () => Collect(_selectedPaths));
         _desk.Controls.AddRange([_leftName, _a, _browseA, _saved, _pin, _rightName, _b, _browseB, _now, _clear, _fromMain]);
 
         _filters = Enumerable.Range(0, 5).Select(index =>
@@ -77,10 +77,10 @@ internal sealed partial class SearchBenchDialog
         }).ToArray();
         _desk.Controls.AddRange(_filters);
         Ui.StyleGrid(_grid, Theme.Current);
-        _grid.Columns.Add("status", "状态");
-        _grid.Columns.Add("path", "相对路径");
-        _grid.Columns.Add("sizeA", "A 大小");
-        _grid.Columns.Add("sizeB", "B 大小");
+        _grid.Columns.Add("status", L10n.T("状态", "Status"));
+        _grid.Columns.Add("path", L10n.T("相对路径", "Relative path"));
+        _grid.Columns.Add("sizeA", L10n.T("A 大小", "Size A"));
+        _grid.Columns.Add("sizeB", L10n.T("B 大小", "Size B"));
         _grid.CellValueNeeded += CellValue;
         _grid.CellFormatting += (_, e) =>
         {
@@ -109,10 +109,10 @@ internal sealed partial class SearchBenchDialog
         _status.Name = "DeskCoverage";
         _status.AccessibleRole = AccessibleRole.StatusBar;
         _metadata.Name = "DeskMetadata";
-        _copyA = ActionButton("DeskCopyA", "复制 A 路径", () => CopyRows([Current?.PathA]));
-        _copyB = ActionButton("DeskCopyB", "复制 B 路径", () =>
+        _copyA = ActionButton("DeskCopyA", L10n.T("复制 A 路径", "Copy A"), () => CopyRows([Current?.PathA]));
+        _copyB = ActionButton("DeskCopyB", L10n.T("复制 B 路径", "Copy B"), () =>
             { if (_mode == Mode.Basket) CopyRows(_basket); else CopyRows([Current?.PathB]); });
-        _collect = ActionButton("DeskCollect", "收藏此行", () =>
+        _collect = ActionButton("DeskCollect", L10n.T("收藏此行", "Save row"), () =>
         {
             if (_mode == Mode.Basket) RemoveItem();
             else if (Current is { } row) Collect([row.PathA,row.PathB]);
@@ -138,7 +138,7 @@ internal sealed partial class SearchBenchDialog
             {
                 col.SortMode = DataGridViewColumnSortMode.NotSortable;
                 col.DefaultCellStyle.Padding = pad;
-                col.MinimumWidth = D(col.Index switch { 0 => 70, 1 => 102, _ => 87 });
+                col.MinimumWidth = D(col.Index switch { 0 => L10n.IsEnglish ? 88 : 70, 1 => 102, _ => 87 });
                 col.FillWeight = col.Index switch { 0 => 15, 1 => 47, _ => 19 };
             }
             Ui.SetRowCount(_grid, _view.Count);
@@ -153,7 +153,7 @@ internal sealed partial class SearchBenchDialog
     {
         using var picker = new FolderBrowserDialog
         {
-            Description = "选择文件夹 " + side, UseDescriptionForTitle = true, ShowNewFolderButton = false
+            Description = L10n.T("选择文件夹 ", "Choose folder ") + side, UseDescriptionForTitle = true, ShowNewFolderButton = false
         };
         if (picker.ShowDialog(this) != DialogResult.OK) return;
         target.Text = picker.SelectedPath;
@@ -179,7 +179,7 @@ internal sealed partial class SearchBenchDialog
         {
             _scan.Cancel();
             _compare.Enabled = false;
-            SetStatus("正在取消对照…");
+            SetStatus(L10n.T("正在取消对照…", "Canceling comparison…"));
             return;
         }
         if (_mode != Mode.Folders) return;
@@ -204,8 +204,8 @@ internal sealed partial class SearchBenchDialog
                 _scan = null;
                 SelectMode(Mode.Folders);
                 SetStatus(ex.Message, true);
-                _grid.EmptyTitle = "未能完成对照";
-                _grid.EmptySubtitle = "检查两个目录后再试。";
+                _grid.EmptyTitle = L10n.T("未能完成对照", "Could not compare folders");
+                _grid.EmptySubtitle = L10n.T("检查两个目录后再试。", "Check both folders and try again.");
                 _grid.Invalidate();
             }
             return;
@@ -218,7 +218,7 @@ internal sealed partial class SearchBenchDialog
                 if (!IsDisposed && !Disposing)
                 {
                     SelectMode(Mode.Folders);
-                    if (pending.IsCancellationRequested) SetStatus("已取消对照，未改动文件。");
+                    if (pending.IsCancellationRequested) SetStatus(L10n.T("已取消对照，未改动文件。", "Comparison canceled. No files changed."));
                 }
             }
         }
@@ -257,11 +257,11 @@ internal sealed partial class SearchBenchDialog
             _modes[i].Toggled = (int)mode == i;
             _modes[i].Enabled = !busy;
         }
-        Caption(_modes[2], $"收集篮 {_basket.Count}");
+        Caption(_modes[2], (L10n.IsEnglish ? $"Saved {_basket.Count}" : $"收集篮 {_basket.Count}"));
         _leftName.Visible = _rightName.Visible = !basket;
         _a.Visible = _b.Visible = _browseA.Visible = _browseB.Visible = _compare.Visible = folders;
         _a.Enabled = _b.Enabled = _browseA.Enabled = _browseB.Enabled = !busy;
-        Caption(_compare, busy ? "取消对照" : _result == null ? "开始对照" : "重新对照");
+        Caption(_compare, busy ? L10n.T("取消对照", "Cancel") : _result == null ? L10n.T("开始对照", "Compare") : L10n.T("重新对照", "Compare"));
         _compare.Enabled = busy || (!string.IsNullOrWhiteSpace(_a.Text) && !string.IsNullOrWhiteSpace(_b.Text));
         _saved.Visible = _now.Visible = _pin.Visible = _clear.Visible = queries;
         _pin.Enabled = _snapshot != null;
@@ -269,14 +269,14 @@ internal sealed partial class SearchBenchDialog
         _fromMain.Visible = basket;
         _fromMain.Enabled = _selectedPaths.Count > 0;
         _copyA.Visible = !basket;
-        Caption(_copyB, basket ? "复制全部" : "复制 B 路径");
-        Caption(_collect, basket ? "移除所选" : "收藏此行");
-        _grid.Columns[1].HeaderText = folders ? "相对路径" : "完整路径";
+        Caption(_copyB, basket ? L10n.T("复制全部", "Copy all") : L10n.T("复制 B 路径", "Copy B"));
+        Caption(_collect, basket ? L10n.T("移除所选", "Remove") : L10n.T("收藏此行", "Save row"));
+        _grid.Columns[1].HeaderText = folders ? L10n.T("相对路径", "Relative path") : L10n.T("完整路径", "Full path");
         _grid.Columns[0].Visible = !basket;
         _grid.Columns[2].Visible = _grid.Columns[3].Visible = folders;
-        _grid.AccessibleName = basket ? "收藏的路径" : "结果对照";
-        _grid.EmptyTitle = "没有符合条件的路径";
-        _grid.EmptySubtitle = "可以切换上方的筛选条件。";
+        _grid.AccessibleName = basket ? L10n.T("收藏的路径", "Saved paths") : L10n.T("结果对照", "Compare");
+        _grid.EmptyTitle = L10n.T("没有符合条件的路径", "No matching paths");
+        _grid.EmptySubtitle = L10n.T("可以切换上方的筛选条件。", "Try a different filter above.");
         _grid.EmptyIcon = basket ? AppIcon.Star : AppIcon.Folder;
         _rows = [];
 
@@ -288,33 +288,33 @@ internal sealed partial class SearchBenchDialog
                 SetStatus(result.Coverage, !result.Complete);
                 if (!result.Complete)
                 {
-                    _grid.EmptyTitle = "只完成了部分对照";
-                    _grid.EmptySubtitle = "无法确认未扫描范围内是否有差异。";
+                    _grid.EmptyTitle = L10n.T("只完成了部分对照", "Partial comparison");
+                    _grid.EmptySubtitle = L10n.T("无法确认未扫描范围内是否有差异。", "Unscanned locations may contain more differences.");
                 }
                 else if (_rows.Count == 0)
                 {
-                    _grid.EmptyTitle = "两个目录中均未找到文件";
-                    _grid.EmptySubtitle = "空文件夹不单独列出。";
+                    _grid.EmptyTitle = L10n.T("两个目录中均未找到文件", "No files in either folder");
+                    _grid.EmptySubtitle = L10n.T("空文件夹不单独列出。", "Empty folders are not listed.");
                 }
             }
             else
             {
-                _grid.EmptyTitle = busy ? "正在读取文件信息…" : "对照备份与当前目录";
-                _grid.EmptySubtitle = busy ? "正在递归检查两个文件夹。" : "选择 A 和 B，点击「开始对照」。";
-                SetStatus($"按相对路径对照本机文件；只读类型、大小和修改时间，不读正文。每侧最多 {FolderComparison.MaxFiles:N0} 个文件。");
+                _grid.EmptyTitle = busy ? L10n.T("正在读取文件信息…", "Reading file details…") : L10n.T("对照备份与当前目录", "Compare folders");
+                _grid.EmptySubtitle = busy ? L10n.T("正在递归检查两个文件夹。", "Checking both folders and their subfolders.") : L10n.T("选择 A 和 B，点击「开始对照」。", "Choose A and B, then select Compare.");
+                SetStatus((L10n.IsEnglish ? $"Matches by relative path. Compares type, size and modification time, not contents. Up to {FolderComparison.MaxFiles:N0} files per side." : $"按相对路径对照本机文件；只读类型、大小和修改时间，不读正文。每侧最多 {FolderComparison.MaxFiles:N0} 个文件。"));
             }
         }
         else if (queries)
         {
-            static string Describe(SearchBenchSnapshot? data) => data == null ? "未设置" :
-                $"{data.Paths.Length:N0} 条路径 · {(data.Query.Length == 0 ? "全部索引" : data.Query)}";
+            static string Describe(SearchBenchSnapshot? data) => data == null ? L10n.T("未设置", "Not set") :
+                (L10n.IsEnglish ? $"{data.Paths.Length:N0} paths · {(data.Query.Length == 0 ? "Full index" : data.Query)}" : $"{data.Paths.Length:N0} 条路径 · {(data.Query.Length == 0 ? "全部索引" : data.Query)}");
             _saved.Text = Describe(_baseline);
             _now.Text = Describe(_snapshot);
             if (_baseline == null || _snapshot == null)
             {
-                _grid.EmptyTitle = _snapshot == null ? "还没有本次查询结果" : "保存当前结果作为基准";
-                _grid.EmptySubtitle = "B 是主窗口已完成的查询结果。";
-                SetStatus("把 B 设为 A 后，可直接应用左侧指令发起新查询。");
+                _grid.EmptyTitle = _snapshot == null ? L10n.T("还没有本次查询结果", "No current results yet") : L10n.T("保存当前结果作为基准", "Use the current results as a baseline");
+                _grid.EmptySubtitle = L10n.T("B 是主窗口已完成的查询结果。", "B is the last completed search in the main window.");
+                SetStatus(L10n.T("把 B 设为 A 后，可直接应用左侧指令发起新查询。", "Choose Use B as A, then run a new query on the left."));
             }
             else
             {
@@ -323,17 +323,17 @@ internal sealed partial class SearchBenchDialog
                 _rows = _snapshot.Paths.Select(p => a.Contains(p)
                     ? PathRow(p, FolderDifference.Both) : PathRow(p, FolderDifference.OnlyB))
                     .Concat(_baseline.Paths.Where(p => !b.Contains(p)).Select(p => PathRow(p, FolderDifference.OnlyA))).ToArray();
-                string coverage = string.Join("；", new[] { _baseline.Coverage, _snapshot.Coverage }.Where(x => x.Length > 0));
-                SetStatus(coverage.Length == 0 ? "仅比较两次查询返回的完整路径，不代表文件被新增或删除。" : coverage,
+                string coverage = string.Join(L10n.T("；", "; "), new[] { _baseline.Coverage, _snapshot.Coverage }.Where(x => x.Length > 0));
+                SetStatus(coverage.Length == 0 ? L10n.T("仅比较两次查询返回的完整路径，不代表文件被新增或删除。", "Compares search results by full path. A difference does not imply a file was created or deleted.") : coverage,
                     coverage.Length > 0);
             }
         }
         else
         {
             _rows = _basket.Select(p => PathRow(p, FolderDifference.OnlyA)).ToArray();
-            _grid.EmptyTitle = "收集待核对的路径";
-            _grid.EmptySubtitle = "选择结果行，点击「收藏此行」。";
-            SetStatus($"已收藏 {_basket.Count}/512。Ctrl+C 复制全部；Delete 只移除收集项。退出程序后清空。");
+            _grid.EmptyTitle = L10n.T("收集待核对的路径", "Save paths for review");
+            _grid.EmptySubtitle = L10n.T("选择结果行，点击「收藏此行」。", "Select a result, then choose Save row.");
+            SetStatus((L10n.IsEnglish ? $"Saved {_basket.Count}/512 · Ctrl+C copies all · Delete removes a path, not the file. Cleared on exit." : $"已收藏 {_basket.Count}/512。Ctrl+C 复制全部；Delete 只移除收集项。退出程序后清空。"));
         }
 
         _filters[4].Visible = folders;
@@ -343,11 +343,11 @@ internal sealed partial class SearchBenchDialog
         int common = _rows.Count - onlyA - onlyB;
         bool partial = folders && _result is { Complete: false };
         string Number(int n) => folders && _result == null ? "—" : n.ToString("N0");
-        Caption(_filters[0], "全部 " + Number(_rows.Count));
-        Caption(_filters[1], "仅 B " + (partial ? "—" : Number(onlyB)));
-        Caption(_filters[2], "仅 A " + (partial ? "—" : Number(onlyA)));
-        Caption(_filters[3], "共同 " + Number(common));
-        Caption(_filters[4], "变化 " + Number(_result?.Changed ?? 0));
+        Caption(_filters[0], L10n.T("全部 ", "All ") + Number(_rows.Count));
+        Caption(_filters[1], L10n.T("仅 B ", "B only ") + (partial ? "—" : Number(onlyB)));
+        Caption(_filters[2], L10n.T("仅 A ", "A only ") + (partial ? "—" : Number(onlyA)));
+        Caption(_filters[3], L10n.T("共同 ", "Both ") + Number(common));
+        Caption(_filters[4], L10n.T("变化 ", "Diff ") + Number(_result?.Changed ?? 0));
         _filters[1].Enabled = _filters[2].Enabled = !partial;
         ShowFilter(0);
         Arrange();
@@ -383,15 +383,15 @@ internal sealed partial class SearchBenchDialog
     {
         if (e.RowIndex < 0 || e.RowIndex >= _view.Count) return;
         var row = _view[e.RowIndex];
-        static string SizeOf(long? size, bool folder) => size.HasValue ? Ui.FormatSize(size.Value) : folder ? "文件夹" : "—";
+        static string SizeOf(long? size, bool folder) => size.HasValue ? Ui.FormatSize(size.Value) : folder ? L10n.T("文件夹", "Folders") : "—";
         e.Value = e.ColumnIndex switch
         {
             0 => row.Kind switch
             {
-                FolderDifference.OnlyB => "仅 B",
-                FolderDifference.OnlyA => "仅 A",
-                FolderDifference.Changed => row.IsDirectoryA || row.IsDirectoryB ? "类型不同" : "有变化",
-                _ => "共同"
+                FolderDifference.OnlyB => L10n.T("仅 B", "B only"),
+                FolderDifference.OnlyA => L10n.T("仅 A", "A only"),
+                FolderDifference.Changed => row.IsDirectoryA || row.IsDirectoryB ? L10n.T("类型不同", "Type") : L10n.T("有变化", "Changed"),
+                _ => L10n.T("共同", "Both")
             },
             1 => row.RelativePath,
             2 => SizeOf(row.SizeA, row.IsDirectoryA),
@@ -410,7 +410,7 @@ internal sealed partial class SearchBenchDialog
         _collect.Enabled = item != null;
         string Time(DateTime? value) => value?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "—";
         _metadata.Text = item == null ? "" : _mode == Mode.Folders
-            ? $"修改时间　A  {Time(item.ModifiedA)}　 B  {Time(item.ModifiedB)}" : item.RelativePath;
+            ? (L10n.IsEnglish ? $"Modified: A {Time(item.ModifiedA)} · B {Time(item.ModifiedB)}" : $"修改时间　A  {Time(item.ModifiedA)}　 B  {Time(item.ModifiedB)}") : item.RelativePath;
         _metadata.AccessibleName = _metadata.Text;
     }
 
@@ -419,7 +419,7 @@ internal sealed partial class SearchBenchDialog
         var paths = values.OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
         if (paths.Length == 0) return;
         _metadata.Text = TryCopy(string.Join(Environment.NewLine, paths))
-            ? $"已复制 {paths.Length:N0} 条路径。" : "剪贴板正忙，请稍后再试。";
+            ? (L10n.IsEnglish ? $"Copied {paths.Length:N0} paths." : $"已复制 {paths.Length:N0} 条路径。") : L10n.T("剪贴板正忙，请稍后再试。", "Clipboard busy. Try again shortly.");
     }
 
     private void Collect(IEnumerable<string?> paths)
@@ -431,11 +431,11 @@ internal sealed partial class SearchBenchDialog
             if (_basket.Count == 512) break;
             if (!string.IsNullOrWhiteSpace(path) && known.Add(path)) _basket.Add(path);
         }
-        Caption(_modes[2], $"收集篮 {_basket.Count}");
+        Caption(_modes[2], (L10n.IsEnglish ? $"Saved {_basket.Count}" : $"收集篮 {_basket.Count}"));
         if (_mode == Mode.Basket) SelectMode(Mode.Basket);
         int added = _basket.Count - before;
-        _metadata.Text = _basket.Count == 512 ? "收集篮已满（512 条）。" :
-            added == 0 ? "路径已在收集篮中。" : $"新增 {added} 条路径，已保存在本次会话。";
+        _metadata.Text = _basket.Count == 512 ? L10n.T("收集篮已满（512 条）。", "Saved paths full (512).") :
+            added == 0 ? L10n.T("路径已在收集篮中。", "Path already saved.") : (L10n.IsEnglish ? $"Saved {added} more paths for this session." : $"新增 {added} 条路径，已保存在本次会话。");
     }
 
     private void RemoveItem()
@@ -461,17 +461,18 @@ internal sealed partial class SearchBenchDialog
         }
         int y = top + h + gap;
         int fieldX = pad + D(24);
-        int buttonX = _desk.Width-pad-D(76);
+        int browseWidth = D(L10n.IsEnglish ? 86 : 76);
+        int buttonX = _desk.Width - pad - browseWidth;
         _leftName.SetBounds(pad, y, D(20), h);
         _a.SetBounds(fieldX, y, buttonX-fieldX-gap, h);
-        _browseA.SetBounds(buttonX, y, D(76), h);
+        _browseA.SetBounds(buttonX, y, browseWidth, h);
         _fromMain.SetBounds(pad, y, D(160), h);
         _saved.SetBounds(fieldX, y, w-D(144), h);
         _pin.SetBounds(_desk.Width-pad-D(112), y, D(112), h);
         y += h+gap;
         _rightName.SetBounds(pad, y, D(20), h);
         _b.SetBounds(fieldX, y, buttonX-fieldX-gap, h);
-        _browseB.SetBounds(buttonX, y, D(76), h);
+        _browseB.SetBounds(buttonX, y, browseWidth, h);
         _now.SetBounds(fieldX, y, w-D(144), h);
         _clear.SetBounds(_pin.Left, y, _pin.Width, h);
         if (_mode != Mode.Basket)

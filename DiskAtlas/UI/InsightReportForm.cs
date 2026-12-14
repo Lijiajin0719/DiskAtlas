@@ -26,7 +26,7 @@ public sealed class InsightReportForm : DeskDialog
         var titleLabel = new Label
         {
             Parent = this,
-            Text = "报告内容",
+            Text = L10n.T("报告内容", "Report"),
             Font = shell.Theme.FontSubtitle,
             ForeColor = shell.Theme.TextPrimary,
             AutoEllipsis = true,
@@ -51,12 +51,12 @@ public sealed class InsightReportForm : DeskDialog
         _body.DetectUrls = false;
         _body.ScrollBars = RichTextBoxScrollBars.Both;
         _body.Text = lines.Count == 0
-            ? "（没有需要展示的内容）"
+            ? L10n.T("（没有需要展示的内容）", "(Nothing to show)")
             : string.Join(Environment.NewLine, lines);
 
-        var close = new FluentButton { Parent = this, Text = "关闭" };
+        var close = new FluentButton { Parent = this, Text = L10n.T("关闭", "Close") };
         close.Click += (_, _) => Close();
-        var copy = new FluentButton { Parent = this, Text = "复制全部" };
+        var copy = new FluentButton { Parent = this, Text = L10n.T("复制全部", "Copy all") };
         copy.Click += (_, _) => CopyAll();
 
         FluentButton? primary = null;
@@ -94,11 +94,11 @@ public sealed class InsightReportForm : DeskDialog
         try
         {
             Clipboard.SetText(_body.Text);
-            _summary.Text = "已复制到剪贴板";
+            _summary.Text = L10n.T("已复制到剪贴板", "Copied to clipboard");
         }
         catch
         {
-            _summary.Text = "复制失败（剪贴板被其他程序占用）";
+            _summary.Text = L10n.T("复制失败（剪贴板被其他程序占用）", "Clipboard busy. Copy failed.");
         }
     }
 
@@ -112,7 +112,7 @@ public sealed class InsightReportForm : DeskDialog
 
         _summary.Text = summary;
         _body.Text = lines.Count == 0
-            ? "（没有需要展示的内容）"
+            ? L10n.T("（没有需要展示的内容）", "(Nothing to show)")
             : string.Join(Environment.NewLine, lines);
         _body.SelectionStart = 0;
         _body.SelectionLength = 0;

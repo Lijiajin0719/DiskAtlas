@@ -169,13 +169,25 @@ public static class FileOps
         string target = ToShellPath(path);
         if (target.Length == 0)
         {
-            return "路径为空";
+            return L10n.T("路径为空", "The path is empty.");
         }
 
         if (!Path.IsPathRooted(target))
         {
+            if (L10n.IsEnglish) return $"The index has only the file name “{target}”. Rebuild the index in Settings to restore its parent path.";
             return $"索引里这条记录缺少父目录（只有裸文件名 “{target}”）。" +
                    "在“索引与设置”里重新索引即可修复。";
+        }
+
+        if (L10n.IsEnglish)
+        {
+            return win32Error switch
+            {
+                2 => $"File no longer found: {target}\nIt may have been deleted, renamed, or moved. Wait for sync or rebuild the index in Settings.",
+                3 => $"Path no longer found: {target}\nThe parent folder may have moved or been deleted. Rebuild the index in Settings.",
+                5 => $"Access denied: {target}\nRun DiskAtlas as administrator and try again.",
+                _ => $"Not found on disk: {target}\nThe index may be out of date. Rebuild it in Settings.",
+            };
         }
 
         return win32Error switch
@@ -194,7 +206,7 @@ public static class FileOps
         string target = ToShellPath(path);
         if (target.Length == 0)
         {
-            return OpResult.Fail("路径为空");
+            return OpResult.Fail(L10n.T("路径为空", "The path is empty."));
         }
 
         if (!ExistsOnDisk(target, out uint missingError))
@@ -215,7 +227,7 @@ public static class FileOps
             }
             catch (Exception ex)
             {
-                return OpResult.Fail(Decorate(ex, "打开文件夹失败"));
+                return OpResult.Fail(Decorate(ex, L10n.T("打开文件夹失败", "Could not open the folder")));
             }
         }
 
@@ -241,7 +253,7 @@ public static class FileOps
             }
             catch
             {
-                return OpResult.Fail(Decorate(first, "打开失败"));
+                return OpResult.Fail(Decorate(first, L10n.T("打开失败", "Could not open the item")));
             }
         }
     }
@@ -261,7 +273,7 @@ public static class FileOps
 
         if (target.Length == 0)
         {
-            error = "路径为空";
+            error = L10n.T("路径为空", "The path is empty.");
             return false;
         }
 
@@ -275,7 +287,8 @@ public static class FileOps
         {
             target = ToShellPath(directory);
             openDirectory = true;
-            note = $"文件已不在：{ToShellPath(path)}（上级目录仍存在，已打开它所在的目录）";
+            note = L10n.IsEnglish ? $"The item is missing: {ToShellPath(path)}. Opened the parent folder instead." :
+                $"文件已不在：{ToShellPath(path)}（上级目录仍存在，已打开它所在的目录）";
             return true;
         }
 
@@ -315,7 +328,7 @@ public static class FileOps
                     return new OpResult
                     {
                         Success = true,
-                        Message = $"已打开所在目录：{ToShellPath(directory)}",
+                        Message = L10n.T("已打开所在目录：", "Opened folder: ") + ToShellPath(directory),
                     };
                 }
             }
@@ -323,7 +336,7 @@ public static class FileOps
             {
             }
 
-            return OpResult.Fail(Decorate(ex, "定位失败"));
+            return OpResult.Fail(Decorate(ex, L10n.T("定位失败", "Could not locate the item")));
         }
     }
 
@@ -333,8 +346,8 @@ public static class FileOps
         if (!File.Exists(path))
         {
             return OpResult.Fail(Directory.Exists(path)
-                ? "文件夹不能用其他程序打开"
-                : "文件已不存在（索引可能过期）");
+                ? L10n.T("文件夹不能用其他程序打开", "Open with is unavailable for folders.")
+                : L10n.T("文件已不存在（索引可能过期）", "The file is missing. The index may be out of date."));
         }
 
         string target = ToShellPath(path);
@@ -393,7 +406,7 @@ public static class FileOps
         }
         catch (Exception ex)
         {
-            return OpResult.Fail(Decorate(ex, "打开方式失败", path));
+            return OpResult.Fail(Decorate(ex, L10n.T("打开方式失败", "Could not show the Open with dialog"), path));
         }
     }
 
@@ -401,7 +414,7 @@ public static class FileOps
     {
         string target = ToShellPath(path);
         int hr = SHObjectProperties(IntPtr.Zero, 0x00000002, target, null);
-        return hr == 0 ? OpResult.Ok() : OpResult.Fail($"显示属性失败 (HRESULT 0x{hr:X8})");
+        return hr == 0 ? OpResult.Ok() : OpResult.Fail(L10n.T("显示属性失败", "Could not open Properties") + $" (HRESULT 0x{hr:X8})");
     }
 
     public static OpResult CopyText(System.Windows.Forms.IWin32Window owner, string text)
@@ -413,7 +426,7 @@ public static class FileOps
         }
         catch (Exception ex)
         {
-            return OpResult.Fail(Decorate(ex, "复制失败"));
+            return OpResult.Fail(Decorate(ex, L10n.T("复制失败", "Copy failed")));
         }
     }
 
@@ -423,12 +436,12 @@ public static class FileOps
         {
             if (string.IsNullOrWhiteSpace(newName))
             {
-                return OpResult.Fail("新名称不能为空");
+                return OpResult.Fail(L10n.T("新名称不能为空", "Enter a new name."));
             }
 
             if (newName.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0)
             {
-                return OpResult.Fail("新名称包含非法字符");
+                return OpResult.Fail(L10n.T("新名称包含非法字符", "The new name contains invalid characters."));
             }
 
             string directory = System.IO.Path.GetDirectoryName(LongPaths.Display(path)) ?? string.Empty;
@@ -446,7 +459,7 @@ public static class FileOps
         }
         catch (Exception ex)
         {
-            return OpResult.Fail(Decorate(ex, "重命名失败", path));
+            return OpResult.Fail(Decorate(ex, L10n.T("重命名失败", "Rename failed"), path));
         }
     }
 
@@ -467,7 +480,8 @@ public static class FileOps
         }
 
         result.Success = false;
-        result.Message = "部分条目无法删除（未被永久删除）";
+        result.Message = L10n.T("部分条目无法删除（未被永久删除）",
+            "Some items could not be moved to the Recycle Bin. They were not permanently deleted.");
         foreach (var path in paths)
         {
             if (!TryShellDelete(new[] { path }, out var single) || single != 0)
@@ -531,7 +545,7 @@ public static class FileOps
             uint attributes = Native.Win32.GetFileAttributes(LongPaths.Normalize(path));
             if (attributes == 0xFFFFFFFF)
             {
-                return "路径不存在（可能已被删除或移动）";
+                return L10n.T("路径不存在（可能已被删除或移动）", "The path does not exist. It may have been deleted or moved.");
             }
 
             bool isDirectory = (attributes & 0x10) != 0;
@@ -551,19 +565,19 @@ public static class FileOps
                     {
                         // Sharing violation: name the holder via Restart Manager.
                         string? who = LockFinder.Describe(path);
-                        return who ?? "文件被占用（可能有程序正在使用）";
+                        return who ?? L10n.T("文件被占用（可能有程序正在使用）", "The file is in use by another app.");
                     }
 
                     return error switch
                     {
-                        5 => "权限不足（需要管理员权限）",
-                        3 => "路径不存在",
+                        5 => L10n.T("权限不足（需要管理员权限）", "Access denied. Administrator rights are required."),
+                        3 => L10n.T("路径不存在", "The path does not exist."),
                         _ => Native.Win32.Message(error),
                     };
                 }
             }
 
-            return "系统拒绝删除（受保护或正在使用）";
+            return L10n.T("系统拒绝删除（受保护或正在使用）", "Windows blocked deletion. The item may be protected or in use.");
         }
         catch (Exception ex)
         {
@@ -578,10 +592,10 @@ public static class FileOps
         {
             string reason = win32.NativeErrorCode switch
             {
-                32 => "文件被占用（可能有程序正在使用）",
-                5 => "权限不足",
-                3 => "路径不存在",
-                206 => "文件名或路径过长",
+                32 => L10n.T("文件被占用（可能有程序正在使用）", "The file is in use by another app."),
+                5 => L10n.T("权限不足", "Access denied."),
+                3 => L10n.T("路径不存在", "The path does not exist."),
+                206 => L10n.T("文件名或路径过长", "The file name or path is too long."),
                 _ => win32.Message,
             };
 
@@ -594,7 +608,7 @@ public static class FileOps
                 }
             }
 
-            return $"{prefix}：{reason}";
+            return prefix + L10n.T("：", ": ") + reason;
         }
 
         // File.Move/Directory.Move throw IOException (HResult 32) on sharing violations, not Win32Exception.
@@ -603,11 +617,11 @@ public static class FileOps
             string? who = LockFinder.Describe(path);
             if (!string.IsNullOrEmpty(who))
             {
-                return $"{prefix}：{who}";
+                return prefix + L10n.T("：", ": ") + who;
             }
         }
 
-        return $"{prefix}：{ex.Message}";
+        return prefix + L10n.T("：", ": ") + ex.Message;
     }
 
     private enum OpenAsFlags : uint

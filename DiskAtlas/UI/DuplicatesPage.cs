@@ -18,9 +18,9 @@ public sealed class DuplicatesPage : UserControl
     private readonly FluentButton _checkNonKeep = new();
     private readonly FluentButton _delete = new();
     private readonly FluentButton _export = new();
-    private readonly ThemedComboBox _minSize = new(){AccessibleName="最小文件大小"};
-    private readonly ThemedComboBox _keepStrategy = new(){AccessibleName="保留策略"};
-    private readonly ThemedComboBox _similarScope = new(){AccessibleName="相似分析范围"};
+    private readonly ThemedComboBox _minSize = new(){AccessibleName=L10n.T("最小文件大小", "Minimum file size")};
+    private readonly ThemedComboBox _keepStrategy = new(){AccessibleName=L10n.T("保留策略", "Keep preference")};
+    private readonly ThemedComboBox _similarScope = new(){AccessibleName=L10n.T("相似分析范围", "Similar image limit")};
     private readonly FluentButton _checkAllGroups = new();
     private readonly PageStatusLabel _summary = new();
     internal PageStatusLabel PageSummary => _summary;
@@ -135,8 +135,8 @@ public sealed class DuplicatesPage : UserControl
         SuspendLayout();
 
         _header.Dock = DockStyle.Top;
-        _header.Title = "重复文件";
-        _header.Subtitle = "按大小筛选，大文件分段采样，完整 SHA-256 确认；可选近似图片比对和保留策略";
+        _header.Title = L10n.T("重复文件", "Duplicates");
+        _header.Subtitle = L10n.T("按大小筛选，大文件分段采样，完整 SHA-256 确认；可选近似图片比对和保留策略", "Compare file sizes, sample large files and verify with SHA-256. Optionally check for similar images.");
         _header.Padding = new Padding(18, 12, 18, 6);
 
         _topBar.Dock = DockStyle.Top;
@@ -158,8 +158,8 @@ public sealed class DuplicatesPage : UserControl
         _keepStrategy.DropDownStyle = ComboBoxStyle.DropDownList;
         _keepStrategy.Items.AddRange(new object[]
         {
-            "建议保留：按路径序", "建议保留：最新修改", "建议保留：最早修改",
-            "建议保留：路径最短", "建议保留：体积最大",
+            L10n.T("建议保留：按路径序", "Keep: First by path"), L10n.T("建议保留：最新修改", "Keep: Newest"), L10n.T("建议保留：最早修改", "Keep: Oldest"),
+            L10n.T("建议保留：路径最短", "Keep: Shortest path"), L10n.T("建议保留：体积最大", "Keep: Largest"),
         });
         _keepStrategy.FitToContent();
         _keepStrategy.SelectedIndex = 0;
@@ -181,7 +181,7 @@ public sealed class DuplicatesPage : UserControl
         _similarScope.DropDownStyle = ComboBoxStyle.DropDownList;
         _similarScope.Items.AddRange(new object[]
         {
-            "近似重复图片：关闭", "近似重复图片：≤ 500 张", "近似重复图片：≤ 2000 张",
+            L10n.T("近似重复图片：关闭", "Similar images: Off"), L10n.T("近似重复图片：≤ 500 张", "Similar images: Up to 500"), L10n.T("近似重复图片：≤ 2000 张", "Similar images: Up to 2,000"),
         });
         _similarScope.FitToContent();
         _similarScope.SelectedIndex = 0;
@@ -196,14 +196,14 @@ public sealed class DuplicatesPage : UserControl
             _shell.SaveConfig();
         };
 
-        _scan.Text = "扫描重复";
+        _scan.Text = L10n.T("扫描重复", "Find duplicates");
         _scan.Height = 32;
         _scan.Margin = new Padding(0, 0, 8, 6);
         _scan.Tone = FluentButton.ButtonTone.Primary;
         _scan.Cursor = Cursors.Hand;
         _scan.Click += OnScan;
 
-        _cancel.Text = "停止";
+        _cancel.Text = L10n.T("停止", "Stop");
         _cancel.Height = 32;
         _cancel.Margin = new Padding(0, 0, 12, 6);
         _cancel.Tone = FluentButton.ButtonTone.Neutral;
@@ -211,28 +211,28 @@ public sealed class DuplicatesPage : UserControl
         _cancel.Click += (_, _) => StopScan();
 
         // One-click select checks only non-keep copies; the keep copy is never checked.
-        _checkNonKeep.Text = "勾选非保留副本";
+        _checkNonKeep.Text = L10n.T("勾选非保留副本", "Select copies");
         _checkNonKeep.Height = 32;
         _checkNonKeep.Margin = new Padding(0, 0, 8, 6);
         _checkNonKeep.Tone = FluentButton.ButtonTone.Neutral;
         _checkNonKeep.Cursor = Cursors.Hand;
         _checkNonKeep.Click += OnCheckNonKeep;
 
-        _checkAllGroups.Text = "勾选所有组的非保留副本";
+        _checkAllGroups.Text = L10n.T("勾选所有组的非保留副本", "Select across groups");
         _checkAllGroups.Height = 32;
         _checkAllGroups.Margin = new Padding(0, 0, 8, 6);
         _checkAllGroups.Tone = FluentButton.ButtonTone.Neutral;
         _checkAllGroups.Cursor = Cursors.Hand;
         _checkAllGroups.Click += OnCheckAllGroups;
 
-        _delete.Text = "删除选中副本";
+        _delete.Text = L10n.T("删除选中副本", "Remove selected");
         _delete.Height = 32;
         _delete.Margin = new Padding(0, 0, 8, 6);
         _delete.Tone = FluentButton.ButtonTone.Danger;
         _delete.Cursor = Cursors.Hand;
         _delete.Click += OnDelete;
 
-        _export.Text = "导出清单";
+        _export.Text = L10n.T("导出清单", "Export");
         _export.Height = 32;
         _export.Margin = new Padding(0, 0, 12, 6);
         _export.Tone = FluentButton.ButtonTone.Neutral;
@@ -263,8 +263,8 @@ public sealed class DuplicatesPage : UserControl
         _summary.Height = Ui.LineHeight(_shell.Theme.FontCaption, 12);
         _summary.TextAlign = ContentAlignment.MiddleLeft;
         _summary.AutoEllipsis = true;
-        Ui.SetSummary(_summary, "选择最小文件大小后点“扫描重复”",
-            "选择最小文件大小后点击“扫描重复”（先筛选相同大小，大文件再分段采样，最后比对完整 SHA-256）");
+        Ui.SetSummary(_summary, L10n.T("选择最小文件大小后点“扫描重复”", "Set a minimum size and choose Find duplicates"),
+            L10n.T("选择最小文件大小后点击“扫描重复”（先筛选相同大小，大文件再分段采样，最后比对完整 SHA-256）", "Choose a minimum file size. DiskAtlas groups by size, samples large files and verifies exact matches with SHA-256."));
         _summaryTip = Ui.UseFollowTip(_summary, () => _summary.Tag as string);
 
         _split.Dock = DockStyle.Fill;
@@ -277,11 +277,11 @@ public sealed class DuplicatesPage : UserControl
         _groups.Dock = DockStyle.Fill;
         BindGrid(_groups);
         _groups.CellValueNeeded += OnGroupCellValueNeeded;
-        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "name", HeaderText = "重复组", FillWeight = 150 });
-        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "content", HeaderText = "重复内容（示例文件）", FillWeight = 330 });
-        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "count", HeaderText = "副本数", FillWeight = 100 });
-        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "size", HeaderText = "单份大小", FillWeight = 110 });
-        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "savings", HeaderText = "可节省空间", FillWeight = 120 });
+        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "name", HeaderText = L10n.T("重复组", "Group"), FillWeight = 150 });
+        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "content", HeaderText = L10n.T("重复内容（示例文件）", "Sample file"), FillWeight = 330 });
+        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "count", HeaderText = L10n.T("副本数", "Copies"), FillWeight = 100 });
+        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "size", HeaderText = L10n.T("单份大小", "Each"), FillWeight = 110 });
+        _groups.Columns.Add(new DataGridViewTextBoxColumn { Name = "savings", HeaderText = L10n.T("可节省空间", "Savings"), FillWeight = 120 });
         _groups.CurrentCellChanged += (_, _) => QueueFileLoad();
         _groups.SelectionChanged += (_, _) =>
         {
@@ -304,7 +304,7 @@ public sealed class DuplicatesPage : UserControl
             var icon = new Rectangle(LogicalToDeviceUnits(12), (_fileHeader.Height - size) / 2, size, size);
             Icons.Draw(e.Graphics, AppIcon.Copy, icon, _shell.Theme.Primary, 1.6f);
         };
-        _fileHeaderLabel.Text = "组内文件清单";
+        _fileHeaderLabel.Text = L10n.T("组内文件清单", "Files in group");
         _fileHeaderLabel.Dock = DockStyle.Fill;
         _fileHeaderLabel.TextAlign = ContentAlignment.MiddleLeft;
         _fileHeaderLabel.AutoEllipsis = true;
@@ -316,16 +316,16 @@ public sealed class DuplicatesPage : UserControl
         {
             CellTemplate = new CenteredCheckCell(),
             Name = "select",
-            HeaderText = "删除",
+            HeaderText = L10n.T("删除", "Remove"),
             FillWeight = 60,
             ReadOnly = false,
         };
         select.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
         _files.Columns.Add(select);
         _fileSelectColumnIndex = _files.Columns.IndexOf(select);
-        _files.Columns.Add(new DataGridViewTextBoxColumn { Name = "path", HeaderText = "完整路径", FillWeight = 480, Tag = 480 });
-        _files.Columns.Add(new DataGridViewTextBoxColumn { Name = "modified", HeaderText = "修改时间", FillWeight = 160 });
-        _files.Columns.Add(new DataGridViewTextBoxColumn { Name = "keep", HeaderText = "保留建议", FillWeight = 120 });
+        _files.Columns.Add(new DataGridViewTextBoxColumn { Name = "path", HeaderText = L10n.T("完整路径", "Full path"), FillWeight = 480, Tag = 480 });
+        _files.Columns.Add(new DataGridViewTextBoxColumn { Name = "modified", HeaderText = L10n.T("修改时间", "Modified"), FillWeight = 160 });
+        _files.Columns.Add(new DataGridViewTextBoxColumn { Name = "keep", HeaderText = L10n.T("保留建议", "Action"), FillWeight = 120 });
         _files.CellValueNeeded += OnFileCellValueNeeded;
         _files.CellParsing += OnFileCellParsing;
         _files.CurrentCellDirtyStateChanged += (_, _) =>
@@ -361,11 +361,11 @@ public sealed class DuplicatesPage : UserControl
         _split.Panel2.Controls.Add(_fileCard);
 
         _files.EmptyIcon = AppIcon.File;
-        _files.EmptyTitle = "选择上方的重复组";
-        _files.EmptySubtitle = "这里会列出组内全部副本，并标出建议保留的那一份。";
+        _files.EmptyTitle = L10n.T("选择上方的重复组", "Select a group above");
+        _files.EmptySubtitle = L10n.T("这里会列出组内全部副本，并标出建议保留的那一份。", "All copies will appear here, with one marked to keep.");
         _groups.EmptyIcon = AppIcon.Copy;
-        _groups.EmptyTitle = "尚未扫描";
-        _groups.EmptySubtitle = "选择最小文件大小后，点左上角“扫描重复”开始比对。";
+        _groups.EmptyTitle = L10n.T("尚未扫描", "Not scanned yet");
+        _groups.EmptySubtitle = L10n.T("选择最小文件大小后，点左上角“扫描重复”开始比对。", "Set the minimum file size, then choose Find duplicates.");
 
         // Held as a field so ApplyTheme can repaint it; a local copy kept the construction-time Light color.
         _splitHost.Dock = DockStyle.Fill;
@@ -533,9 +533,9 @@ public sealed class DuplicatesPage : UserControl
             row.Selected = false;
             _selectedPaths.Remove(row.Path);
             _files.InvalidateRow(e.RowIndex);
-            Ui.SetSummary(_summary, "建议保留项不能勾选",
-                $"这一组的保留项是 {row.Path}（按「{DuplicateKeeper.Label(SelectedStrategy())}」推荐）；"
-                + "要删它请先在上方换保留策略，或直接到检索页删除。");
+            Ui.SetSummary(_summary, L10n.T("建议保留项不能勾选", "The recommended copy cannot be selected"),
+                (L10n.IsEnglish ? $"This group keeps {row.Path} based on “{DuplicateKeeper.Label(SelectedStrategy())}”. " : $"这一组的保留项是 {row.Path}（按「{DuplicateKeeper.Label(SelectedStrategy())}」推荐）；")
+                + L10n.T("要删它请先在上方换保留策略，或直接到检索页删除。", "To remove it, choose another preference or remove it from File search."));
             return;
         }
 
@@ -558,7 +558,7 @@ public sealed class DuplicatesPage : UserControl
     {
         if (e.RowIndex < 0 || e.RowIndex >= _fileRows.Count) return;
         if (_files.Columns[e.ColumnIndex].Name != "keep") return;
-        if (!_fileRows[e.RowIndex].Keep.Contains("保留")) return;
+        if (!_fileRows[e.RowIndex].IsKeep) return;
 
         e.CellStyle!.ForeColor = _shell.Theme.Success;
         e.CellStyle.Font = _shell.Theme.FontBodyMedium;
@@ -586,7 +586,7 @@ public sealed class DuplicatesPage : UserControl
             _waitingForIndex = true;
             _service.Changed += IndexChanged;
             SetBusy(true);
-            Ui.SetSummary(_summary, "索引就绪后自动开始比对");
+            Ui.SetSummary(_summary, L10n.T("索引就绪后自动开始比对", "Comparison will start when the index is ready"));
             ResumePendingScan();
             return;
         }
@@ -610,7 +610,7 @@ public sealed class DuplicatesPage : UserControl
             if (_service.IsBusy || _service.Phase != IndexPhase.Idle || _service.Status.Length == 0) return;
             EndIndexWait();
             SetBusy(false);
-            Ui.SetSummary(_summary, "索引未就绪，请重建索引后再扫描", _service.Status);
+            Ui.SetSummary(_summary, L10n.T("索引未就绪，请重建索引后再扫描", "Rebuild the index before scanning"), _service.Status);
             return;
         }
         EndIndexWait();
@@ -623,7 +623,7 @@ public sealed class DuplicatesPage : UserControl
         {
             EndIndexWait();
             SetBusy(false);
-            Ui.SetSummary(_summary, "扫描已停止");
+            Ui.SetSummary(_summary, L10n.T("扫描已停止", "Scan stopped"));
             return;
         }
         _cts?.Cancel();
@@ -635,7 +635,7 @@ public sealed class DuplicatesPage : UserControl
         {
             _autoScanTried = false;
             SetBusy(false);
-            Ui.SetSummary(_summary, "索引为空，请先在托盘或设置中“重建索引”。");
+            Ui.SetSummary(_summary, L10n.T("索引为空，请先在托盘或设置中“重建索引”。", "The index is empty. Choose Rebuild index from the tray menu or Settings."));
             return;
         }
 
@@ -647,7 +647,7 @@ public sealed class DuplicatesPage : UserControl
         int distance = SimilarDistance();
         var token = owner.Token;
         Ui.SetSummary(_summary, _service.Phase == IndexPhase.Saving
-            ? "正在保存索引，等待读取文件大小…" : "正在筛选相同大小的文件…");
+            ? L10n.T("正在保存索引，等待读取文件大小…", "Saving the index before reading file sizes…") : L10n.T("正在筛选相同大小的文件…", "Grouping files by size…"));
 
         // Only final results enter _found, the source for selection, export and deletion.
         var preview = _found.Count == 0 ? new System.Collections.Concurrent.ConcurrentQueue<GroupVm>() : null;
@@ -667,7 +667,7 @@ public sealed class DuplicatesPage : UserControl
             int count = Interlocked.Increment(ref verified);
             if (preview == null || count > 64 || token.IsCancellationRequested) return;
             var row = GroupVm.From(group, count);
-            row.Display = "已核验";
+            row.Display = L10n.T("已核验", "Verified");
             row.SavingsOverride = Ui.FormatSize(group.Savings);
             preview.Enqueue(row);
             if (count == 1) ReportUi(UpdateProgress);
@@ -692,7 +692,7 @@ public sealed class DuplicatesPage : UserControl
             if (closed || IsDisposed || !Visible || _cts != owner) return;
             if (token.IsCancellationRequested)
             {
-                Band.SetLabel(_bandOwner, "正在停止比对…");
+                Band.SetLabel(_bandOwner, L10n.T("正在停止比对…", "Stopping comparison…"));
                 return;
             }
             var state = progress.Snapshot();
@@ -705,16 +705,16 @@ public sealed class DuplicatesPage : UserControl
                 lastChange = Environment.TickCount64;
             }
             long stall = (Environment.TickCount64 - lastChange) / 1000;
-            string label = Volatile.Read(ref sorting) ? "正在整理重复组…"
-                : similar ? "正在比对近似图片…"
-                : state.Percent < 5 ? "正在筛选同大小文件…"
-                : state.Completed == state.Total ? "正在整理重复组…"
-                : $"比对中 · 已读 {Ui.FormatSize(state.BytesRead)}";
-            if (stall >= 2) label += $" · 等待 {stall} 秒";
+            string label = Volatile.Read(ref sorting) ? L10n.T("正在整理重复组…", "Organizing groups…")
+                : similar ? L10n.T("正在比对近似图片…", "Comparing similar images…")
+                : state.Percent < 5 ? L10n.T("正在筛选同大小文件…", "Grouping files by size…")
+                : state.Completed == state.Total ? L10n.T("正在整理重复组…", "Organizing groups…")
+                : (L10n.IsEnglish ? $"Comparing · {Ui.FormatSize(state.BytesRead)} read" : $"比对中 · 已读 {Ui.FormatSize(state.BytesRead)}");
+            if (stall >= 2) label += (L10n.IsEnglish ? $" · Waiting {stall} s" : $" · 等待 {stall} 秒");
             Band.SetLabel(_bandOwner, label);
             if (fraction > 0) Band.SetProgress(_bandOwner, fraction);
-            string count = state.Total > 0 ? $" · 已处理 {state.Completed:N0}/{state.Total:N0} 项" : "";
-            Ui.SetSummary(_summary, $"{label}{count} · 已核验 {Volatile.Read(ref verified):N0} 组");
+            string count = state.Total > 0 ? (L10n.IsEnglish ? $" · {state.Completed:N0}/{state.Total:N0} checked" : $" · 已处理 {state.Completed:N0}/{state.Total:N0} 项") : "";
+            Ui.SetSummary(_summary, (L10n.IsEnglish ? $"{label}{count} · Verified groups: {Volatile.Read(ref verified):N0}" : $"{label}{count} · 已核验 {Volatile.Read(ref verified):N0} 组"));
             FlushPreview();
         }
         timer.Tick += (_, _) => UpdateProgress();
@@ -765,10 +765,10 @@ public sealed class DuplicatesPage : UserControl
                                 Modified = candidate.Modified,
                                 Letter = candidate.Letter,
                                 NodeIndex = candidate.NodeIndex,
-                                Category = "近似重复图片",
+                                Category = L10n.T("近似重复图片", "Similar images"),
                                 Risk = RiskLevel.Medium,
-                                Rule = "感知哈希近似",
-                                Advice = "画面与保留项近似（非完全一致）",
+                                Rule = L10n.T("感知哈希近似", "Perceptual hash"),
+                                Advice = L10n.T("画面与保留项近似（非完全一致）", "Visually similar, not identical to the recommended copy"),
                             });
                         }
 
@@ -782,10 +782,10 @@ public sealed class DuplicatesPage : UserControl
                         approximate.Add(group);
                     }
 
-                    similarNote = $"；近似比对 {candidates.Count:N0} 张"
-                        + (truncated ? "（候选已达上限，仅比对前一部分图片）" : string.Empty)
+                    similarNote = (L10n.IsEnglish ? $"; compared {candidates.Count:N0} images" : $"；近似比对 {candidates.Count:N0} 张")
+                        + (truncated ? L10n.T("（候选已达上限，仅比对前一部分图片）", " (limit reached; only the first batch was compared)") : string.Empty)
                         + (ImageSimilarity.LastFailureCount > 0
-                            ? $"，{ImageSimilarity.LastFailureCount} 张读图失败已跳过" : string.Empty);
+                            ? (L10n.IsEnglish ? $"; skipped {ImageSimilarity.LastFailureCount} unreadable images" : $"，{ImageSimilarity.LastFailureCount} 张读图失败已跳过") : string.Empty);
                 }
 
                 token.ThrowIfCancellationRequested();
@@ -827,21 +827,21 @@ public sealed class DuplicatesPage : UserControl
             long savings = _found.Sum(g => g.Savings);
             int approxCount = result.approximate.Count;
             Ui.SetSummary(_summary,
-                $"{result.exactCount:N0} 组精确重复" + (approxCount > 0 ? $" · {approxCount:N0} 组画面近似" : string.Empty) +
-                $" · 可释放 {Ui.FormatSize(savings)}",
-                $"共 {result.exactCount:N0} 组内容完全一致、{approxCount:N0} 组画面近似"
+                (L10n.IsEnglish ? $"Exact groups: {result.exactCount:N0}" : $"{result.exactCount:N0} 组精确重复") + (approxCount > 0 ? (L10n.IsEnglish ? $" · Similar groups: {approxCount:N0}" : $" · {approxCount:N0} 组画面近似") : string.Empty) +
+                (L10n.IsEnglish ? $" · Reclaimable: {Ui.FormatSize(savings)}" : $" · 可释放 {Ui.FormatSize(savings)}"),
+                (L10n.IsEnglish ? $"Exact groups: {result.exactCount:N0} · Similar image groups: {approxCount:N0}" : $"共 {result.exactCount:N0} 组内容完全一致、{approxCount:N0} 组画面近似")
                 + result.similarNote +
-                $"；按「{DuplicateKeeper.Label(SelectedStrategy())}」推荐保留项，可释放空间：{Ui.FormatSize(savings)}。"
-                + "近似重复只按画面指纹判断，可能包含缩略图/调色后的不同版本，删除前请看一眼明细。");
+                (L10n.IsEnglish ? $". Keep: {DuplicateKeeper.Label(SelectedStrategy())}. Reclaimable: {Ui.FormatSize(savings)}. " : $"；按「{DuplicateKeeper.Label(SelectedStrategy())}」推荐保留项，可释放空间：{Ui.FormatSize(savings)}。")
+                + L10n.T("近似重复只按画面指纹判断，可能包含缩略图/调色后的不同版本，删除前请看一眼明细。", "Review similar images before removal. Thumbnails and edits can share a visual fingerprint."));
             completed = true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            if (!IsDisposed && _cts == owner) Ui.SetSummary(_summary, "扫描已停止");
+            if (!IsDisposed && _cts == owner) Ui.SetSummary(_summary, L10n.T("扫描已停止", "Scan stopped"));
         }
         catch (Exception ex)
         {
-            if (!IsDisposed && _cts == owner) Ui.SetSummary(_summary, "扫描失败", "扫描失败：" + ex.Message);
+            if (!IsDisposed && _cts == owner) Ui.SetSummary(_summary, L10n.T("扫描失败", "Scan failed"), L10n.T("扫描失败：", "Scan failed: ") + ex.Message);
         }
         finally
         {
@@ -895,9 +895,9 @@ public sealed class DuplicatesPage : UserControl
         if (raiseSummary && _found.Count > 0)
         {
             Ui.SetSummary(_summary,
-                $"保留策略：{DuplicateKeeper.Label(strategy)} · 可释放 {Ui.FormatSize(savings)}",
-                $"已按「{DuplicateKeeper.Label(strategy)}」重新推荐保留项（分组判定未变），合计可释放 {Ui.FormatSize(savings)}；"
-                + "勾选集合里若有新的保留项已自动取消勾选。");
+                (L10n.IsEnglish ? $"Keep: {DuplicateKeeper.Label(strategy)} · Reclaimable: {Ui.FormatSize(savings)}" : $"保留策略：{DuplicateKeeper.Label(strategy)} · 可释放 {Ui.FormatSize(savings)}"),
+                (L10n.IsEnglish ? $"Kept copies now follow “{DuplicateKeeper.Label(strategy)}”. Groups are unchanged. Reclaimable: {Ui.FormatSize(savings)}. " : $"已按「{DuplicateKeeper.Label(strategy)}」重新推荐保留项（分组判定未变），合计可释放 {Ui.FormatSize(savings)}；")
+                + L10n.T("勾选集合里若有新的保留项已自动取消勾选。", "Newly recommended copies have been deselected."));
         }
     }
 
@@ -906,7 +906,7 @@ public sealed class DuplicatesPage : UserControl
     {
         if (_fileRows.Count == 0)
         {
-            Ui.SetSummary(_summary, "先在上方选择一个重复组，再一键勾选非保留副本");
+            Ui.SetSummary(_summary, L10n.T("先在上方选择一个重复组，再一键勾选非保留副本", "Select a group before choosing its extra copies."));
             return;
         }
 
@@ -928,12 +928,12 @@ public sealed class DuplicatesPage : UserControl
         _files.Invalidate();
         Ui.SetSummary(_summary,
             checkedNow > 0
-                ? $"已勾选 {checkedNow} 个非保留副本（{Ui.FormatSize(bytes)}），建议保留项未勾选 · 当前共勾 {_selectedPaths.Count:N0} 项"
-                : "当前组没有未勾选的非保留副本（保留项默认不勾）",
+                ? (L10n.IsEnglish ? $"Added {checkedNow} copies ({Ui.FormatSize(bytes)}) · Selected: {_selectedPaths.Count:N0}" : $"已勾选 {checkedNow} 个非保留副本（{Ui.FormatSize(bytes)}），建议保留项未勾选 · 当前共勾 {_selectedPaths.Count:N0} 项")
+                : L10n.T("当前组没有未勾选的非保留副本（保留项默认不勾）", "All extra copies in this group are selected."),
             checkedNow > 0
-                ? $"本组已勾选 {checkedNow} 个非保留副本，合计 {Ui.FormatSize(bytes)}；连同其它组当前共勾 {_selectedPaths.Count:N0} 项，"
-                  + "“建议保留”的一份保持未勾选，点“删除选中副本”会一次处理所有组里勾选的副本"
-                : "当前组内除建议保留项外都已勾选");
+                ? (L10n.IsEnglish ? $"Selected {checkedNow} extra copies in this group ({Ui.FormatSize(bytes)}). Total across groups: {_selectedPaths.Count:N0}. " : $"本组已勾选 {checkedNow} 个非保留副本，合计 {Ui.FormatSize(bytes)}；连同其它组当前共勾 {_selectedPaths.Count:N0} 项，")
+                  + L10n.T("“建议保留”的一份保持未勾选，点“删除选中副本”会一次处理所有组里勾选的副本", "The recommended copy is excluded. Remove selected applies to all groups.")
+                : L10n.T("当前组内除建议保留项外都已勾选", "All copies except the recommended one are selected in this group."));
     }
 
     /// <summary>Checks every non-keep copy across all groups.</summary>
@@ -941,7 +941,7 @@ public sealed class DuplicatesPage : UserControl
     {
         if (_found.Count == 0)
         {
-            Ui.SetSummary(_summary, "还没有扫描结果：先点左上角“扫描重复”");
+            Ui.SetSummary(_summary, L10n.T("还没有扫描结果：先点左上角“扫描重复”", "Choose Find duplicates to begin."));
             return;
         }
 
@@ -966,12 +966,12 @@ public sealed class DuplicatesPage : UserControl
         ShowFilesFor(current);
         Ui.SetSummary(_summary,
             added > 0
-                ? $"已勾选全部 {_found.Count:N0} 组的非保留副本：新增 {added:N0} 项（{Ui.FormatSize(bytes)}）"
-                : $"所有组的非保留副本都已勾选（共 {_selectedPaths.Count:N0} 项）",
+                ? (L10n.IsEnglish ? $"Selected copies across {_found.Count:N0} groups · Added {added:N0} ({Ui.FormatSize(bytes)})" : $"已勾选全部 {_found.Count:N0} 组的非保留副本：新增 {added:N0} 项（{Ui.FormatSize(bytes)}）")
+                : (L10n.IsEnglish ? $"All extra copies selected: {_selectedPaths.Count:N0}" : $"所有组的非保留副本都已勾选（共 {_selectedPaths.Count:N0} 项）"),
             added > 0
-                ? $"跨组勾选新增 {added:N0} 项、合计 {Ui.FormatSize(bytes)}；每组按「{DuplicateKeeper.Label(SelectedStrategy())}」"
-                  + "保留一份未勾选。“删除选中副本”会一次处理所有组的勾选项，删除前请确认清单"
-                : $"当前共 {_selectedPaths.Count:N0} 项待删，点“删除选中副本”进回收站");
+                ? (L10n.IsEnglish ? $"Added {added:N0} copies ({Ui.FormatSize(bytes)}). Each group keeps one copy based on “{DuplicateKeeper.Label(SelectedStrategy())}”. " : $"跨组勾选新增 {added:N0} 项、合计 {Ui.FormatSize(bytes)}；每组按「{DuplicateKeeper.Label(SelectedStrategy())}」")
+                  + L10n.T("保留一份未勾选。“删除选中副本”会一次处理所有组的勾选项，删除前请确认清单", "Review the selection before removal. Remove selected applies to all groups.")
+                : (L10n.IsEnglish ? $"Remove selected sends {_selectedPaths.Count:N0} items to the Recycle Bin." : $"当前共 {_selectedPaths.Count:N0} 项待删，点“删除选中副本”进回收站"));
     }
 
     internal void EnsureAutoScan()
@@ -998,13 +998,13 @@ public sealed class DuplicatesPage : UserControl
         // Overlay instead of a wait cursor; the page stays interactive during the scan.
         if (busy)
         {
-            string label = _waitingForIndex ? "正在等待索引就绪…" : "正在比对重复内容…";
+            string label = _waitingForIndex ? L10n.T("正在等待索引就绪…", "Waiting for the index…") : L10n.T("正在比对重复内容…", "Comparing file contents…");
             _groups.EmptyTitle = label;
-            _groups.EmptySubtitle = "完整校验通过的重复组会先在这里显示。";
+            _groups.EmptySubtitle = L10n.T("完整校验通过的重复组会先在这里显示。", "Verified groups will appear here first.");
             if (_found.Count == 0)
             {
-                _files.EmptyTitle = "比对完成后可查看组内文件";
-                _files.EmptySubtitle = "扫描期间仅预览前 64 组已确认的结果。";
+                _files.EmptyTitle = L10n.T("比对完成后可查看组内文件", "Group contents appear after comparison");
+                _files.EmptySubtitle = L10n.T("扫描期间仅预览前 64 组已确认的结果。", "While scanning, only the first 64 verified groups are shown.");
                 _files.Invalidate();
             }
             _groups.Invalidate();
@@ -1020,10 +1020,10 @@ public sealed class DuplicatesPage : UserControl
                 _groupRows.Clear();
                 Ui.SetRowCount(_groups, 0);
             }
-            _groups.EmptyTitle = completed ? "暂无重复组" : "尚未完成扫描";
-            _groups.EmptySubtitle = "可调整最小文件大小后重新扫描。";
-            _files.EmptyTitle = "选择上方的重复组";
-            _files.EmptySubtitle = "这里会列出组内全部副本，并标出建议保留的那一份。";
+            _groups.EmptyTitle = completed ? L10n.T("暂无重复组", "No duplicate groups") : L10n.T("尚未完成扫描", "Scan incomplete");
+            _groups.EmptySubtitle = L10n.T("可调整最小文件大小后重新扫描。", "Try a different minimum file size and scan again.");
+            _files.EmptyTitle = L10n.T("选择上方的重复组", "Select a group above");
+            _files.EmptySubtitle = L10n.T("这里会列出组内全部副本，并标出建议保留的那一份。", "All copies will appear here, with one marked to keep.");
             _groups.Invalidate();
             _files.Invalidate();
         }
@@ -1082,7 +1082,7 @@ public sealed class DuplicatesPage : UserControl
 
         // Full list stays in _fileRows; the grid draws only Ui.MaxDisplayRows rows.
         _fileHeaderLabel.Text = _fileRows.Count == 0
-            ? "组内文件清单" : $"组内文件清单 · {_fileRows.Count:N0} 份";
+            ? L10n.T("组内文件清单", "Files in group") : (L10n.IsEnglish ? $"Files in group · {_fileRows.Count:N0}" : $"组内文件清单 · {_fileRows.Count:N0} 份");
         Ui.SetRowCount(_files, Math.Min(_fileRows.Count, Ui.MaxDisplayRows));
         _files.Invalidate();
         // Two groups can have the same number of copies: the native grid can keep the
@@ -1120,38 +1120,38 @@ public sealed class DuplicatesPage : UserControl
 
         if (targets.Count == 0)
         {
-            Ui.ShowInfo(this, "请在下方列表中勾选要删除的重复副本（保留项默认未勾选）。");
+            Ui.ShowInfo(this, L10n.T("请在下方列表中勾选要删除的重复副本（保留项默认未勾选）。", "Select the copies to remove in the lower list. The recommended copy is excluded."));
             return;
         }
 
         long size = targets.Sum(f => f.Size);
-        var result = Ui.Confirm(this, "删除确认",
-            $"即将移入回收站 {targets.Count} 个重复副本，合计 {Ui.FormatSize(size)}。\n\n"
-            + "所有删除均进入 Windows 回收站，安全可恢复。\n"
-            + "· 覆盖所有分组里勾选的副本（不只当前选中的那一组）；\n"
-            + "· 每组按当前保留策略留下的那一份不会被删。\n\n是否继续？");
+        var result = Ui.Confirm(this, L10n.T("删除确认", "Confirm removal"),
+            (L10n.IsEnglish ? $"Move {targets.Count} duplicate copies ({Ui.FormatSize(size)}) to the Recycle Bin?\n\n" : $"即将移入回收站 {targets.Count} 个重复副本，合计 {Ui.FormatSize(size)}。\n\n")
+            + L10n.T("所有删除均进入 Windows 回收站，安全可恢复。\n", "You can restore these files from the Windows Recycle Bin.\n")
+            + L10n.T("· 覆盖所有分组里勾选的副本（不只当前选中的那一组）；\n", "· This applies to selections in every group, not just the current group.\n")
+            + L10n.T("· 每组按当前保留策略留下的那一份不会被删。\n\n是否继续？", "· The recommended copy in each group will stay in place.\n\nContinue?"));
         if (result != DialogResult.Yes) return;
 
         var paths = targets.Select(f => f.Path).ToList();
         OpResult deleteResult = null!;
 
         // Recycle and index removal run off the UI thread.
-        Ui.RunBackground(this, Band, new object(), $"移入回收站（{paths.Count} 项）…", () =>
+        Ui.RunBackground(this, Band, new object(), (L10n.IsEnglish ? $"Moving {paths.Count} items to the Recycle Bin…" : $"移入回收站（{paths.Count} 项）…"), () =>
         {
             foreach (var (path,expected) in verify)
             {
                 if (DuplicateFinder.StillMatches(path,expected.Size,expected.Hash)) continue;
-                deleteResult = OpResult.Fail("保留项或副本已变化或不可读，本次未删除任何文件。请重新扫描。");
+                deleteResult = OpResult.Fail(L10n.T("保留项或副本已变化或不可读，本次未删除任何文件。请重新扫描。", "A file changed or could not be read. Nothing was removed. Scan again."));
                 deleteResult.Failed.Add(path);
                 return deleteResult.Message;
             }
             deleteResult = FileOps.RecycleToBin(paths);
-            _service.Operations.Record("删除重复文件", $"{paths.Count} 项",
+            _service.Operations.Record(L10n.T("删除重复文件", "Remove duplicates"), (L10n.IsEnglish ? $"{paths.Count} items" : $"{paths.Count} 项"),
                 deleteResult.Success ? "成功" : "部分失败", string.Join(" | ", deleteResult.Failed));
 
             if (!deleteResult.Success)
             {
-                return "删除失败：" + deleteResult.Message;
+                return L10n.T("删除失败：", "Could not remove: ") + deleteResult.Message;
             }
 
             foreach (var file in targets)
@@ -1160,12 +1160,12 @@ public sealed class DuplicatesPage : UserControl
                 _service.Engine.RemoveUnder(letter, file.Path);
             }
 
-            return $"已删除 {targets.Count} 个副本至回收站";
+            return (L10n.IsEnglish ? $"Moved {targets.Count} copies to the Recycle Bin" : $"已删除 {targets.Count} 个副本至回收站");
         }, message =>
         {
             if (!deleteResult.Success)
             {
-                Ui.ShowError(this, "删除失败：" + deleteResult.Message + Environment.NewLine +
+                Ui.ShowError(this, L10n.T("删除失败：", "Could not remove: ") + deleteResult.Message + Environment.NewLine +
                                      string.Join(Environment.NewLine, deleteResult.Failed.Take(10)));
                 return;
             }
@@ -1177,7 +1177,7 @@ public sealed class DuplicatesPage : UserControl
 
             RebuildGroupRows();
             Ui.SetSummary(_summary, message,
-                message + $"；已删除的 {paths.Count} 个副本进入回收站，可在日志页「从删除清单还原」整体回滚。");
+                message + (L10n.IsEnglish ? $". You can restore all {paths.Count} copies from the deletion list in Logs." : $"；已删除的 {paths.Count} 个副本进入回收站，可在日志页「从删除清单还原」整体回滚。"));
         });
     }
 
@@ -1224,7 +1224,7 @@ public sealed class DuplicatesPage : UserControl
     {
         using var dialog = new SaveFileDialog
         {
-            Filter = "CSV 文件|*.csv|所有文件|*.*",
+            Filter = L10n.T("CSV 文件|*.csv|所有文件|*.*", "CSV files|*.csv|All files|*.*"),
             FileName = $"diskatlas-duplicates-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
         };
@@ -1232,7 +1232,7 @@ public sealed class DuplicatesPage : UserControl
 
         try
         {
-            var lines = new List<string> { "重复组,文件路径,大小(字节),建议保留,副本数,可节省(字节)" };
+            var lines = new List<string> { L10n.T("重复组,文件路径,大小(字节),建议保留,副本数,可节省(字节)", "Group,Path,Size (bytes),Keep,Copies,Savings (bytes)") };
             int index = 1;
             foreach (var group in _found)
             {
@@ -1243,11 +1243,11 @@ public sealed class DuplicatesPage : UserControl
                 index++;
             }
             File.WriteAllLines(dialog.FileName, lines, System.Text.Encoding.UTF8);
-            Ui.SetSummary(_summary, "已导出", "已导出：" + dialog.FileName);
+            Ui.SetSummary(_summary, L10n.T("已导出", "Exported"), L10n.T("已导出：", "Exported: ") + dialog.FileName);
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "导出失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("导出失败：", "Could not export: ") + ex.Message);
         }
     }
 
@@ -1290,7 +1290,7 @@ public sealed class DuplicatesPage : UserControl
         ApplyCardMetrics();
         Ui.StyleGrid(_groups, theme);
         Ui.StyleGrid(_files, theme);
-        _files.Columns[_fileSelectColumnIndex].Width = LogicalToDeviceUnits(68);
+        _files.Columns[_fileSelectColumnIndex].Width = LogicalToDeviceUnits(L10n.IsEnglish ? 80 : 68);
 
         // StyleGrid sets ReadOnly + EditProgrammatically, which blocks check boxes; use EnableEditing.
         if (_fileSelectColumnIndex >= 0)
@@ -1309,14 +1309,14 @@ public sealed class DuplicatesPage : UserControl
 
         /// <summary>Sample name, extension and common folder of the duplicate set.</summary>
         public string ContentText { get; set; } = string.Empty;
-        public string CountText => Group.Files.Count == 0 ? "0" : $"{Group.Files.Count} 份";
+        public string CountText => Group.Files.Count == 0 ? "0" : (L10n.IsEnglish ? $"{Group.Files.Count}" : $"{Group.Files.Count} 份");
         public string SizeText => Ui.FormatSize(Group.Size);
         public string SavingsText => SavingsOverride.Length > 0 ? SavingsOverride : Ui.FormatSize(Group.Savings);
 
         public static GroupVm From(DuplicateGroup group, int index, bool approximate = false)
         {
             var first = group.Files.Count > 0 ? group.Files[0] : null;
-            string name = first?.Name ?? "(空组)";
+            string name = first?.Name ?? L10n.T("(空组)", "(Empty group)");
             string ext = string.IsNullOrEmpty(first?.Path)
                 ? string.Empty
                 : System.IO.Path.GetExtension(first.Path).TrimStart('.').ToUpperInvariant();
@@ -1328,15 +1328,15 @@ public sealed class DuplicatesPage : UserControl
                 dir = "…" + dir[^55..];
             }
 
-            string content = ext.Length > 0 ? $"{name}（{ext} 文件）" : name;
+            string content = ext.Length > 0 ? (L10n.IsEnglish ? $"{name} ({ext} file)" : $"{name}（{ext} 文件）") : name;
             if (dir.Length > 0)
             {
-                content += " · 常见于 " + dir;
+                content += L10n.T(" · 常见于 ", " · Folder: ") + dir;
             }
 
             if (approximate)
             {
-                content = "画面近似 · " + content;
+                content = L10n.T("画面近似 · ", "Similar image · ") + content;
             }
 
             return new GroupVm
@@ -1367,7 +1367,7 @@ public sealed class DuplicatesPage : UserControl
         }
         public string Path => File.Path;
         public string Modified => Ui.FormatFileTime(File.Modified);
-        public string Keep => IsKeep ? "建议保留" : "副本";
+        public string Keep => IsKeep ? L10n.T("建议保留", "Keep") : L10n.T("副本", "Copy");
         public bool IsKeep { get; set; }
 
         public static FileVm From(CleanupSuggestion file, bool keep, bool selected = false) => new()

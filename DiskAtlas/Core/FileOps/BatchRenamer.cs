@@ -139,7 +139,7 @@ public static class BatchRenamer
                 if (File.Exists(item.NewPath) || Directory.Exists(item.NewPath))
                 {
                     item.Blocked = true;
-                    item.Reason = "目标名字在当前目录已被占用";
+                    item.Reason = L10n.T("目标名字在当前目录已被占用", "The name is already in use in this folder.");
                     continue;
                 }
             }
@@ -151,14 +151,15 @@ public static class BatchRenamer
             if (newNameCount.GetValueOrDefault(item.NewPath, 0) > 1)
             {
                 item.Blocked = true;
-                item.Reason = "本次改名里有多个对象落到同一个名字（重名），请调整模板或序号";
+                item.Reason = L10n.T("本次改名里有多个对象落到同一个名字（重名），请调整模板或序号",
+                    "Multiple items would have the same name. Adjust the template or numbering.");
                 continue;
             }
 
             if (rules is not null && rules.IsProtected(item.NewPath))
             {
                 item.Blocked = true;
-                item.Reason = "目标落在系统保护路径内，已拒绝";
+                item.Reason = L10n.T("目标落在系统保护路径内，已拒绝", "The destination is protected by Windows.");
             }
         }
 
@@ -182,7 +183,7 @@ public static class BatchRenamer
         if (items is null || items.Count == 0)
         {
             result.Rejected = true;
-            result.RejectReason = "没有可执行的改名项";
+            result.RejectReason = L10n.T("没有可执行的改名项", "No eligible items to rename.");
             return result;
         }
 
@@ -200,7 +201,7 @@ public static class BatchRenamer
 
             if (item.Blocked || item.Unchanged)
             {
-                result.Failed.Add((item.OldPath, item.Blocked ? item.Reason : "名字未变化"));
+                result.Failed.Add((item.OldPath, item.Blocked ? item.Reason : L10n.T("名字未变化", "Name unchanged.")));
                 progress?.Report((i + 1, items.Count));
                 continue;
             }
@@ -221,11 +222,11 @@ public static class BatchRenamer
             }
             catch (UnauthorizedAccessException)
             {
-                result.Failed.Add((item.OldPath, "权限不足或文件被占用"));
+                result.Failed.Add((item.OldPath, L10n.T("权限不足或文件被占用", "Access denied or the file is in use.")));
             }
             catch (IOException ex)
             {
-                result.Failed.Add((item.OldPath, "重命名失败：" + ex.Message));
+                result.Failed.Add((item.OldPath, L10n.T("重命名失败：", "Rename failed: ") + ex.Message));
             }
             catch (Exception ex)
             {
@@ -253,25 +254,27 @@ public static class BatchRenamer
     {
         if (string.IsNullOrWhiteSpace(template.Pattern))
         {
-            return "命名模板为空：至少要有 {name} 或 {n}";
+            return L10n.T("命名模板为空：至少要有 {name} 或 {n}", "Enter a template containing {name} or {n}.");
         }
 
         if (template.Pattern.Any(c => Array.IndexOf(InvalidNameChars, c) >= 0 && c != ':'))
         {
             // Colons pass this check but are rejected just below.
-            return "命名模板含有非法字符（<>:\"|?* 与路径分隔符都不能出现在文件名里）";
+            return L10n.T("命名模板含有非法字符（<>:\"|?* 与路径分隔符都不能出现在文件名里）",
+                "The template contains invalid characters. File names cannot contain <>:\"|?* or path separators.");
         }
 
         if (template.Pattern.Contains(':'))
         {
-            return "命名模板含有非法字符（<>:\"|?* 与路径分隔符都不能出现在文件名里）";
+            return L10n.T("命名模板含有非法字符（<>:\"|?* 与路径分隔符都不能出现在文件名里）",
+                "The template contains invalid characters. File names cannot contain <>:\"|?* or path separators.");
         }
 
         if (template.UseRegex)
         {
             if (string.IsNullOrEmpty(template.RegexFind))
             {
-                return "启用了正则替换，但查找内容为空";
+                return L10n.T("启用了正则替换，但查找内容为空", "Enter a search pattern for regex replacement.");
             }
 
             try
@@ -283,18 +286,18 @@ public static class BatchRenamer
             }
             catch (Exception ex)
             {
-                return "正则无效：" + ex.Message;
+                return L10n.T("正则无效：", "Invalid regular expression: ") + ex.Message;
             }
         }
 
         if (template.NumberPadding is < 0 or > 9)
         {
-            return "序号补零位数只能在 0~9 之间";
+            return L10n.T("序号补零位数只能在 0~9 之间", "Number padding must be between 0 and 9 digits.");
         }
 
         if (template.NumberStep == 0)
         {
-            return "序号步长不能为 0";
+            return L10n.T("序号步长不能为 0", "The numbering step cannot be zero.");
         }
 
         return null;
@@ -368,22 +371,22 @@ public static class BatchRenamer
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            return "新名字为空";
+            return L10n.T("新名字为空", "The new name is empty.");
         }
 
         if (name.IndexOfAny(InvalidNameChars) >= 0)
         {
-            return "新名字含非法字符（<>:\"|?* 与 \\ /）";
+            return L10n.T("新名字含非法字符（<>:\"|?* 与 \\ /）", "The new name cannot contain <>:\"|?* or path separators.");
         }
 
         if (name.EndsWith(".") || name.EndsWith(" "))
         {
-            return "新名字不能以点或空格结尾";
+            return L10n.T("新名字不能以点或空格结尾", "The new name cannot end in a period or space.");
         }
 
         if (name.Length > 200)
         {
-            return $"新名字过长（{name.Length} 字符，上限 200）";
+            return L10n.IsEnglish ? $"The new name is too long ({name.Length} characters, limit 200)." : $"新名字过长（{name.Length} 字符，上限 200）";
         }
 
         // Windows reserved device names (case-insensitive, extension ignored).
@@ -392,7 +395,8 @@ public static class BatchRenamer
             (head.Length == 4 && head.StartsWith("COM") && char.IsDigit(head[3])) ||
             (head.Length == 4 && head.StartsWith("LPT") && char.IsDigit(head[3])))
         {
-            return "新名字是 Windows 保留名（CON/PRN/AUX/NUL/COM1…/LPT1…）";
+            return L10n.T("新名字是 Windows 保留名（CON/PRN/AUX/NUL/COM1…/LPT1…）",
+                "This name is reserved by Windows (CON, PRN, AUX, NUL, COM1, LPT1, etc.).");
         }
 
         return string.Empty;

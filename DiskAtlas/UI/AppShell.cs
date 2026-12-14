@@ -75,7 +75,7 @@ public sealed class AppShell : ApplicationContext
             }
             catch (Exception ex)
             {
-                _log.Warn("单实例命令通道启动失败（不影响正常使用）：" + ex.Message);
+                _log.Warn(L10n.T("单实例命令通道启动失败（不影响正常使用）：", "Could not start the single-instance command channel. DiskAtlas is still available: ") + ex.Message);
             }
         }
 
@@ -124,7 +124,7 @@ public sealed class AppShell : ApplicationContext
         _floatingCreationTried = true;
         if (Config.FloatingWindowEnabled)
         {
-            _log.Info("主窗口已显示，创建悬浮球");
+            _log.Info(L10n.T("主窗口已显示，创建悬浮球", "Main window shown. Creating the Quick search button."));
             ShowFloating();
         }
 
@@ -158,7 +158,7 @@ public sealed class AppShell : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Warn("首次使用引导显示失败：" + ex.Message);
+            _log.Warn(L10n.T("首次使用引导显示失败：", "Could not show the welcome screen: ") + ex.Message);
         }
         finally
         {
@@ -231,7 +231,7 @@ public sealed class AppShell : ApplicationContext
             }
             catch (Exception ex)
             {
-                _log.Error("索引初始化异常：" + ex);
+                _log.Error(L10n.T("索引初始化异常：", "Could not initialize the index: ") + ex);
             }
             finally
             {
@@ -299,13 +299,13 @@ public sealed class AppShell : ApplicationContext
     {
         if (_progress is { IsDisposed: false }) return _progress;
 
-        var window = new ProgressWindow("DiskAtlas 正在建立索引");
+        var window = new ProgressWindow(L10n.T("DiskAtlas 正在建立索引", "DiskAtlas is building the index"));
         window.CancelRequested += CancelRunningBuild;
         window.BackgroundRequested += () =>
         {
             _progressBackgrounded = true;
-            _log.Info("用户将索引进度窗口转到后台：本次索引会话不再自动弹出");
-            Tray.ShowBalloon("DiskAtlas", "索引已在后台继续，随时可看托盘图标了解进度");
+            _log.Info(L10n.T("用户将索引进度窗口转到后台：本次索引会话不再自动弹出", "Indexing moved to the background. The progress window will stay hidden until this session ends."));
+            Tray.ShowBalloon("DiskAtlas", L10n.T("索引已在后台继续，随时可看托盘图标了解进度", "Indexing continues in the background. Hover over the tray icon to check progress."));
         };
         return _progress = window;
     }
@@ -328,7 +328,9 @@ public sealed class AppShell : ApplicationContext
 
         var window = GetProgressWindow();
         window.Update(status, Service.ProgressIndeterminate ? double.NaN : Service.Progress * 100.0,
-            $"已索引 {Service.Engine.TotalNodes:N0} 项 · 可取消或转到后台");
+            L10n.IsEnglish
+                ? $"{Service.Engine.TotalNodes:N0} indexed · Cancel or run in the background"
+                : $"已索引 {Service.Engine.TotalNodes:N0} 项 · 可取消或转到后台");
         if (!window.Visible) window.Show();
     }
 
@@ -337,7 +339,7 @@ public sealed class AppShell : ApplicationContext
     {
         try
         {
-            _log.Info("用户取消索引构建");
+            _log.Info(L10n.T("用户取消索引构建", "Index build canceled by the user."));
             _initialCts?.Cancel();
             _rebuildCts?.Cancel();
         }
@@ -420,7 +422,7 @@ public sealed class AppShell : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Warn("保存配置失败：" + ex.Message);
+            _log.Warn(L10n.T("保存配置失败：", "Could not save settings: ") + ex.Message);
         }
     }
 
@@ -505,7 +507,7 @@ public sealed class AppShell : ApplicationContext
             if (Config.FloatingWindowEnabled) window.ShowPanelAtCursor();
             else window.ShowPanelWithoutBall(); // never silently enable a desktop overlay
         }
-        catch (Exception ex) { _log.Warn("打开快捷检索面板失败：" + ex.Message); }
+        catch (Exception ex) { _log.Warn(L10n.T("打开快捷检索面板失败：", "Could not open Quick search: ") + ex.Message); }
     }
 
     public void SetFloatingEnabled(bool enabled) => ShowFloatingCore(enabled);
@@ -527,7 +529,7 @@ public sealed class AppShell : ApplicationContext
             catch (Exception ex)
             {
                 actual = Floating?.Visible == true;
-                _log.Error("悬浮窗操作失败：" + ex);
+                _log.Error(L10n.T("悬浮窗操作失败：", "Quick search action failed: ") + ex);
             }
             bool changed = Config.FloatingWindowEnabled != actual;
             Config.FloatingWindowEnabled = actual;
@@ -552,7 +554,7 @@ public sealed class AppShell : ApplicationContext
     {
         Service.Paused = !Service.Paused;
         Tray.Refresh(Service.Paused, Floating?.Visible == true, Service.IsBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
-        Tray.ShowBalloon("DiskAtlas", Service.Paused ? "索引已暂停" : "索引已恢复");
+        Tray.ShowBalloon("DiskAtlas", Service.Paused ? L10n.T("索引已暂停", "Indexing paused") : L10n.T("索引已恢复", "Indexing resumed"));
     }
 
     public void Rebuild()
@@ -564,7 +566,7 @@ public sealed class AppShell : ApplicationContext
         if (!_welcomePending)
         {
             var window = GetProgressWindow();
-            window.Update("正在重建索引…", double.NaN, "准备中");
+            window.Update(L10n.T("正在重建索引…", "Rebuilding the index…"), double.NaN, L10n.T("准备中", "Getting ready"));
             if (!window.Visible) window.Show();
         }
         _ = Task.Run(async () =>
@@ -576,7 +578,7 @@ public sealed class AppShell : ApplicationContext
                 {
                     ReleaseProgress();
                     _progressBackgrounded = false;
-                    Tray.ShowBalloon("DiskAtlas", "索引重建完成：" + Service.Status);
+                    Tray.ShowBalloon("DiskAtlas", L10n.T("索引重建完成：", "Index rebuilt: ") + Service.Status);
                 });
             }
             catch (Exception ex)
@@ -585,7 +587,7 @@ public sealed class AppShell : ApplicationContext
                 {
                     ReleaseProgress();
                     _progressBackgrounded = false;
-                    Ui.ShowError(Main, "重建失败：" + ex.Message);
+                    Ui.ShowError(Main, L10n.T("重建失败：", "Index rebuild failed: ") + ex.Message);
                 });
             }
         });
@@ -599,20 +601,20 @@ public sealed class AppShell : ApplicationContext
         }
         catch (Exception ex)
         {
-            Ui.ShowError(Main, "打开目录失败：" + ex.Message);
+            Ui.ShowError(Main, L10n.T("打开目录失败：", "Could not open the folder: ") + ex.Message);
         }
     }
 
     public void ShowAbout()
     {
         Ui.ShowInfo(Main,
-            "DiskAtlas 1.0\n\n" +
-            "· NTFS MFT / USN Journal 全盘索引，毫秒级检索\n" +
-            "· 近期新增、分类统计、清理建议、重复文件识别\n" +
-            "· 悬浮窗 + 托盘常驻 + 开机自启\n" +
-            "· 本地运行，不联网，不上传任何数据\n\n" +
-            "数据目录：" + Paths.DataDir + "\n" +
-            "运行模式：" + (Service.RestrictedMode ? "受限模式（非管理员）" : "完整模式（管理员）"));
+            $"DiskAtlas {typeof(AppShell).Assembly.GetName().Version?.ToString(3)}\n\n" +
+            L10n.T("· NTFS MFT / USN Journal 全盘索引，毫秒级检索\n", "· Fast searches with NTFS MFT and USN Journal indexing\n") +
+            L10n.T("· 近期新增、分类统计、清理建议、重复文件识别\n", "· Recent files, storage breakdowns, cleanup suggestions, and duplicate checks\n") +
+            L10n.T("· 悬浮窗 + 托盘常驻 + 开机自启\n", "· Quick search, a system tray icon, and optional startup at sign-in\n") +
+            L10n.T("· 本地运行，不联网，不上传任何数据\n\n", "· Local indexing and search. No files are uploaded.\n\n") +
+            L10n.T("数据目录：", "Data folder: ") + Paths.DataDir + "\n" +
+            L10n.T("运行模式：", "Mode: ") + (Service.RestrictedMode ? L10n.T("受限模式（非管理员）", "Restricted (standard user)") : L10n.T("完整模式（管理员）", "Full (administrator)")));
     }
 
     public void ShowSearch(string title, string query)
@@ -660,23 +662,25 @@ public sealed class AppShell : ApplicationContext
         }
 
         string riskLevel = protectedCount > 0
-            ? "高风险（包含系统保护目录）"
+            ? L10n.T("高风险（包含系统保护目录）", "High (includes protected system folders)")
             : totalSize > 500L * 1024 * 1024
-                ? "中等风险（占用空间较大）"
-                : "低风险（进入回收站，可恢复）";
+                ? L10n.T("中等风险（占用空间较大）", "Medium (large amount of data)")
+                : L10n.T("低风险（进入回收站，可恢复）", "Low (recoverable from the Recycle Bin)");
 
-        string message =
-            $"即将把 {count} 个对象移入 Windows 回收站，合计 {Ui.FormatSize(totalSize)}。\n\n" +
-            $"风险等级：{riskLevel}\n" +
-            "删除操作可从回收站还原，DiskAtlas 不会执行永久删除。\n";
+        string message = (L10n.IsEnglish
+            ? $"Move {count:N0} {(count == 1 ? "item" : "items")} ({Ui.FormatSize(totalSize)}) to the Windows Recycle Bin?\n\nRisk: {riskLevel}\n"
+            : $"即将把 {count} 个对象移入 Windows 回收站，合计 {Ui.FormatSize(totalSize)}。\n\n风险等级：{riskLevel}\n") +
+            L10n.T("删除操作可从回收站还原，DiskAtlas 不会执行永久删除。\n", "You can restore these items from the Recycle Bin. This action does not permanently delete them.\n");
 
         if (protectedCount > 0)
         {
-            message += $"\n注意：其中 {protectedCount} 项位于系统目录（Windows / Program Files / ProgramData / 回收站等），" +
-                       "删除后可能导致系统或软件异常。\n";
+            message += (L10n.IsEnglish
+                ? $"\nWarning: {protectedCount:N0} in system folders such as Windows, Program Files, ProgramData, or the Recycle Bin. "
+                : $"\n注意：其中 {protectedCount} 项位于系统目录（Windows / Program Files / ProgramData / 回收站等），") +
+                       L10n.T("删除后可能导致系统或软件异常。\n", "Removing them could disrupt Windows or your apps.\n");
         }
 
-        return Main!.Invoke(() => Ui.Confirm(Main, "删除确认", message)) == DialogResult.Yes;
+        return Main!.Invoke(() => Ui.Confirm(Main, L10n.T("删除确认", "Confirm deletion"), message)) == DialogResult.Yes;
     }
 
     /// <summary>Writes the delete manifest and restore instructions.</summary>
@@ -762,12 +766,14 @@ public sealed class AppShell : ApplicationContext
 
         string kind = change.Kind switch
         {
-            DiskAtlas.Core.Insights.ChangeKind.Created => "新建",
-            DiskAtlas.Core.Insights.ChangeKind.Deleted => "删除",
-            DiskAtlas.Core.Insights.ChangeKind.Renamed => "改名",
-            _ => "修改",
+            DiskAtlas.Core.Insights.ChangeKind.Created => L10n.T("新建", "Created"),
+            DiskAtlas.Core.Insights.ChangeKind.Deleted => L10n.T("删除", "Deleted"),
+            DiskAtlas.Core.Insights.ChangeKind.Renamed => L10n.T("改名", "Renamed"),
+            _ => L10n.T("修改", "Modified"),
         };
-        string message = $"{subscription.Path}：最近 60 秒 {merged:N0} 项变更，最近一条 {kind} {change.Name}";
+        string message = L10n.IsEnglish
+            ? $"{subscription.Path}: {merged:N0} {(merged == 1 ? "change" : "changes")} in the last minute. Latest: {kind} {change.Name}"
+            : $"{subscription.Path}：最近 60 秒 {merged:N0} 项变更，最近一条 {kind} {change.Name}";
 
         PostToUi(() =>
         {
@@ -785,7 +791,7 @@ public sealed class AppShell : ApplicationContext
             {
             }
 
-            ShowToast("监控目录有变化", message, "查看监控列表",
+            ShowToast(L10n.T("监控目录有变化", "Watched folder changed"), message, L10n.T("查看监控列表", "View watches"),
                 () => Main?.ShowInsightsTab("watches"),
                 ToastWindow.ToastAccent.Primary, AppIcon.Target);
         });
@@ -802,7 +808,7 @@ public sealed class AppShell : ApplicationContext
         var main = Main;
         if (main is null || main.IsDisposed)
         {
-            return "主窗口尚未创建，无法注册全局热键";
+            return L10n.T("主窗口尚未创建，无法注册全局热键", "The main window is not ready. The global shortcut could not be registered.");
         }
 
         string previous = _registeredHotkey;
@@ -849,8 +855,10 @@ public sealed class AppShell : ApplicationContext
         string? error = ApplyGlobalHotkey(spec);
         if (error is not null && notifyOnFailure)
         {
-            PostToUi(() => ShowToast("全局快捷键未生效",
-                $"{spec}：{error}。可在「索引与设置 → 启动与托盘」换一个组合。",
+            PostToUi(() => ShowToast(L10n.T("全局快捷键未生效", "Global shortcut unavailable"),
+                L10n.IsEnglish
+                    ? $"{spec}: {error} Choose another shortcut in Settings → Startup & system tray."
+                    : $"{spec}：{error}。可在「索引与设置 → 启动与托盘」换一个组合。",
                 null, null, ToastWindow.ToastAccent.Warning, AppIcon.Warning));
         }
     }
@@ -891,7 +899,7 @@ public sealed class AppShell : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Warn("唤起命令面板失败，回退主窗口：" + ex.Message);
+            _log.Warn(L10n.T("唤起命令面板失败，回退主窗口：", "Could not open Quick search. Opening the main window instead: ") + ex.Message);
         }
 
         ShowMain();
@@ -907,7 +915,7 @@ public sealed class AppShell : ApplicationContext
                 break;
             case InstanceCommandKind.Search:
                 ShowMain();
-                Main?.ShowSearch("外部命令", command.Text ?? string.Empty);
+                Main?.ShowSearch(L10n.T("外部命令", "External command"), command.Text ?? string.Empty);
                 break;
             case InstanceCommandKind.Floating:
                 ShowCommandPanel();

@@ -8,12 +8,12 @@ public sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu;
-    private readonly ToolStripMenuItem _showMain = new TintedMenuItem("显示主窗口") { Glyph = AppIcon.Open };
-    private readonly ToolStripMenuItem _toggleFloating = new TintedMenuItem("显示悬浮窗") { Glyph = AppIcon.Target };
-    private readonly ToolStripMenuItem _togglePause = new TintedMenuItem("暂停索引") { Glyph = AppIcon.Database };
-    private readonly ToolStripMenuItem _rebuild = new TintedMenuItem("重建索引") { Glyph = AppIcon.Refresh };
-    private readonly ToolStripMenuItem _settings = new TintedMenuItem("设置") { Glyph = AppIcon.Gear };
-    private readonly ToolStripMenuItem _exit = new TintedMenuItem("退出") { Glyph = AppIcon.None };
+    private readonly ToolStripMenuItem _showMain = new TintedMenuItem(L10n.T("显示主窗口", "Open DiskAtlas")) { Glyph = AppIcon.Open };
+    private readonly ToolStripMenuItem _toggleFloating = new TintedMenuItem(L10n.T("显示悬浮窗", "Show Quick search")) { Glyph = AppIcon.Target };
+    private readonly ToolStripMenuItem _togglePause = new TintedMenuItem(L10n.T("暂停索引", "Pause indexing")) { Glyph = AppIcon.Database };
+    private readonly ToolStripMenuItem _rebuild = new TintedMenuItem(L10n.T("重建索引", "Rebuild index")) { Glyph = AppIcon.Refresh };
+    private readonly ToolStripMenuItem _settings = new TintedMenuItem(L10n.T("设置", "Settings")) { Glyph = AppIcon.Gear };
+    private readonly ToolStripMenuItem _exit = new TintedMenuItem(L10n.T("退出", "Exit")) { Glyph = AppIcon.None };
     private readonly Icon _idleIcon;
     private readonly Icon _busyIcon;
     private bool _busyState;
@@ -56,13 +56,15 @@ public sealed class TrayIcon : IDisposable
 
     public void Refresh(bool paused, bool floatingVisible, bool busy, bool restricted, long totalNodes)
     {
-        _togglePause.Text = paused ? "恢复索引" : "暂停索引";
+        _togglePause.Text = paused ? L10n.T("恢复索引", "Resume indexing") : L10n.T("暂停索引", "Pause indexing");
         _togglePause.Enabled = !busy;
         _rebuild.Enabled = !busy;
-        _toggleFloating.Text = floatingVisible ? "隐藏悬浮窗" : "显示悬浮窗";
+        _toggleFloating.Text = floatingVisible ? L10n.T("隐藏悬浮窗", "Hide Quick search") : L10n.T("显示悬浮窗", "Show Quick search");
 
         // NotifyIcon setters cross into Shell_NotifyIcon; assign only when the value changes.
-        string text = $"DiskAtlas — {(busy ? "索引中…" : "就绪")} {totalNodes:N0} 项{(restricted ? "（受限模式）" : string.Empty)}";
+        string text = L10n.IsEnglish
+            ? $"DiskAtlas — {(busy ? "Indexing…" : "Ready")} · {totalNodes:N0} indexed{(restricted ? " (restricted)" : string.Empty)}"
+            : $"DiskAtlas — {(busy ? "索引中…" : "就绪")} {totalNodes:N0} 项{(restricted ? "（受限模式）" : string.Empty)}";
         if (!string.Equals(_icon.Text, text, StringComparison.Ordinal))
         {
             _icon.Text = text;
@@ -171,13 +173,13 @@ public sealed class PromptForm : DeskDialog
 
         var ok = new FluentButton
         {
-            Text = "确定",
+            Text = L10n.T("确定", "OK"),
             Tone = FluentButton.ButtonTone.Primary,
             DialogResult = DialogResult.OK,
         };
         var cancel = new FluentButton
         {
-            Text = "取消",
+            Text = L10n.T("取消", "Cancel"),
             DialogResult = DialogResult.Cancel,
         };
 
@@ -189,7 +191,7 @@ public sealed class PromptForm : DeskDialog
 
         var heading = new Label
         {
-            Parent = this, Text = "名称", Font = Theme.Current.FontSubtitle,
+            Parent = this, Text = L10n.T("名称", "Name"), Font = Theme.Current.FontSubtitle,
             ForeColor = Theme.Current.TextPrimary, AutoEllipsis = true
         };
         DialogStyle.Title(heading, AppIcon.Doc);
@@ -266,11 +268,11 @@ public sealed class ProgressWindow : DeskDialog
         _percent.TextAlign = ContentAlignment.MiddleRight;
         _percent.Text = "0%";
 
-        _cancel.Text = "取消索引";
+        _cancel.Text = L10n.T("取消索引", "Cancel indexing");
         _cancel.Tone = FluentButton.ButtonTone.Danger;
         _cancel.Click += (_, _) => CancelRequested?.Invoke();
 
-        _background.Text = "后台运行";
+        _background.Text = L10n.T("后台运行", "Run in background");
         _background.Tone = FluentButton.ButtonTone.Primary;
         _background.Click += (_, _) =>
         {
@@ -361,7 +363,7 @@ public sealed class ProgressWindow : DeskDialog
         }
 
         _bar.SetPercent(100, false);
-        _label.Text = "完成";
+        _label.Text = L10n.T("完成", "Done");
         Hide();
     }
 

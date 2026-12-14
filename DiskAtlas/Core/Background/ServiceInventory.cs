@@ -21,14 +21,14 @@ internal static class ServiceEdits
     {
         if (target is not (ServiceMode.Manual or ServiceMode.Automatic or ServiceMode.Disabled) ||
             target == selected.Mode || !selected.CanChange)
-            throw new InvalidOperationException("该项不能这样更改。");
+            throw new InvalidOperationException(L10n.T("该项不能这样更改。", "This change is not supported."));
         var live = settings.Read();
         if (!live.CanChange || live.Mode != selected.Mode || !SameService(selected, live))
-            throw new InvalidOperationException("服务配置或权限已变化，请刷新后重新确认。");
+            throw new InvalidOperationException(L10n.T("服务配置或权限已变化，请刷新后重新确认。", "Service settings or permissions changed. Refresh and confirm again."));
         settings.SetMode(target);
         var updated = settings.Read();
         if (updated.Mode != target || !SameService(selected, updated))
-            throw new InvalidOperationException("写入后未能确认结果，请刷新并在 Windows 服务中核对。");
+            throw new InvalidOperationException(L10n.T("写入后未能确认结果，请刷新并在 Windows 服务中核对。", "The change could not be verified. Refresh and check Windows Services."));
         return updated;
     }
 
@@ -81,11 +81,11 @@ internal static class ServiceInventory
                     string name = Text(current.Display);
                     string state = current.State switch
                     {
-                        1 => "已停止", 2 => "启动中", 3 => "停止中", 4 => "运行中",
-                        5 => "恢复中", 6 => "暂停中", 7 => "已暂停", _ => "未知"
+                        1 => L10n.T("已停止", "Stopped"), 2 => L10n.T("启动中", "Starting"), 3 => L10n.T("停止中", "Stopping"), 4 => L10n.T("运行中", "Running"),
+                        5 => L10n.T("恢复中", "Resuming"), 6 => L10n.T("暂停中", "Pausing"), 7 => L10n.T("已暂停", "Paused"), _ => L10n.T("未知", "Unknown")
                     };
                     var row = new BackgroundService(id, name, null, current.Pid, state, ServiceMode.Unknown,
-                        "无权读取详细配置，或服务已移除", "");
+                        L10n.T("无权读取详细配置，或服务已移除", "Access denied or service removed"), "");
                     using var handle = OpenServiceW(manager, id, QueryConfig);
                     if (!handle.IsInvalid)
                     {
@@ -118,7 +118,7 @@ internal static class ServiceInventory
             try
             {
                 if (!row.CanChange || row.Path == null || !TrustedLocation(row.Path))
-                    throw new InvalidOperationException("无法核对服务文件。");
+                    throw new InvalidOperationException(L10n.T("无法核对服务文件。", "Could not verify the service executable."));
                 _pin = File.Open(row.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
             }
             catch { _handle.Dispose(); throw; }
@@ -129,7 +129,7 @@ internal static class ServiceInventory
             int start = mode switch
             {
                 ServiceMode.Automatic => 2, ServiceMode.Manual => 3, ServiceMode.Disabled => 4,
-                _ => throw new InvalidOperationException("无效的启动方式。")
+                _ => throw new InvalidOperationException(L10n.T("无效的启动方式。", "Invalid startup type."))
             };
             if (!ChangeServiceConfigW(_handle, -1, start, -1, 0, 0, 0, 0, 0, 0, 0))
                 throw new Win32Exception();
@@ -163,21 +163,21 @@ internal static class ServiceInventory
             };
             var item = row with { Path = path, Mode = mode };
             BackgroundService ReadOnly(string reason) => item with { Protection = reason, Fingerprint = "" };
-            if (config.Type != OwnProcess || config.Error > 1) return ReadOnly("系统或共享服务，不能在此更改");
-            if (linked) return ReadOnly("存在服务依赖或启动组，不能在此更改");
-            if (mode == ServiceMode.Delayed) return ReadOnly("已设置延迟启动，请保留该启动条件");
-            if (mode == ServiceMode.Unknown || delayed != 0) return ReadOnly("未能核实完整的启动条件");
-            if (!Helpers.ContainsKey(row.Id)) return ReadOnly("不属于已核验的第三方辅助服务");
-            if (Info(8) != 0 || Info(12) != 0) return ReadOnly("服务有触发条件或保护限制，或无法核实");
-            if (path == null) return ReadOnly("未能确认服务程序路径");
+            if (config.Type != OwnProcess || config.Error > 1) return ReadOnly(L10n.T("系统或共享服务，不能在此更改", "System and shared services cannot be edited here"));
+            if (linked) return ReadOnly(L10n.T("存在服务依赖或启动组，不能在此更改", "This service has dependencies or belongs to a startup group"));
+            if (mode == ServiceMode.Delayed) return ReadOnly(L10n.T("已设置延迟启动，请保留该启动条件", "This service uses delayed startup"));
+            if (mode == ServiceMode.Unknown || delayed != 0) return ReadOnly(L10n.T("未能核实完整的启动条件", "The startup conditions could not be verified"));
+            if (!Helpers.ContainsKey(row.Id)) return ReadOnly(L10n.T("不属于已核验的第三方辅助服务", "Not a verified third-party helper"));
+            if (Info(8) != 0 || Info(12) != 0) return ReadOnly(L10n.T("服务有触发条件或保护限制，或无法核实", "Service triggers or protection settings are present or could not be verified"));
+            if (path == null) return ReadOnly(L10n.T("未能确认服务程序路径", "Could not verify the service path"));
 
             using var check = manager == null ? null : OpenServiceW(manager, row.Id, ListDependents | ChangeConfig);
             if (check?.IsInvalid == true)
-                return ReadOnly("当前账户没有更改此服务的权限");
+                return ReadOnly(L10n.T("当前账户没有更改此服务的权限", "Your account cannot change this service"));
             if (!EnumDependentServicesW(check ?? handle, 3, 0, 0, out _, out int n) || n != 0)
-                return ReadOnly("存在依赖项，或依赖关系无法确认");
+                return ReadOnly(L10n.T("存在依赖项，或依赖关系无法确认", "Dependencies exist or could not be checked"));
             if (!TrustedHelper(row.Id, path, out var hash))
-                return ReadOnly("未能核实本机策略、路径或签名");
+                return ReadOnly(L10n.T("未能核实本机策略、路径或签名", "Could not verify local policy, path or signature"));
             var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
                 $"{row.Id}\0{binary}\0{account}\0{config.Type}\0{config.Error}\0{hash}")));
             return item with { Protection = "", Fingerprint = fingerprint };

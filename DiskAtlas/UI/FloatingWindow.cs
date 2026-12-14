@@ -442,7 +442,7 @@ public sealed class FloatingBall : Form
         {
             _hover = true;
             _scaleAnim.Play(_scaleAmount, 1, 120, v => { _scaleAmount = v; Invalidate(); });
-            _tip.SetToolTip(this, "单击：快捷检索　双击：打开主窗口　右键：更多");
+            _tip.SetToolTip(this, L10n.T("单击：快捷检索　双击：打开主窗口　右键：更多", "Click to search · Double-click for the main window · Right-click for more"));
             UpdateRegion();
             Invalidate();
         };
@@ -640,21 +640,21 @@ public sealed class FloatingBall : Form
     {
         var menu = ThemedMenus.Apply(new ContextMenuStrip());
 
-        menu.Items.Add(Item("快捷检索面板", AppIcon.Search, () => TogglePanel()));
-        menu.Items.Add(Item("打开主窗口", AppIcon.Open, () => _shell.ShowMain()));
-        menu.Items.Add(Item("打开数据目录", AppIcon.Folder, () => _shell.OpenDataDirectory()));
+        menu.Items.Add(Item(L10n.T("快捷检索面板", "Quick search"), AppIcon.Search, () => TogglePanel()));
+        menu.Items.Add(Item(L10n.T("打开主窗口", "Open main window"), AppIcon.Open, () => _shell.ShowMain()));
+        menu.Items.Add(Item(L10n.T("打开数据目录", "Open data folder"), AppIcon.Folder, () => _shell.OpenDataDirectory()));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item("暂停 / 恢复索引", AppIcon.Database, () => _shell.TogglePause()));
-        menu.Items.Add(Item("后台重建索引", AppIcon.Refresh, () => _shell.Rebuild()));
+        menu.Items.Add(Item(L10n.T("暂停 / 恢复索引", "Pause / resume indexing"), AppIcon.Database, () => _shell.TogglePause()));
+        menu.Items.Add(Item(L10n.T("后台重建索引", "Rebuild index in background"), AppIcon.Refresh, () => _shell.Rebuild()));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item("系统设置", AppIcon.Gear, () =>
+        menu.Items.Add(Item(L10n.T("系统设置", "Settings"), AppIcon.Gear, () =>
         {
             _shell.ShowMain();
             _shell.Main?.ShowPage("settings");
         }));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item("隐藏悬浮球", AppIcon.Target, () => _shell.ToggleFloating()));
-        menu.Items.Add(Item("退出 DiskAtlas", AppIcon.None, () => _shell.RaiseExit()));
+        menu.Items.Add(Item(L10n.T("隐藏悬浮球", "Hide floating button"), AppIcon.Target, () => _shell.ToggleFloating()));
+        menu.Items.Add(Item(L10n.T("退出 DiskAtlas", "Exit DiskAtlas"), AppIcon.None, () => _shell.RaiseExit()));
 
         ContextMenuStrip = menu;
     }
@@ -944,7 +944,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
     private int _bottomHeight = BaseBottomHeight;
     private int _edgeGrip = BaseEdgeGrip;
     private long _lastElapsedMs;
-    private string _statusText = "就绪";
+    private string _statusText = L10n.T("就绪", "Ready");
 
     // No WS_THICKFRAME, so a non-client hit starts a manual SetCapture resize loop.
     private bool _manualResize;
@@ -978,9 +978,9 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
                 RunSearch(_searchBox.TextValue);
                 return;
             }
-            _list.SetPlaceholder("准备搜索", "按 Enter 立即搜索");
-            SetStatus("输入完成后自动搜索");
-            _detail.SetHint("按 Esc 收起");
+            _list.SetPlaceholder(L10n.T("准备搜索", "Ready to search"), L10n.T("按 Enter 立即搜索", "Press Enter to search now"));
+            SetStatus(L10n.T("输入完成后自动搜索", "Search starts when you stop typing"));
+            _detail.SetHint(L10n.T("按 Esc 收起", "Esc to hide"));
             _debounceTimer.Start();
         };
         _searchBox.SearchKeyDown += OnSearchKeyDown;
@@ -990,8 +990,8 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
             {
                 CancelSearch();
                 ClearResults();
-                SetStatus("就绪");
-                _detail.SetHint("悬停或选中一行查看完整路径");
+                SetStatus(L10n.T("就绪", "Ready"));
+                _detail.SetHint(L10n.T("悬停或选中一行查看完整路径", "Hover over or select a row to see its full path"));
             }
         };
 
@@ -1019,18 +1019,18 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         _list.BuildMenu = () => RowMenu.Menu;
         _list.PreviewShell = _shell;
 
-        _openMainBtn.Text = "在主窗口打开";
+        _openMainBtn.Text = L10n.T("在主窗口打开", "Open in app");
         _openMainBtn.Tone = FluentButton.ButtonTone.Primary;
         DialogStyle.Command(_openMainBtn);
         _openMainBtn.AutoFit = false;
         _openMainBtn.Click += (_, _) =>
         {
             Hide();
-            _shell.ShowSearch("快捷检索", _searchBox.TextValue);
+            _shell.ShowSearch(L10n.T("快捷检索", "Quick search"), _searchBox.TextValue);
         };
         _bottomBar.Controls.Add(_openMainBtn);
 
-        _detail.SetHint("悬停或选中一行查看完整路径");
+        _detail.SetHint(L10n.T("悬停或选中一行查看完整路径", "Hover over or select a row to see its full path"));
 
     // Manual layout instead of Dock: fixed four sections, and the 6*S edge band must stay free for the resize grip.
         Controls.Add(_list);
@@ -1375,12 +1375,12 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
     private void RefreshStatus()
     {
         SetStatus(_hits.Count == 0
-            ? "没有匹配项 · 换个关键词，或用 ext: / size: / date: 精确描述"
-            : $"{_hits.Count} 项 · {_lastElapsedMs} ms · 双击打开 · 右键更多");
+            ? L10n.T("没有匹配项 · 换个关键词，或用 ext: / size: / date: 精确描述", "No matches · Try another keyword or use ext:, size: or date:")
+            : (L10n.IsEnglish ? $"{_hits.Count} items · {_lastElapsedMs} ms · Double-click to open" : $"{_hits.Count} 项 · {_lastElapsedMs} ms · 双击打开 · 右键更多"));
 
         _detail.SetHint(_hits.Count == 0
-            ? "没有匹配项 · 换个关键词试试"
-            : "悬停或选中一行查看完整路径");
+            ? L10n.T("没有匹配项 · 换个关键词试试", "No matches · Try another keyword")
+            : L10n.T("悬停或选中一行查看完整路径", "Hover over or select a row to see its full path"));
         _detail.SetHit(_list.HoveredHit ?? _list.SelectedHit);
     }
 
@@ -1536,10 +1536,10 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
             _waitingForIndex = true;
             _recent = null;
             ClearResults();
-            string title = index.Ready ? "索引中还没有文件" : "索引尚未就绪";
-            _list.SetPlaceholder(title, "索引可用后会自动显示结果");
+            string title = index.Ready ? L10n.T("索引中还没有文件", "No files indexed yet") : L10n.T("索引尚未就绪", "Index not ready");
+            _list.SetPlaceholder(title, L10n.T("索引可用后会自动显示结果", "Results will appear when the index is ready"));
             SetStatus(title);
-            _detail.SetHint("按 Esc 收起");
+            _detail.SetHint(L10n.T("按 Esc 收起", "Esc to hide"));
             return;
         }
 
@@ -1548,11 +1548,11 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         if (!refreshing)
         {
             ClearResults();
-            _list.SetPlaceholder("正在检索…", "输入新关键词可替换这次搜索");
-            SetStatus("正在检索…");
-            _detail.SetHint("按 Esc 收起并停止搜索");
+            _list.SetPlaceholder(L10n.T("正在检索…", "Searching…"), L10n.T("输入新关键词可替换这次搜索", "Type a new keyword to replace this search"));
+            SetStatus(L10n.T("正在检索…", "Searching…"));
+            _detail.SetHint(L10n.T("按 Esc 收起并停止搜索", "Esc to hide and stop searching"));
         }
-        else SetStatus("正在更新最近文件…");
+        else SetStatus(L10n.T("正在更新最近文件…", "Updating recent files…"));
 
         var request = _searchCts = new CancellationTokenSource();
         var token = request.Token;
@@ -1601,9 +1601,9 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
                     if (hits is null)
                     {
                         ClearResults();
-                        _list.SetPlaceholder("搜索未完成", error ?? "请稍后重试");
-                        SetStatus("搜索异常：" + error);
-                        _detail.SetHint("请稍后重试");
+                        _list.SetPlaceholder(L10n.T("搜索未完成", "Search incomplete"), error ?? L10n.T("请稍后重试", "Try again shortly"));
+                        SetStatus(L10n.T("搜索异常：", "Search error: ") + error);
+                        _detail.SetHint(L10n.T("请稍后重试", "Try again shortly"));
                         return;
                     }
                     if (latest) _recent = (index, hits);
@@ -1909,7 +1909,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
 public sealed class FloatingDetailStrip : Control
 {
     private SearchHit? _hit;
-    private string _hint = "悬停或选中一行查看完整路径";
+    private string _hint = L10n.T("悬停或选中一行查看完整路径", "Hover over or select a row to see its full path");
 
     public FloatingDetailStrip()
     {
@@ -2648,10 +2648,10 @@ public sealed class FloatingResultList : Control, IWheelScrollTarget
             new Rectangle(Width / 2 - iconSize / 2, Math.Max(0, Height / 2 - Px(48)), iconSize, iconSize),
             theme.TextMuted, 1.6f);
 
-        TextRenderer.DrawText(g, _placeholder?.Title ?? "没有匹配项", theme.FontBodyMedium,
+        TextRenderer.DrawText(g, _placeholder?.Title ?? L10n.T("没有匹配项", "No matches"), theme.FontBodyMedium,
             new Rectangle(0, Height / 2 - Px(12), Width, Px(24)), theme.TextSecondary,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-        TextRenderer.DrawText(g, _placeholder?.Hint ?? "换个关键词，或用 ext: / size: / date: 精确描述", theme.FontCaption,
+        TextRenderer.DrawText(g, _placeholder?.Hint ?? L10n.T("换个关键词，或用 ext: / size: / date: 精确描述", "Try another keyword or use ext:, size: or date:"), theme.FontCaption,
             new Rectangle(0, Height / 2 + Px(14), Width, Px(22)), theme.TextMuted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
             TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);

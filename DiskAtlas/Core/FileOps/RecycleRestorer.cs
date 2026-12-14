@@ -136,14 +136,15 @@ public static class RecycleRestorer
 
         if (string.IsNullOrWhiteSpace(manifestPath) || !File.Exists(manifestPath))
         {
-            result.Failed.Add((manifestPath ?? string.Empty, "清单文件不存在"));
+            result.Failed.Add((manifestPath ?? string.Empty, L10n.T("清单文件不存在", "The manifest file is missing.")));
             return result;
         }
 
         var paths = ReadManifestPaths(manifestPath);
         if (paths.Count == 0)
         {
-            result.Failed.Add((manifestPath, "清单里没有可还原的项目（可能不是 DiskAtlas 删除清单）"));
+            result.Failed.Add((manifestPath, L10n.T("清单里没有可还原的项目（可能不是 DiskAtlas 删除清单）",
+                "No restorable items found. This may not be a DiskAtlas deletion manifest.")));
             return result;
         }
 
@@ -155,7 +156,7 @@ public static class RecycleRestorer
         }
         catch (Exception ex)
         {
-            result.Failed.Add((manifestPath, "枚举回收站失败：" + ex.Message));
+            result.Failed.Add((manifestPath, L10n.T("枚举回收站失败：", "Could not list Recycle Bin items: ") + ex.Message));
             return result;
         }
 
@@ -185,26 +186,28 @@ public static class RecycleRestorer
 
             if (original.Length < 3 || original[1] != ':')
             {
-                result.Failed.Add((original, "不是本机绝对路径，无法自动还原"));
+                result.Failed.Add((original, L10n.T("不是本机绝对路径，无法自动还原", "Automatic restore requires an absolute local path.")));
                 continue;
             }
 
             if (File.Exists(original) || Directory.Exists(original))
             {
-                result.Skipped.Add((original, "目标位置已存在（可能已还原过），未覆盖"));
+                result.Skipped.Add((original, L10n.T("目标位置已存在（可能已还原过），未覆盖",
+                    "The destination already exists. Nothing was overwritten.")));
                 continue;
             }
 
             if (!byPath.TryGetValue(original, out var candidates) || candidates.Count == 0)
             {
-                result.Skipped.Add((original, "回收站里找不到该文件的记录（可能已被清空、属于其它用户）"));
+                result.Skipped.Add((original, L10n.T("回收站里找不到该文件的记录（可能已被清空、属于其它用户）",
+                    "No matching Recycle Bin entry. The bin may have been emptied or the file may belong to another user.")));
                 continue;
             }
 
             var chosen = ChooseCandidate(candidates, manifestTime);
             if (chosen is null)
             {
-                result.Failed.Add((original, "回收站记录无法解析"));
+                result.Failed.Add((original, L10n.T("回收站记录无法解析", "Could not read the Recycle Bin record.")));
                 continue;
             }
 
@@ -213,14 +216,17 @@ public static class RecycleRestorer
                 (chosen.DeletedAtUtc - manifestTime.Value.ToUniversalTime()).Duration() > MatchWindow)
             {
                 result.Skipped.Add((original,
-                    $"回收站里同名文件的删除时间（{chosen.DeletedAtUtc.ToLocalTime():MM-dd HH:mm}）" +
+                    L10n.IsEnglish
+                        ? $"Skipped: the Recycle Bin time ({chosen.DeletedAtUtc.ToLocalTime():MM-dd HH:mm}) differs from the manifest by over {MatchWindow.TotalHours:0} hours. This may be a different file."
+                        : $"回收站里同名文件的删除时间（{chosen.DeletedAtUtc.ToLocalTime():MM-dd HH:mm}）" +
                     $"与清单时间相差超过 {MatchWindow.TotalHours:0} 小时，可能不是同一次删除，保守跳过"));
                 continue;
             }
 
             if (!File.Exists(chosen.RFilePath) && !Directory.Exists(chosen.RFilePath))
             {
-                result.Failed.Add((original, "回收站数据文件（$R）已丢失，无法还原"));
+                result.Failed.Add((original, L10n.T("回收站数据文件（$R）已丢失，无法还原",
+                    "The Recycle Bin data file ($R) is missing. Restore is unavailable.")));
                 continue;
             }
 
@@ -255,7 +261,7 @@ public static class RecycleRestorer
             }
             catch (Exception ex)
             {
-                result.Failed.Add((original, "还原失败：" + ex.Message));
+                result.Failed.Add((original, L10n.T("还原失败：", "Restore failed: ") + ex.Message));
             }
         }
 

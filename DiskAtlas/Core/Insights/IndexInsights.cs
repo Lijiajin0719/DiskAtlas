@@ -238,21 +238,21 @@ public static class IndexInsights
     {
         if (report.SampledNodes == 0)
         {
-            return "索引还没有可抽样的节点，先完成一次建立索引。";
+            return L10n.T("索引还没有可抽样的节点，先完成一次建立索引。", "Build the index before running a sample check.");
         }
 
         double drift = report.DriftRatio * 100;
         string level = drift switch
         {
-            < 1 => "索引与磁盘高度一致",
-            < 3 => "索引基本可信，有少量过期项",
-            < 10 => "索引已明显漂移，建议重建",
-            _ => "索引严重过期，请立即重建",
+            < 1 => L10n.T("索引与磁盘高度一致", "Index closely matches disk"),
+            < 3 => L10n.T("索引基本可信，有少量过期项", "Index mostly up to date, with a few stale entries"),
+            < 10 => L10n.T("索引已明显漂移，建议重建", "Index drift detected. Consider rebuilding"),
+            _ => L10n.T("索引严重过期，请立即重建", "Index severely outdated. Rebuild now"),
         };
 
-        return $"{level}：抽样 {report.SampledNodes:N0} 项，{report.MissingOnDisk} 项已不在磁盘上" +
-               $"（偏差 {drift:0.0}%）；抽查 {report.SampledDirectories} 个目录，" +
-               $"发现 {report.UnindexedFiles} 个文件未入索引。";
+        return (L10n.IsEnglish ? $"{level}: {report.SampledNodes:N0} items sampled, {report.MissingOnDisk} missing from disk" : $"{level}：抽样 {report.SampledNodes:N0} 项，{report.MissingOnDisk} 项已不在磁盘上") +
+               (L10n.IsEnglish ? $" ({drift:0.0}% mismatch). {report.SampledDirectories} folders checked, " : $"（偏差 {drift:0.0}%）；抽查 {report.SampledDirectories} 个目录，") +
+               (L10n.IsEnglish ? $"{report.UnindexedFiles} files missing from the index." : $"发现 {report.UnindexedFiles} 个文件未入索引。");
     }
 
 
@@ -427,12 +427,12 @@ public static class IndexInsights
 
     public static (string Label, bool Warning) DescribeCoverage(CoverageEntry entry) => entry.State switch
     {
-        CoverageState.Indexed => ($"已索引 · {entry.ObjectEstimate:N0} 项", false),
-        CoverageState.ExcludedByRule => ($"被规则排除 · 索引内 {entry.ObjectEstimate:N0} 项", true),
-        CoverageState.PermissionDenied => ("权限不足，未索引", true),
-        CoverageState.ReadError => ("目录不可访问", true),
-        CoverageState.NotScanned => ("尚未扫描（不在索引中）", true),
-        CoverageState.UnsupportedFileSystem => ("文件系统不支持", true),
-        _ => ("未知", true),
+        CoverageState.Indexed => ((L10n.IsEnglish ? $"Indexed · {entry.ObjectEstimate:N0} items" : $"已索引 · {entry.ObjectEstimate:N0} 项"), false),
+        CoverageState.ExcludedByRule => ((L10n.IsEnglish ? $"Excluded by rule · {entry.ObjectEstimate:N0} indexed items" : $"被规则排除 · 索引内 {entry.ObjectEstimate:N0} 项"), true),
+        CoverageState.PermissionDenied => (L10n.T("权限不足，未索引", "Not indexed: permission denied"), true),
+        CoverageState.ReadError => (L10n.T("目录不可访问", "Folder inaccessible"), true),
+        CoverageState.NotScanned => (L10n.T("尚未扫描（不在索引中）", "Not scanned yet"), true),
+        CoverageState.UnsupportedFileSystem => (L10n.T("文件系统不支持", "Unsupported file system"), true),
+        _ => (L10n.T("未知", "Unknown"), true),
     };
 }

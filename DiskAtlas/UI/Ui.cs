@@ -732,22 +732,22 @@ public static class Ui
     {
         var flags = node.Flags;
         var parts = new List<string>(8);
-        if (node.IsDirectory) parts.Add("目录");
-        if ((flags & NodeFlags.IsSymlink) != 0) parts.Add("联接/符号链接");
-        if ((flags & NodeFlags.IsSystem) != 0) parts.Add("系统");
-        if ((flags & NodeFlags.IsHidden) != 0) parts.Add("隐藏");
-        if ((flags & NodeFlags.IsCompressed) != 0) parts.Add("压缩");
+        if (node.IsDirectory) parts.Add(L10n.T("目录", "Directory"));
+        if ((flags & NodeFlags.IsSymlink) != 0) parts.Add(L10n.T("联接/符号链接", "Junction / symbolic link"));
+        if ((flags & NodeFlags.IsSystem) != 0) parts.Add(L10n.T("系统", "System"));
+        if ((flags & NodeFlags.IsHidden) != 0) parts.Add(L10n.T("隐藏", "Hidden"));
+        if ((flags & NodeFlags.IsCompressed) != 0) parts.Add(L10n.T("压缩", "Compressed"));
 
         // Offline and cloud recall are distinct flags; sparse entries are not reported as offline.
-        if ((flags & NodeFlags.IsOffline) != 0) parts.Add("离线（内容不在本机）");
-        if (node.IsCloudPlaceholder) parts.Add("云占位（仅联机保留）");
-        if (node.IsSparse) parts.Add("稀疏");
-        if (node.IsEncrypted) parts.Add("加密（EFS）");
-        if (node.IsNotContentIndexed) parts.Add("不索引内容");
+        if ((flags & NodeFlags.IsOffline) != 0) parts.Add(L10n.T("离线（内容不在本机）", "Offline"));
+        if (node.IsCloudPlaceholder) parts.Add(L10n.T("云占位（仅联机保留）", "Cloud placeholder"));
+        if (node.IsSparse) parts.Add(L10n.T("稀疏", "Sparse"));
+        if (node.IsEncrypted) parts.Add(L10n.T("加密（EFS）", "Encrypted (EFS)"));
+        if (node.IsNotContentIndexed) parts.Add(L10n.T("不索引内容", "Content indexing disabled"));
 
-        if (!node.SizeIsKnown && !node.IsDirectory) parts.Add("大小待补充");
+        if (!node.SizeIsKnown && !node.IsDirectory) parts.Add(L10n.T("大小待补充", "Size unknown"));
 
-        return parts.Count == 0 ? "普通文件" : string.Join("、", parts);
+        return parts.Count == 0 ? L10n.T("普通文件", "Regular file") : string.Join(L10n.T("、", ", "), parts);
     }
 
     public static void StyleGrid(DataGridView grid, Theme theme, params DataGridViewColumn[] columns)
@@ -920,7 +920,7 @@ public static class Ui
             }
             else if (column.Name == "type")
             {
-                int sample = TextMetrics.Measure("文本文档", theme.FontBody, noPadding: false).Width + P(26);
+                int sample = TextMetrics.Measure(L10n.T("文本文档", "Text document"), theme.FontBody, noPadding: false).Width + P(26);
                 minimum = Math.Max(minimum, sample);
             }
             else if (column.Name is "ext" or "drive")
@@ -1143,7 +1143,7 @@ public static class Ui
             }
             catch (Exception ex)
             {
-                message = "失败：" + ex.Message;
+                message = L10n.T("失败：", "Failed: ") + ex.Message;
             }
 
             void Back()
@@ -1222,14 +1222,14 @@ public static class Ui
     }
 
     public static void ShowError(IWin32Window? owner, string message) =>
-        ShowAlert(owner, "操作未完成", message, DialogIcon.Error);
+        ShowAlert(owner, L10n.T("操作未完成", "Operation failed"), message, DialogIcon.Error);
 
     public static void ShowInfo(IWin32Window? owner, string message) =>
-        ShowAlert(owner, "提示", message, DialogIcon.Info);
+        ShowAlert(owner, L10n.T("提示", "Notice"), message, DialogIcon.Info);
 
     private static void ShowAlert(IWin32Window? owner, string title, string message, DialogIcon icon)
     {
-        using var dialog = new ModernModalDialog(title, message, icon, "知道了", null);
+        using var dialog = new ModernModalDialog(title, message, icon, L10n.T("知道了", "OK"), null);
         PresentAlert(dialog, owner);
     }
 
@@ -1255,13 +1255,13 @@ public static class Ui
 
     internal static (string Label, DialogResult Result)[] AlertChoices(MessageBoxButtons buttons) => buttons switch
     {
-        MessageBoxButtons.OK => [("知道了", DialogResult.OK)],
-        MessageBoxButtons.OKCancel => [("确认", DialogResult.OK), ("取消", DialogResult.Cancel)],
-        MessageBoxButtons.YesNo => [("确认", DialogResult.Yes), ("取消", DialogResult.No)],
-        MessageBoxButtons.YesNoCancel => [("是", DialogResult.Yes), ("否", DialogResult.No), ("取消", DialogResult.Cancel)],
-        MessageBoxButtons.RetryCancel => [("重试", DialogResult.Retry), ("取消", DialogResult.Cancel)],
-        MessageBoxButtons.AbortRetryIgnore => [("中止", DialogResult.Abort), ("重试", DialogResult.Retry), ("忽略", DialogResult.Ignore)],
-        MessageBoxButtons.CancelTryContinue => [("取消", DialogResult.Cancel), ("重试", DialogResult.TryAgain), ("继续", DialogResult.Continue)],
+        MessageBoxButtons.OK => [(L10n.T("知道了", "OK"), DialogResult.OK)],
+        MessageBoxButtons.OKCancel => [(L10n.T("确认", "Confirm"), DialogResult.OK), (L10n.T("取消", "Cancel"), DialogResult.Cancel)],
+        MessageBoxButtons.YesNo => [(L10n.T("确认", "Confirm"), DialogResult.Yes), (L10n.T("取消", "Cancel"), DialogResult.No)],
+        MessageBoxButtons.YesNoCancel => [(L10n.T("是", "Yes"), DialogResult.Yes), (L10n.T("否", "No"), DialogResult.No), (L10n.T("取消", "Cancel"), DialogResult.Cancel)],
+        MessageBoxButtons.RetryCancel => [(L10n.T("重试", "Retry"), DialogResult.Retry), (L10n.T("取消", "Cancel"), DialogResult.Cancel)],
+        MessageBoxButtons.AbortRetryIgnore => [(L10n.T("中止", "Abort"), DialogResult.Abort), (L10n.T("重试", "Retry"), DialogResult.Retry), (L10n.T("忽略", "Ignore"), DialogResult.Ignore)],
+        MessageBoxButtons.CancelTryContinue => [(L10n.T("取消", "Cancel"), DialogResult.Cancel), (L10n.T("重试", "Retry"), DialogResult.TryAgain), (L10n.T("继续", "Continue"), DialogResult.Continue)],
         _ => throw new ArgumentOutOfRangeException(nameof(buttons)),
     };
 }

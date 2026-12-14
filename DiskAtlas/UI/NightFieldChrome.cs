@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+
 namespace DiskAtlas.UI;
 
 // Shared visual geometry only: keyboard selection, Edit HWND, UIA and IME stay native.
@@ -132,7 +133,7 @@ internal sealed class NightSelectionPopup : Form,IMessageFilter
     internal AccessibleObject ListAccessibility=>_list.AccessibilityObject;
     internal NightSelectionPopup(ThemedComboBox field){
         _field=field;FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;ShowInTaskbar=false;AutoScaleMode=AutoScaleMode.None;
-        MaximizeBox=MinimizeBox=false;DoubleBuffered=true;AccessibleRole=AccessibleRole.List;AccessibleName="下拉选项";
+        MaximizeBox=MinimizeBox=false;DoubleBuffered=true;AccessibleRole=AccessibleRole.List;AccessibleName=L10n.T("下拉选项", "Drop-down options");
         _list.Dock=DockStyle.Fill;Controls.Add(_list);
         _list.Field=field;
         _list.MouseMove+=(_,e)=>{int n=_list.IndexFromPoint(e.Location);if(n>=0&&n!=Highlight)_list.SelectedIndex=n;};
@@ -157,7 +158,7 @@ internal sealed class NightSelectionPopup : Form,IMessageFilter
         var t=Theme.Current;_list.BeginUpdate();try{
             _list.Items.Clear();foreach(object item in _field.Items)_list.Items.Add(_field.GetItemText(item)??"");
             _list.BackColor=BackColor=NightFieldChrome.PopupFace(t);_list.ForeColor=t.TextPrimary;
-            AccessibleName=(_field.AccessibleName??"选项")+"下拉列表";_list.AccessibleName=AccessibleName;
+            AccessibleName=(_field.AccessibleName??L10n.T("选项", "Options"))+L10n.T("下拉列表", " drop-down list");_list.AccessibleName=AccessibleName;
             _list.Font=_field.Font;
             _list.ItemHeight=Math.Max(_field.ItemHeight,NightCommandChrome.RowHeight(D(DialogStyle.ButtonHeight),D(10),t));
             _list.SelectedIndex=_field.SelectedIndex;

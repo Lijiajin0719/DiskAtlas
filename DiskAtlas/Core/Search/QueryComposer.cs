@@ -21,16 +21,16 @@ internal static class QueryComposer
         expression = "";
         text = text.Trim();
         recipe = recipe.Trim();
-        feedback = "输入文件名或条件，也可以先选一个模板。";
+        feedback = L10n.T("输入文件名或条件，也可以先选一个模板。", "Enter a name or filter, or choose a template.");
         if (text.Length + recipe.Length == 0) return false;
         if (text.Length + recipe.Length > 1024 || text.Any(char.IsControl) || recipe.Any(char.IsControl))
         {
-            feedback = "请使用一行，查询总长不超过 1,024 个字符。";
+            feedback = L10n.T("请使用一行，查询总长不超过 1,024 个字符。", "Use one line with no more than 1,024 characters.");
             return false;
         }
         if (text.Count(c => c == '"') % 2 != 0 || recipe.Count(c => c == '"') % 2 != 0)
         {
-            feedback = "请补全双引号。";
+            feedback = L10n.T("请补全双引号。", "Close the double quotation marks.");
             return false;
         }
 
@@ -38,7 +38,7 @@ internal static class QueryComposer
         {
             if (Operation.IsMatch(text) || Operation.IsMatch(recipe))
             {
-                feedback = "这里只能生成检索条件，不支持删除或移动指令。";
+                feedback = L10n.T("这里只能生成检索条件，不支持删除或移动指令。", "Only search queries are allowed. Delete and move commands are not supported.");
                 return false;
             }
             string value = Prepare(text, recipe.Length == 0);
@@ -54,7 +54,7 @@ internal static class QueryComposer
             var parsed = QueryParser.Parse(output);
             if (parsed.HasOperation || Operation.IsMatch(output))
             {
-                feedback = "这里只能生成检索条件，不支持删除或移动指令。";
+                feedback = L10n.T("这里只能生成检索条件，不支持删除或移动指令。", "Only search queries are allowed. Delete and move commands are not supported.");
                 return false;
             }
             if (parsed.Errors.Count != 0)
@@ -64,12 +64,12 @@ internal static class QueryComposer
             }
             if (parsed.IsEmpty) return false;
             expression = output;
-            feedback = "复制指令，或直接应用到文件检索。";
+            feedback = L10n.T("复制指令，或直接应用到文件检索。", "Copy the query or run it in File search.");
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or RegexMatchTimeoutException or OverflowException)
         {
-            feedback = "暂时无法理解，请简化条件或直接输入查询语法。";
+            feedback = L10n.T("暂时无法理解，请简化条件或直接输入查询语法。", "Try simpler conditions or enter the query syntax directly.");
             return false;
         }
     }

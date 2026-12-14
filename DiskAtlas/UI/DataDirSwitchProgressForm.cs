@@ -22,7 +22,7 @@ internal sealed class DataDirSwitchProgressForm : DeskDialog
 
         var heading = new Label
         {
-            Text = "请等待迁移完成",
+            Text = L10n.T("请等待迁移完成", "Moving data. Please wait…"),
             Font = theme.FontSubtitle,
             ForeColor = theme.TextPrimary,
             AutoSize = false,

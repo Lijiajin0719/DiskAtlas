@@ -104,7 +104,7 @@ public sealed class HotkeyCaptureBox : Control
             e.SuppressKeyPress = true;
             e.Handled = true;
             _pendingModifiers = "Win+…";
-            InvalidInput?.Invoke("不支持 Win 键组合（会与系统快捷键冲突），请改用 Ctrl / Alt / Shift");
+            InvalidInput?.Invoke(L10n.T("不支持 Win 键组合（会与系统快捷键冲突），请改用 Ctrl / Alt / Shift", "Windows key combinations are reserved. Use Ctrl, Alt, or Shift instead."));
             Invalidate();
             return;
         }
@@ -229,7 +229,7 @@ public sealed class HotkeyCaptureBox : Control
             Theme.DrawRoundedRectangle(g, border, box, radius);
         }
 
-        string text = _value.Length > 0 ? _value : (_focused ? "请按组合键…" : "点击后按组合键设置");
+        string text = _value.Length > 0 ? _value : (_focused ? L10n.T("请按组合键…", "Press a shortcut…") : L10n.T("点击后按组合键设置", "Click to set a shortcut"));
         if (_pendingModifiers.Length > 0 && _focused)
         {
             text = _pendingModifiers;

@@ -7,13 +7,13 @@ internal static class RowColoring
 {
     public static string Label(int tone) => ((RowTone)Math.Clamp(tone, 0, (int)RowTone.DefCount - 1)) switch
     {
-        RowTone.Primary => "主色（蓝）",
-        RowTone.Success => "绿色",
-        RowTone.Warning => "琥珀",
-        RowTone.Danger => "红色",
-        RowTone.Purple => "紫",
-        RowTone.Cyan => "青",
-        _ => "琥珀",
+        RowTone.Primary => L10n.T("主色（蓝）", "Primary (blue)"),
+        RowTone.Success => L10n.T("绿色", "Green"),
+        RowTone.Warning => L10n.T("琥珀", "Amber"),
+        RowTone.Danger => L10n.T("红色", "Red"),
+        RowTone.Purple => L10n.T("紫", "Purple"),
+        RowTone.Cyan => L10n.T("青", "Cyan"),
+        _ => L10n.T("琥珀", "Amber"),
     };
 
     /// <summary>Tint plus a darker selected tint, so a selected row stays legible.</summary>
@@ -53,7 +53,7 @@ internal sealed class ColorRuleDialog : DeskDialog
     {
         _shell = shell;
         _theme = shell.Theme;
-        Text = "结果行着色规则";
+        Text = L10n.T("结果行着色规则", "Result row colors");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -72,7 +72,7 @@ internal sealed class ColorRuleDialog : DeskDialog
         var title = new Label
         {
             Parent = this,
-            Text = "按条件突出显示",
+            Text = L10n.T("按条件突出显示", "Highlight matching rows"),
             Font = _theme.FontSubtitle,
             ForeColor = _theme.TextPrimary,
             BackColor = _theme.Surface,
@@ -82,7 +82,7 @@ internal sealed class ColorRuleDialog : DeskDialog
         var hint = new Label
         {
             Parent = this,
-            Text = "条件和文件检索使用相同的写法，例如 size:>1GB。多条规则匹配时，按列表顺序使用第一条。",
+            Text = L10n.T("条件和文件检索使用相同的写法，例如 size:>1GB。多条规则匹配时，按列表顺序使用第一条。", "Conditions use the same syntax as search. For example: size:>1GB. The first matching rule wins."),
             Font = _theme.FontCaption,
             ForeColor = _theme.TextSecondary,
             BackColor = _theme.Surface,
@@ -91,13 +91,13 @@ internal sealed class ColorRuleDialog : DeskDialog
         };
 
         _list.Parent = this;
-        _list.AccessibleName = "着色规则，按优先级排列";
+        _list.AccessibleName = L10n.T("着色规则，按优先级排列", "Color rules in priority order");
         DialogStyle.StyleList(_list, i =>
         {
             if ((uint)i >= (uint)_working.Count) return null;
             var rule = _working[i];
-            return new DialogStyle.ListRow(string.IsNullOrEmpty(rule.Name) ? "未命名" : rule.Name,
-                rule.Enabled ? rule.Query : "已停用", rule.Enabled ? TagPalette.Get(_theme, rule.Tone) : _theme.TextMuted);
+            return new DialogStyle.ListRow(string.IsNullOrEmpty(rule.Name) ? L10n.T("未命名", "Untitled") : rule.Name,
+                rule.Enabled ? rule.Query : L10n.T("已停用", "Disabled"), rule.Enabled ? TagPalette.Get(_theme, rule.Tone) : _theme.TextMuted);
         });
         _list.SelectedIndexChanged += (_, _) => LoadSelectedIntoFields();
 
@@ -115,25 +115,25 @@ internal sealed class ColorRuleDialog : DeskDialog
             };
         }
 
-        var nameLabel = FieldLabel("名称：");
+        var nameLabel = FieldLabel(L10n.T("名称：", "Name:"));
         _name.Parent = this;
-        _name.PlaceholderText = "例如：超大文件";
+        _name.PlaceholderText = L10n.T("例如：超大文件", "For example: Very large files");
         _name.ApplyTheme();
         _name.TextChanged += (_, _) => CommitFields();
 
-        var queryLabel = FieldLabel("条件：");
+        var queryLabel = FieldLabel(L10n.T("条件：", "Condition:"));
         _query.Parent = this;
-        _query.PlaceholderText = "例如：type:file size:>1GB";
+        _query.PlaceholderText = L10n.T("例如：type:file size:>1GB", "For example: type:file size:>1GB");
         _query.ApplyTheme();
         _query.TextChanged += (_, _) => CommitFields();
 
-        var colorLabel = FieldLabel("颜色：");
+        var colorLabel = FieldLabel(L10n.T("颜色：", "Color:"));
         _tone.Parent = this;
         _tone.ApplyTheme(_theme);
         _tone.SelectionChanged += _ => CommitFields();
 
         _enabled.Parent = this;
-        _enabled.Text = "启用这条规则";
+        _enabled.Text = L10n.T("启用这条规则", "Enable this rule");
         _enabled.AutoSize = false;
         _enabled.BackColor = _theme.Surface;
         _enabled.FitToContent();
@@ -143,25 +143,25 @@ internal sealed class ColorRuleDialog : DeskDialog
         {
             Parent = this,
         };
-        AddButton(buttons, "新建规则", AddRule);
-        AddButton(buttons, "删除规则", RemoveRule, danger: true);
+        AddButton(buttons, L10n.T("新建规则", "New rule"), AddRule);
+        AddButton(buttons, L10n.T("删除规则", "Delete rule"), RemoveRule, danger: true);
 
         _status.Parent = this;
-        _status.Text = $"共 {_working.Count} 条规则 · 规则文件：{ColorRuleStore.Path_}（可直接编辑或删除以恢复默认）";
+        _status.Text = (L10n.IsEnglish ? $"{_working.Count} rules · File: {ColorRuleStore.Path_} (edit it directly, or remove it to restore defaults)" : $"共 {_working.Count} 条规则 · 规则文件：{ColorRuleStore.Path_}（可直接编辑或删除以恢复默认）");
         _status.Font = _theme.FontCaption;
         _status.ForeColor = _theme.TextSecondary;
         _status.BackColor = _theme.Surface;
         _status.AutoSize = false;
         _status.UseMnemonic = false;
 
-        _save.Text = "保存规则";
+        _save.Text = L10n.T("保存规则", "Save rules");
         _save.Parent = this;
         _save.Tone = FluentButton.ButtonTone.Primary;
         _save.Click += (_, _) => Save();
 
         var cancel = new FluentButton
         {
-            Text = "关闭",
+            Text = L10n.T("关闭", "Close"),
             Parent = this,
             Tone = FluentButton.ButtonTone.Neutral,
         };
@@ -289,7 +289,7 @@ internal sealed class ColorRuleDialog : DeskDialog
 
         _loading = true;
         int keep = index;
-        _list.Items[index] = $"{(rule.Enabled ? "●" : "○")} {(rule.Name.Length > 0 ? rule.Name : "(未命名)")} · {RowColoring.Label(rule.Tone)} · {rule.Query}";
+        _list.Items[index] = (L10n.IsEnglish ? $"{(rule.Enabled ? "●" : "○")} {(rule.Name.Length > 0 ? rule.Name : "(unnamed)")} · {RowColoring.Label(rule.Tone)} · {rule.Query}" : $"{(rule.Enabled ? "●" : "○")} {(rule.Name.Length > 0 ? rule.Name : "(未命名)")} · {RowColoring.Label(rule.Tone)} · {rule.Query}");
         _list.SelectedIndex = keep;
         _loading = false;
     }
@@ -298,13 +298,13 @@ internal sealed class ColorRuleDialog : DeskDialog
     {
         if (_working.Count >= ColorRuleStore.MaxRules)
         {
-            _status.Text = $"着色规则最多 {ColorRuleStore.MaxRules} 条。";
+            _status.Text = (L10n.IsEnglish ? $"Up to {ColorRuleStore.MaxRules} color rules are supported." : $"着色规则最多 {ColorRuleStore.MaxRules} 条。");
             return;
         }
 
         _working.Add(new ColorRule
         {
-            Name = "新规则",
+            Name = L10n.T("新规则", "New rule"),
             Query = "ext:tmp",
             Tone = (int)RowTone.Warning,
             Enabled = true,
@@ -331,7 +331,7 @@ internal sealed class ColorRuleDialog : DeskDialog
         if (problems.Count > 0)
         {
             _status.ForeColor = _theme.Danger;
-            _status.Text = "没有保存：" + string.Join("；", problems.Take(3));
+            _status.Text = L10n.T("没有保存：", "Not saved: ") + string.Join("；", problems.Take(3));
             return;
         }
 
@@ -339,8 +339,8 @@ internal sealed class ColorRuleDialog : DeskDialog
 
         _status.ForeColor = saveError.Length > 0 ? _theme.Warning : _theme.Success;
         _status.Text = saveError.Length > 0
-            ? "已保存（部分规则被忽略）：" + saveError
-            : $"已保存 {_working.Count} 条规则；结果表立即生效（需勾选设置里的「结果行条件着色」）。";
+            ? L10n.T("已保存（部分规则被忽略）：", "Saved (some rules were skipped):") + saveError
+            : (L10n.IsEnglish ? $"Saved {_working.Count} rules. They apply immediately when conditional row colors are enabled in Settings." : $"已保存 {_working.Count} 条规则；结果表立即生效（需勾选设置里的「结果行条件着色」）。");
         _saved = true;
         _shell.Main?.ApplyTheme();
     }

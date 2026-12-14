@@ -93,7 +93,7 @@ public static class TimeMachine
     {
         truncated = false;
         var vol = engine.GetVolume(letter)
-            ?? throw new ArgumentException($"卷 {letter}: 不在索引中");
+            ?? throw new ArgumentException((L10n.IsEnglish ? $"Drive {letter}: is not indexed" : $"卷 {letter}: 不在索引中"));
 
         asOf = GuardRange(letter, asOf);
         var deltas = BuildDelta(CollectWindowEvents(letter, asOf));
@@ -257,7 +257,7 @@ public static class TimeMachine
             }
             catch (Exception ex)
             {
-                result.Error = AppendLine(result.Error, $"{letter}: 历史检索失败：{ex.Message}");
+                result.Error = AppendLine(result.Error, (L10n.IsEnglish ? $"Historical search failed for {letter}: {ex.Message}" : $"{letter}: 历史检索失败：{ex.Message}"));
             }
 
             if (result.Hits.Count >= maxResults)
@@ -446,7 +446,7 @@ public static class TimeMachine
             {
                 // Refuse rather than truncate.
                 throw new InvalidOperationException(
-                    $"时间窗内变更事件超过 {MaxReplayEvents:N0} 条，无法完整回放；请把 asof 时间点移近一些（缩短回放窗口）。");
+                    (L10n.IsEnglish ? $"More than {MaxReplayEvents:N0} changes in this window. Choose a more recent asof: date." : $"时间窗内变更事件超过 {MaxReplayEvents:N0} 条，无法完整回放；请把 asof 时间点移近一些（缩短回放窗口）。"));
             }
             return true;
         }, provideNames: true);
@@ -610,8 +610,8 @@ public static class TimeMachine
 
     private static string DescribeOutOfRange(char letter, DateTime asOf, DateTime oldest) =>
         oldest == DateTime.MaxValue
-            ? $"超出可回溯范围：卷 {letter}: 没有任何可回溯的变更记录（变更历史未启用或已被清空），无法重建 {asOf:yyyy-MM-dd HH:mm} 的历史快照。"
-            : $"超出可回溯范围：卷 {letter}: 的变更日志最早只能回溯到 {oldest:yyyy-MM-dd HH:mm}（保留期 7 天），无法重建 {asOf:yyyy-MM-dd HH:mm} 的历史快照，请用更近的时间点。";
+            ? (L10n.IsEnglish ? $"No change history for drive {letter}:. Cannot reconstruct the {asOf:yyyy-MM-dd HH:mm} snapshot. History is off or was cleared." : $"超出可回溯范围：卷 {letter}: 没有任何可回溯的变更记录（变更历史未启用或已被清空），无法重建 {asOf:yyyy-MM-dd HH:mm} 的历史快照。")
+            : (L10n.IsEnglish ? $"Drive {letter}: retains history back to {oldest:yyyy-MM-dd HH:mm} (7 days). Cannot reconstruct {asOf:yyyy-MM-dd HH:mm}. Pick a more recent date." : $"超出可回溯范围：卷 {letter}: 的变更日志最早只能回溯到 {oldest:yyyy-MM-dd HH:mm}（保留期 7 天），无法重建 {asOf:yyyy-MM-dd HH:mm} 的历史快照，请用更近的时间点。");
 
     /// <summary>No trailing separator is added; IsInsideFolder checks the boundary itself.</summary>
     private static string? NormalizeScope(string? scopePrefix)

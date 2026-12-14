@@ -30,7 +30,7 @@ internal sealed class BatchRenameDialog : DeskDialog
         _hits = hits;
         _theme = shell.Theme;
 
-        Text = $"批量重命名（{hits.Count:N0} 项）";
+        Text = (L10n.IsEnglish ? $"Batch rename ({hits.Count:N0} items)" : $"批量重命名（{hits.Count:N0} 项）");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -44,7 +44,7 @@ internal sealed class BatchRenameDialog : DeskDialog
         var title = new Label
         {
             Parent = this,
-            Text = "模板与正则",
+            Text = L10n.T("模板与正则", "Template and regex"),
             Font = _theme.FontSubtitle,
             ForeColor = _theme.TextPrimary,
             BackColor = _theme.Surface,
@@ -54,8 +54,8 @@ internal sealed class BatchRenameDialog : DeskDialog
         var hint = new Label
         {
             Parent = this,
-            Text = "{name} 原名   {ext} 扩展名   {n} 序号   {date} 修改日期   {time} 修改时间   {size} 大小\n"
-                   + "预览会标出重名、非法名称和受保护路径。执行后可在运行日志中撤销。",
+            Text = L10n.T("{name} 原名   {ext} 扩展名   {n} 序号   {date} 修改日期   {time} 修改时间   {size} 大小\n", "{name} name   {ext} extension   {n} number   {date} modified date   {time} modified time   {size} size\n")
+                   + L10n.T("预览会标出重名、非法名称和受保护路径。执行后可在运行日志中撤销。", "Preview flags conflicts, invalid names, and protected paths. Undo from Activity log."),
             Font = _theme.FontCaption,
             ForeColor = _theme.TextSecondary,
             BackColor = _theme.Surface,
@@ -74,15 +74,15 @@ internal sealed class BatchRenameDialog : DeskDialog
             UseMnemonic = false,
         };
 
-        var patternLabel = RowLabel("命名模板：");
+        var patternLabel = RowLabel(L10n.T("命名模板：", "Template:"));
         _pattern.Parent = this;
         _pattern.Text = "{name}";
-        _pattern.PlaceholderText = "例如：{name}_{n} 或 报告{date}";
+        _pattern.PlaceholderText = L10n.T("例如：{name}_{n} 或 报告{date}", "For example: {name}_{n} or Report{date}");
         _pattern.ApplyTheme();
         _pattern.TextChanged += (_, _) => RefreshPlan();
 
         _useRegex.Parent = this;
-        _useRegex.Text = "正则替换（不含扩展名）";
+        _useRegex.Text = L10n.T("正则替换（不含扩展名）", "Regex replacement (base name only)");
         _useRegex.AutoSize = false;
         _useRegex.BackColor = _theme.Surface;
         _useRegex.FitToContent();
@@ -95,35 +95,35 @@ internal sealed class BatchRenameDialog : DeskDialog
         };
 
         _regexCase.Parent = this;
-        _regexCase.Text = "区分大小写";
+        _regexCase.Text = L10n.T("区分大小写", "Match case");
         _regexCase.AutoSize = false;
         _regexCase.BackColor = _theme.Surface;
         _regexCase.FitToContent();
         _regexCase.CheckedChanged += (_, _) => RefreshPlan();
 
         _keepExtension.Parent = this;
-        _keepExtension.Text = "保留原扩展名";
+        _keepExtension.Text = L10n.T("保留原扩展名", "Keep original extension");
         _keepExtension.AutoSize = false;
         _keepExtension.BackColor = _theme.Surface;
         _keepExtension.Checked = true;
         _keepExtension.FitToContent();
         _keepExtension.CheckedChanged += (_, _) => RefreshPlan();
 
-        var findLabel = RowLabel("查找：");
+        var findLabel = RowLabel(L10n.T("查找：", "Find:"));
         _regexFind.Parent = this;
-        _regexFind.PlaceholderText = @"例如 _\d+$ 或 ^IMG_";
+        _regexFind.PlaceholderText = L10n.T(@"例如 _\d+$ 或 ^IMG_", @"For example: _\d+$ or ^IMG_");
         _regexFind.Enabled = false;
         _regexFind.ApplyTheme();
         _regexFind.TextChanged += (_, _) => RefreshPlan();
 
-        var replaceLabel = RowLabel("替换为：");
+        var replaceLabel = RowLabel(L10n.T("替换为：", "Replace with:"));
         _regexReplace.Parent = this;
-        _regexReplace.PlaceholderText = "例如 _001（支持 $1 捕获组）";
+        _regexReplace.PlaceholderText = L10n.T("例如 _001（支持 $1 捕获组）", "For example: _001 (supports $1 groups)");
         _regexReplace.Enabled = false;
         _regexReplace.ApplyTheme();
         _regexReplace.TextChanged += (_, _) => RefreshPlan();
 
-        var numberLabel = RowLabel("序号起点：");
+        var numberLabel = RowLabel(L10n.T("序号起点：", "Start number:"));
         _startNumber.Parent = this;
         _startNumber.Text = "1";
         _startNumber.ApplyTheme();
@@ -139,14 +139,14 @@ internal sealed class BatchRenameDialog : DeskDialog
         _preview.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         _preview.MultiSelect = false;
         _preview.AutoGenerateColumns = false;
-        _preview.Columns.Add(new DataGridViewTextBoxColumn { Name = "old", HeaderText = "原名", FillWeight = 300 });
-        _preview.Columns.Add(new DataGridViewTextBoxColumn { Name = "new", HeaderText = "新名", FillWeight = 300 });
-        _preview.Columns.Add(new DataGridViewTextBoxColumn { Name = "state", HeaderText = "状态", FillWeight = 300 });
+        _preview.Columns.Add(new DataGridViewTextBoxColumn { Name = "old", HeaderText = L10n.T("原名", "Original name"), FillWeight = 300 });
+        _preview.Columns.Add(new DataGridViewTextBoxColumn { Name = "new", HeaderText = L10n.T("新名", "New name"), FillWeight = 300 });
+        _preview.Columns.Add(new DataGridViewTextBoxColumn { Name = "state", HeaderText = L10n.T("状态", "Status"), FillWeight = 300 });
         _preview.CellValueNeeded += OnPreviewValueNeeded;
         _preview.CellFormatting += OnPreviewFormatting;
         _preview.EmptyIcon = AppIcon.File;
-        _preview.EmptyTitle = "没有可预览的改名";
-        _preview.EmptySubtitle = "检查模板是否与原名字一致；一致时不需要改名。";
+        _preview.EmptyTitle = L10n.T("没有可预览的改名", "No changes to preview");
+        _preview.EmptySubtitle = L10n.T("检查模板是否与原名字一致；一致时不需要改名。", "Check whether the template changes the original names.");
         _preview.RowHeightInfoNeeded += (_, e) => e.Height = _preview.RowTemplate.Height;
         Load += (_, _) => Ui.StyleGrid(_preview, _theme);
         _preview.DpiChangedAfterParent += (_, _) =>
@@ -164,14 +164,14 @@ internal sealed class BatchRenameDialog : DeskDialog
         _summary.AutoEllipsis = true;
         _summary.UseMnemonic = false;
 
-        _apply.Text = "执行改名";
+        _apply.Text = L10n.T("执行改名", "Rename files");
         _apply.Parent = this;
         _apply.Tone = FluentButton.ButtonTone.Primary;
         _apply.Click += (_, _) => Apply();
 
         var cancel = new FluentButton
         {
-            Text = "取消",
+            Text = L10n.T("取消", "Cancel"),
             Parent = this,
             Tone = FluentButton.ButtonTone.Neutral,
         };
@@ -272,8 +272,8 @@ internal sealed class BatchRenameDialog : DeskDialog
         int actionable = _plan.Count - blocked - unchanged;
         _apply.Enabled = actionable > 0 && !_executed;
         _summary.ForeColor = blocked > 0 ? _theme.Warning : _theme.TextSecondary;
-        _summary.Text = $"{_plan.Count:N0} 项预览 · 可执行 {actionable:N0} · 重名/非法被拦下 {blocked:N0} · 名字未变化 {unchanged:N0}"
-            + (_plan.Count >= BatchRenamer.MaxItems ? $"（一次最多 {BatchRenamer.MaxItems:N0} 项，已截断）" : string.Empty);
+        _summary.Text = (L10n.IsEnglish ? $"{_plan.Count:N0} previewed · {actionable:N0} ready · {blocked:N0} blocked · {unchanged:N0} unchanged" : $"{_plan.Count:N0} 项预览 · 可执行 {actionable:N0} · 重名/非法被拦下 {blocked:N0} · 名字未变化 {unchanged:N0}")
+            + (_plan.Count >= BatchRenamer.MaxItems ? (L10n.IsEnglish ? $" (limited to {BatchRenamer.MaxItems:N0} items)" : $"（一次最多 {BatchRenamer.MaxItems:N0} 项，已截断）") : string.Empty);
         _summary.Tag = _summary.Text;
     }
 
@@ -290,9 +290,9 @@ internal sealed class BatchRenameDialog : DeskDialog
         {
             0 => item.Hit.Name.Length > 0 ? item.Hit.Name : System.IO.Path.GetFileName(item.OldPath),
             1 => item.NewName,
-            _ => item.Blocked ? "拦下：" + item.Reason
-                    : item.Unchanged ? "名字未变化"
-                    : "可执行",
+            _ => item.Blocked ? L10n.T("拦下：", "Blocked: ") + item.Reason
+                    : item.Unchanged ? L10n.T("名字未变化", "Unchanged")
+                    : L10n.T("可执行", "Ready"),
         };
     }
 
@@ -323,11 +323,11 @@ internal sealed class BatchRenameDialog : DeskDialog
         }
 
         string? sample = actionable.FirstOrDefault()?.NewName;
-        var confirm = Ui.Confirm(this, "确认批量重命名",
-            $"将重命名 {actionable.Count:N0} 个对象。\n\n"
-            + $"· 只改名字，不移动目录、不改内容；\n"
-            + $"· 例：{(actionable[0].Hit.Name.Length > 0 ? actionable[0].Hit.Name : "(未命名)")} → {(sample ?? actionable[0].NewName)}\n"
-            + "· 本次操作会写入事务，可在运行日志或完成提示里一键撤销（反向改名）。\n\n是否继续？");
+        var confirm = Ui.Confirm(this, L10n.T("确认批量重命名", "Confirm batch rename"),
+            (L10n.IsEnglish ? $"Rename {actionable.Count:N0} items.\n\n" : $"将重命名 {actionable.Count:N0} 个对象。\n\n")
+            + (L10n.IsEnglish ? $"• Names only; folders and contents are not changed.\n" : $"· 只改名字，不移动目录、不改内容；\n")
+            + (L10n.IsEnglish ? $"• Example: {(actionable[0].Hit.Name.Length > 0 ? actionable[0].Hit.Name : "(unnamed)")} → {(sample ?? actionable[0].NewName)}\n" : $"· 例：{(actionable[0].Hit.Name.Length > 0 ? actionable[0].Hit.Name : "(未命名)")} → {(sample ?? actionable[0].NewName)}\n")
+            + L10n.T("· 本次操作会写入事务，可在运行日志或完成提示里一键撤销（反向改名）。\n\n是否继续？", "• The transaction is recorded, so you can undo it in Activity log.\n\nContinue?"));
         if (confirm != DialogResult.Yes)
         {
             return;
@@ -335,7 +335,7 @@ internal sealed class BatchRenameDialog : DeskDialog
 
         BatchResult? result = null;
         string? error = null;
-        Ui.SetSummary(_summary, "正在改名…");
+        Ui.SetSummary(_summary, L10n.T("正在改名…", "Renaming…"));
         try
         {
             result = BatchRenamer.Execute(actionable);
@@ -348,7 +348,7 @@ internal sealed class BatchRenameDialog : DeskDialog
         if (error is not null || result is null)
         {
             _summary.ForeColor = _theme.Danger;
-            _summary.Text = "改名失败：" + error;
+            _summary.Text = L10n.T("改名失败：", "Rename failed: ") + error;
             return;
         }
 
@@ -360,28 +360,28 @@ internal sealed class BatchRenameDialog : DeskDialog
         if (result.Executed == 0)
         {
             _summary.ForeColor = _theme.Danger;
-            _summary.Text = "一项都没改成：" + (result.Failed.Count > 0 ? result.Failed[0].Reason : "未知原因");
+            _summary.Text = L10n.T("一项都没改成：", "Nothing was renamed: ") + (result.Failed.Count > 0 ? result.Failed[0].Reason : L10n.T("未知原因", "Unknown reason"));
             return;
         }
 
         _summary.ForeColor = result.Failed.Count > 0 ? _theme.Warning : _theme.Success;
-        _summary.Text = $"已改名 {result.Executed:N0} 项"
-            + (result.Failed.Count > 0 ? $"，{result.Failed.Count:N0} 项失败：{result.Failed[0].Reason}" : string.Empty)
-            + (result.Cancelled ? "（已取消，剩余未执行）" : string.Empty)
-            + "。索引会在下一次增量同步里自动更新新旧名字。";
+        _summary.Text = (L10n.IsEnglish ? $"Renamed {result.Executed:N0} items" : $"已改名 {result.Executed:N0} 项")
+            + (result.Failed.Count > 0 ? (L10n.IsEnglish ? $", {result.Failed.Count:N0} failed: {result.Failed[0].Reason}" : $"，{result.Failed.Count:N0} 项失败：{result.Failed[0].Reason}") : string.Empty)
+            + (result.Cancelled ? L10n.T("（已取消，剩余未执行）", " (cancelled; the rest were not changed)") : string.Empty)
+            + L10n.T("。索引会在下一次增量同步里自动更新新旧名字。", ". The index updates on the next incremental sync.");
 
-        _shell.ShowToast(result.Failed.Count > 0 ? "批量改名部分完成" : "批量改名完成",
-            $"已重命名 {result.Executed:N0} 项"
-            + (result.Failed.Count > 0 ? $"，{result.Failed.Count:N0} 项未改" : "。")
-            + (result.TransactionId is null ? string.Empty : " 可以撤销。"),
-            result.TransactionId is null ? null : "撤销",
+        _shell.ShowToast(result.Failed.Count > 0 ? L10n.T("批量改名部分完成", "Batch rename partially completed") : L10n.T("批量改名完成", "Batch rename complete"),
+            (L10n.IsEnglish ? $"Renamed {result.Executed:N0} items" : $"已重命名 {result.Executed:N0} 项")
+            + (result.Failed.Count > 0 ? (L10n.IsEnglish ? $", {result.Failed.Count:N0} not renamed" : $"，{result.Failed.Count:N0} 项未改") : L10n.T("。", "."))
+            + (result.TransactionId is null ? string.Empty : L10n.T(" 可以撤销。", " You can undo this.")),
+            result.TransactionId is null ? null : L10n.T("撤销", "Undo"),
             result.TransactionId is null ? null : () =>
             {
                 try
                 {
                     var undo = OperationTransactionStore.Undo(result.TransactionId!);
-                    _shell.ShowToast(undo.Failed.Count > 0 ? "撤销部分完成" : "已撤销改名",
-                        undo.Message + (undo.Failed.Count > 0 ? $"（{undo.Failed.Count:N0} 项失败）" : string.Empty),
+                    _shell.ShowToast(undo.Failed.Count > 0 ? L10n.T("撤销部分完成", "Undo partially completed") : L10n.T("已撤销改名", "Rename undone"),
+                        undo.Message + (undo.Failed.Count > 0 ? (L10n.IsEnglish ? $" ({undo.Failed.Count:N0} failed)" : $"（{undo.Failed.Count:N0} 项失败）") : string.Empty),
                         null, null,
                         undo.Failed.Count > 0 ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                         undo.Failed.Count > 0 ? AppIcon.Warning : AppIcon.Check);
@@ -389,7 +389,7 @@ internal sealed class BatchRenameDialog : DeskDialog
                 }
                 catch (Exception ex)
                 {
-                    _shell.ShowToast("撤销失败", ex.Message, null, null,
+                    _shell.ShowToast(L10n.T("撤销失败", "Undo failed"), ex.Message, null, null,
                         ToastWindow.ToastAccent.Danger, AppIcon.Warning);
                 }
             },

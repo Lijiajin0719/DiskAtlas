@@ -44,7 +44,7 @@ internal sealed class PurgeConfirmDialog : DeskDialog
         var prompt = new Label
         {
             Parent = this,
-            Text = $"请输入「{confirmWord}」以确认（防误触）：",
+            Text = (L10n.IsEnglish ? $"Type {confirmWord} to confirm:" : $"请输入「{confirmWord}」以确认（防误触）："),
             Font = theme.FontCaption,
             ForeColor = theme.TextPrimary,
             BackColor = theme.Surface,
@@ -68,7 +68,7 @@ internal sealed class PurgeConfirmDialog : DeskDialog
 
         var cancel = new FluentButton
         {
-            Text = "取消",
+            Text = L10n.T("取消", "Cancel"),
             Parent = this,
             Tone = FluentButton.ButtonTone.Neutral,
         };

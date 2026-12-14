@@ -42,7 +42,7 @@ internal sealed class TaskProgressDialog : DeskDialog
         _bar.Parent = this;
         _bar.ApplyTheme(shell.Theme);
 
-        _cancel.Text = "取消";
+        _cancel.Text = L10n.T("取消", "Cancel");
         _cancel.Parent = this;
         _cancel.Tone = FluentButton.ButtonTone.Neutral;
         DialogStyle.Title(_title, AppIcon.Clock);
@@ -62,8 +62,8 @@ internal sealed class TaskProgressDialog : DeskDialog
 
             WasCancelled = true;
             _cancel.Enabled = false;
-            _cancel.Text = "正在取消…";
-            _message.Text = "已请求取消：当前项完成后停止，已完成的部分会保留并在结果里列出。";
+            _cancel.Text = L10n.T("正在取消…", "Cancelling…");
+            _message.Text = L10n.T("已请求取消：当前项完成后停止，已完成的部分会保留并在结果里列出。", "Cancellation requested. The current item will finish, and completed items will remain listed.");
             try
             {
                 _cts.Cancel();
@@ -157,8 +157,8 @@ internal sealed class TaskProgressDialog : DeskDialog
         if (!WasCancelled)
         {
             _message.Text = total > 0
-                ? $"正在处理 {done:N0} / {total:N0} 项…（可取消）"
-                : "正在准备…";
+                ? (L10n.IsEnglish ? $"Processing {done:N0} / {total:N0} items… (can be cancelled)" : $"正在处理 {done:N0} / {total:N0} 项…（可取消）")
+                : L10n.T("正在准备…", "Preparing…");
         }
     }
 

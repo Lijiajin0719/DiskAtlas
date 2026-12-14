@@ -97,8 +97,8 @@ public abstract class ResultGridPage : UserControl
         this, Shell, SelectedRowsAsTargets, CopyRowsAsText, RefreshNow, text => Summary.Text = text,
         overlayProvider: () => Band, tagRequest: TagRequestHandler, tagClear: TagClearHandler,
         batchRename: BatchRenameHandler,
-        exportAll: () => ExportResults(Results, "全部结果"),
-        exportSelected: targets => ExportResults(SelectedHits(), "选中项"),
+        exportAll: () => ExportResults(Results, L10n.T("全部结果", "All results")),
+        exportSelected: targets => ExportResults(SelectedHits(), L10n.T("选中项", "Selection")),
         showIndexCommands: false);
 
     /// <summary>Null on pages that do not offer tag actions.</summary>
@@ -157,13 +157,13 @@ public abstract class ResultGridPage : UserControl
             if (tags is { Count: > 0 })
             {
                 reason = (string.IsNullOrEmpty(reason) ? string.Empty : reason + "\n") +
-                         "标签：" + string.Join("、", tags.Select(t => t.Name));
+                         L10n.T("标签：", "Tags: ") + string.Join(L10n.T("、", ", "), tags.Select(t => t.Name));
             }
 
             string snippet = Results[rowIndex].ContentSnippet ?? string.Empty;
             if (snippet.Length > 0)
             {
-                reason = (string.IsNullOrEmpty(reason) ? string.Empty : reason + "\n") + "内容命中：" + snippet;
+                reason = (string.IsNullOrEmpty(reason) ? string.Empty : reason + "\n") + L10n.T("内容命中：", "Content match: ") + snippet;
             }
 
             if (columnIndex >= 0 && columnIndex < Grid.Columns.Count)
@@ -187,7 +187,7 @@ public abstract class ResultGridPage : UserControl
                     if (textWidth > column.Width - 18)   // cell padding
                     {
                         reason = (string.IsNullOrEmpty(reason) ? string.Empty : reason + "\n") +
-                                 (full == hit.Path ? "完整路径：" : "完整名称：") + full;
+                                 (full == hit.Path ? L10n.T("完整路径：", "Full path: ") : L10n.T("完整名称：", "Full name: ")) + full;
                     }
                 }
             }
@@ -410,14 +410,14 @@ public abstract class ResultGridPage : UserControl
 
         if (paths.Count == 0)
         {
-            Ui.SetSummary(Summary, "无法拖出：选中项在本机不存在（历史/已删除项）");
+            Ui.SetSummary(Summary, L10n.T("无法拖出：选中项在本机不存在（历史/已删除项）", "Cannot drag a deleted or historical item that no longer exists."));
             return;
         }
 
         if (paths.Count > 500)
         {
-            Ui.SetSummary(Summary, "拖出失败：一次最多拖出 500 项，请缩小选择范围",
-                $"当前选中 {paths.Count:N0} 项，超过 500 项上限（防止误拖整个结果集造成长时间系统操作）。");
+            Ui.SetSummary(Summary, L10n.T("拖出失败：一次最多拖出 500 项，请缩小选择范围", "Select no more than 500 items to drag at once."),
+                (L10n.IsEnglish ? $"You selected {paths.Count:N0} items. The 500-item limit prevents accidentally dragging a whole result set." : $"当前选中 {paths.Count:N0} 项，超过 500 项上限（防止误拖整个结果集造成长时间系统操作）。"));
             return;
         }
 
@@ -429,11 +429,11 @@ public abstract class ResultGridPage : UserControl
         }
         catch (Exception ex)
         {
-            Ui.SetSummary(Summary, "拖出不可用：" + ex.Message);
+            Ui.SetSummary(Summary, L10n.T("拖出不可用：", "Cannot drag: ") + ex.Message);
             return;
         }
 
-        Ui.SetSummary(Summary, $"已拖出 {paths.Count:N0} 项（目标位置由资源管理器处理：同盘移动、跨盘复制）");
+        Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Dragged {paths.Count:N0} items. Explorer moves within one drive and copies between drives by default." : $"已拖出 {paths.Count:N0} 项（目标位置由资源管理器处理：同盘移动、跨盘复制）"));
     }
 
     /// <summary>Overlay used for progress while searching; the cursor never turns into a wait spinner.</summary>
@@ -472,7 +472,7 @@ public abstract class ResultGridPage : UserControl
             var column = new DataGridViewTextBoxColumn
             {
                 Name = layout.Name,
-                HeaderText = layout.Title,
+                HeaderText = layout.DisplayTitle,
                 FillWeight = layout.Width > 0 ? layout.Width : 120,
                 MinimumWidth = 60,
                 SortMode = DataGridViewColumnSortMode.Programmatic,
@@ -597,10 +597,10 @@ public abstract class ResultGridPage : UserControl
 
             band.ShowStop = true;
             band.Begin(owner, query.AsOf.HasValue
-                ? "正在回放变更日志（历史快照）…"
-                : query.IsEmpty ? "正在列出全盘对象…" : "正在检索…");
-            Ui.SetSummary(Summary, query.AsOf.HasValue ? "正在生成历史快照…"
-                : query.HasContentFilter ? "第一步：按文件名索引缩小范围…" : "正在检索…");
+                ? L10n.T("正在回放变更日志（历史快照）…", "Replaying change history…")
+                : query.IsEmpty ? L10n.T("正在列出全盘对象…", "Listing indexed items…") : L10n.T("正在检索…", "Searching…"));
+            Ui.SetSummary(Summary, query.AsOf.HasValue ? L10n.T("正在生成历史快照…", "Building snapshot…")
+                : query.HasContentFilter ? L10n.T("第一步：按文件名索引缩小范围…", "Narrowing by indexed name…") : L10n.T("正在检索…", "Searching…"));
         }
 
         bool Current() => !IsDisposed && !Disposing && ReferenceEquals(_queryOwner, owner) && !token.IsCancellationRequested;
@@ -644,9 +644,9 @@ public abstract class ResultGridPage : UserControl
                     if (Volatile.Read(ref completed) != 0 || !Current()) return;
                     ApplyCore(hits);
                     if (!Current()) return;
-                    string label = query.HasContentFilter ? "正在核对文件内容…" : "正在整理其余结果…";
+                    string label = query.HasContentFilter ? L10n.T("正在核对文件内容…", "Checking file contents…") : L10n.T("正在整理其余结果…", "Preparing remaining results…");
                     band.SetLabel(owner, label);
-                    Ui.SetSummary(Summary, $"已显示 {hits.Count:N0} 项 · {label}");
+                    Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Showing {hits.Count:N0} items · {label}" : $"已显示 {hits.Count:N0} 项 · {label}"));
                 });
             }
 
@@ -657,9 +657,9 @@ public abstract class ResultGridPage : UserControl
                 try
                 {
                     if (failure != null)
-                        Ui.SetSummary(Summary, "查询失败", "查询失败：" + failure.Message);
+                        Ui.SetSummary(Summary, L10n.T("查询失败", "Search failed"), L10n.T("查询失败：", "Search failed: ") + failure.Message);
                     else if (finalHits == null)
-                        Ui.SetSummary(Summary, "查询已取消");
+                        Ui.SetSummary(Summary, L10n.T("查询已取消", "Search canceled"));
                     else
                     {
                         ApplyCore(finalHits);
@@ -714,7 +714,7 @@ public abstract class ResultGridPage : UserControl
                 {
                     history = new TimeMachine.HistorySearchResult
                     {
-                        Error = "历史检索失败：" + ex.Message,
+                        Error = L10n.T("历史检索失败：", "Snapshot search failed: ") + ex.Message,
                         OldestReplayable = DateTime.MaxValue,
                     };
                 }
@@ -770,85 +770,85 @@ public abstract class ResultGridPage : UserControl
                     LastResult = result;
                     // List the three numbers separately: listed rows, total in the index, visited nodes.
                     long indexed = Service.Engine.TotalNodes;
-                    string coverage = $"；索引共 {indexed:N0} 个文件与文件夹，本次遍历 {result.Scanned:N0} 项";
+                    string coverage = (L10n.IsEnglish ? $"; {indexed:N0} indexed files and folders; {result.Scanned:N0} checked" : $"；索引共 {indexed:N0} 个文件与文件夹，本次遍历 {result.Scanned:N0} 项");
                     bool capped = result.Truncated;
                     string capNote = capped
-                        ? $"（已达单次显示上限 {maxResults:N0} 项，索引里还有更多：请细化关键词，" +
-                          "或在“索引与设置 → 最大检索结果数”调高上限）"
+                        ? (L10n.IsEnglish ? $" (reached the {maxResults:N0}-result limit. Refine the search " : $"（已达单次显示上限 {maxResults:N0} 项，索引里还有更多：请细化关键词，") +
+                          L10n.T("或在“索引与设置 → 最大检索结果数”调高上限）", "or raise the result limit in Settings.)")
                         : string.Empty;
                     if (Results.Count > Ui.MaxDisplayRows)
                     {
-                        capNote += $"（列表每次加载 {Ui.MaxDisplayRows:N0} 行，向下滚动继续加载；排序、计数、导出仍按全部 {Results.Count:N0} 项）";
+                        capNote += (L10n.IsEnglish ? $" (scroll to load {Ui.MaxDisplayRows:N0} rows at a time. Sorting, counts and export include all {Results.Count:N0} items.)" : $"（列表每次加载 {Ui.MaxDisplayRows:N0} 行，向下滚动继续加载；排序、计数、导出仍按全部 {Results.Count:N0} 项）");
                     }
 
                     // Supplementary passes and post-filters must be reported, or the counts look wrong.
                     LastAssistHits = result.AssistHits;
                     LastAssistReason = result.AssistReason;
                     string assistNote = result.AssistHits > 0 && result.AssistReason.Length > 0
-                        ? "；" + result.AssistReason
+                        ? L10n.T("；", "; ") + result.AssistReason
                         : string.Empty;
                     string tagNote = result.TagFilterApplied
-                        ? "；已按 tag: 过滤（标签在结果集上后置过滤，若首轮已达显示上限，带标签项可能少于理论值）"
+                        ? L10n.T("；已按 tag: 过滤（标签在结果集上后置过滤，若首轮已达显示上限，带标签项可能少于理论值）", "; tags are filtered after search. A capped result set may omit tagged items")
                         : string.Empty;
                     // Report how many files content: read and whether it hit the cap, or a miss reads as
                     // "not on disk".
                     bool contentIncomplete = result.ContentCapped || result.ContentSkipped > 0;
                     string contentNote = query.HasContentFilter
-                        ? $"；内容检索读取 {result.ContentScanned:N0} 个文件，命中 {result.ContentMatched:N0} 项"
-                          + (result.ContentSkipped > 0 ? $"（{result.ContentSkipped:N0} 个读不了/非文本已跳过）" : string.Empty)
+                        ? (L10n.IsEnglish ? $"; read {result.ContentScanned:N0} files; {result.ContentMatched:N0} content matches" : $"；内容检索读取 {result.ContentScanned:N0} 个文件，命中 {result.ContentMatched:N0} 项")
+                          + (result.ContentSkipped > 0 ? (L10n.IsEnglish ? $" ({result.ContentSkipped:N0} unreadable or non-text files skipped)" : $"（{result.ContentSkipped:N0} 个读不了/非文本已跳过）") : string.Empty)
                           + (result.ContentCapped
-                              ? "；已达读取预算上限，未读的文件按未命中处理（请缩小 path:/ext: 范围再试）"
+                              ? L10n.T("；已达读取预算上限，未读的文件按未命中处理（请缩小 path:/ext: 范围再试）", "; read limit reached. Unchecked files count as nonmatches. Narrow by path: or ext:.")
                               : string.Empty)
                         : string.Empty;
-                    string assistShort = result.AssistHits > 0 ? $" · 补充 {result.AssistHits:N0}" : string.Empty;
+                    string assistShort = result.AssistHits > 0 ? (L10n.IsEnglish ? $" · {result.AssistHits:N0} extra" : $" · 补充 {result.AssistHits:N0}") : string.Empty;
 
                     // attr:cloud/encrypted/sparse/notindexed need a v5 index; on an old index the bits
                     // are always 0 and must not be reported as absent files.
                     string attrNote = result.ExtendedAttributesUncollected
-                        ? "；本索引由 v4 及更早的索引文件加载，尚未采集加密/稀疏/云占位属性" +
-                          "（这里的 0 项表示「没采到」而不是「不存在」）；到「索引与设置」重新索引后即可按属性筛选"
+                        ? L10n.T("；本索引由 v4 及更早的索引文件加载，尚未采集加密/稀疏/云占位属性", "; this index was saved with v4 or earlier and lacks encryption, sparse file and cloud placeholder attributes. ") +
+                          L10n.T("（这里的 0 项表示「没采到」而不是「不存在」）；到「索引与设置」重新索引后即可按属性筛选", "Zero means not collected, not absent. Rebuild the index in Settings to enable these filters.")
                         : string.Empty;
 
-                    string restricted = Service.RestrictedMode ? "；受限模式（仅用户目录）" : string.Empty;
+                    string restricted = Service.RestrictedMode ? L10n.T("；受限模式（仅用户目录）", "; limited to your user folder") : string.Empty;
                     string shortText;
                     string fullText;
 
                     if (query.IsEmpty)
                     {
-                        shortText = $"已列出 {Results.Count:N0} 项 · {result.ElapsedMs} ms";
-                        fullText = $"全盘索引共 {indexed:N0} 个文件与文件夹（已列出 {Results.Count:N0} 项，耗时 {result.ElapsedMs} ms）" +
+                        shortText = (L10n.IsEnglish ? $"{Results.Count:N0} listed · {result.ElapsedMs} ms" : $"已列出 {Results.Count:N0} 项 · {result.ElapsedMs} ms");
+                        fullText = (L10n.IsEnglish ? $"{indexed:N0} indexed files and folders · {Results.Count:N0} listed in {result.ElapsedMs} ms" : $"全盘索引共 {indexed:N0} 个文件与文件夹（已列出 {Results.Count:N0} 项，耗时 {result.ElapsedMs} ms）") +
                                    coverage + capNote + restricted;
                     }
                     else if (Results.Count == 0)
                     {
-                        shortText = $"没有匹配项 · {result.ElapsedMs} ms";
+                        shortText = (L10n.IsEnglish ? $"No matches · {result.ElapsedMs} ms" : $"没有匹配项 · {result.ElapsedMs} ms");
                         fullText = string.Format(summaryFormat, 0, result.ElapsedMs) + coverage + capNote +
-                                   "；没有匹配项。若筛选的是「今天」，多半是索引还没同步到今天的变更，" +
-                                   "可在「索引与设置」点「重新索引」，或等增量同步完成" + restricted + assistNote + attrNote;
+                                   L10n.T("；没有匹配项。若筛选的是「今天」，多半是索引还没同步到今天的变更，", "; no matches. Today's changes may not be indexed yet. ") +
+                                   L10n.T("可在「索引与设置」点「重新索引」，或等增量同步完成", "Rebuild in Settings or wait for the next sync.") + restricted + assistNote + attrNote;
                     }
                     else
                     {
                         // Report scanned nodes so a slow query can be attributed.
-                        shortText = string.Format(shortFormat ?? "{0:N0} 项 · {1} ms", Results.Count, result.ElapsedMs) + assistShort;
+                        shortText = string.Format(shortFormat ?? L10n.T("{0:N0} 项 · {1} ms", "{0:N0} items · {1} ms"), Results.Count, result.ElapsedMs) + assistShort;
                         fullText = string.Format(summaryFormat, Results.Count, result.ElapsedMs) +
-                                   $"（扫描 {result.Scanned:N0} 个节点）" +
+                                   (L10n.IsEnglish ? $" ({result.Scanned:N0} entries scanned)" : $"（扫描 {result.Scanned:N0} 个节点）") +
                                    coverage + capNote + restricted + assistNote + tagNote + attrNote;
                     }
 
                     string errorNote = string.IsNullOrEmpty(result.Error)
                         ? string.Empty
-                        : $"；本次结果不完整：{result.Error}";
+                        : (L10n.IsEnglish ? $"; incomplete results: {result.Error}" : $"；本次结果不完整：{result.Error}");
                     if (errorNote.Length > 0)
                     {
-                        shortText = "结果不完整 · " + shortText;
+                        shortText = L10n.T("结果不完整 · ", "Incomplete results · ") + shortText;
                     }
                     if (contentIncomplete)
                     {
                         if (Results.Count == 0)
-                            fullText = "已检查的文件中没有匹配项" + coverage + restricted;
+                            fullText = L10n.T("已检查的文件中没有匹配项", "No matches in the files checked") + coverage + restricted;
                         shortText = Results.Count == 0
-                            ? $"内容检索未覆盖全部候选 · {result.ElapsedMs} ms"
-                            : "内容检索不完整 · " + shortText;
+                            ? (L10n.IsEnglish ? $"Content search incomplete · {result.ElapsedMs} ms" : $"内容检索未覆盖全部候选 · {result.ElapsedMs} ms")
+                            : L10n.T("内容检索不完整 · ", "Content search incomplete · ") + shortText;
                     }
                     Ui.SetSummary(Summary, shortText, fullText + contentNote + errorNote);
 
@@ -894,7 +894,7 @@ public abstract class ResultGridPage : UserControl
         if (_queryOwner == null || !Band.IsForeground(_queryOwner)) return;
         _debounce.Stop();
         CancelCurrentQuery();
-        Ui.SetSummary(Summary, "查询已取消");
+        Ui.SetSummary(Summary, L10n.T("查询已取消", "Search canceled"));
         OnQueryEnded(stopped: true);
     }
 
@@ -905,35 +905,35 @@ public abstract class ResultGridPage : UserControl
         bool failed = !string.IsNullOrEmpty(history.Error);
 
         string oldest = HistoryOldestReplayable == DateTime.MaxValue
-            ? "该卷没有任何可回放的变更记录（变更历史未启用或已被清空），任何 asof 时间点都会被明确拒绝"
-            : HistoryOldestReplayable.ToString("yyyy-MM-dd HH:mm") + "（变更日志只保留最近 7 天）";
+            ? L10n.T("该卷没有任何可回放的变更记录（变更历史未启用或已被清空），任何 asof 时间点都会被明确拒绝", "No change history is available for this drive. History was disabled or cleared, so asof: cannot be used.")
+            : HistoryOldestReplayable.ToString("yyyy-MM-dd HH:mm") + L10n.T("（变更日志只保留最近 7 天）", " (change history covers only the last 7 days)");
 
         var lines = new List<string>
         {
-            $"历史快照 @ {time}（近似）：从当前索引出发、反向回放变更日志得到的时点快照，不是磁盘备份。"
-                + (HistoryAsOfClamped ? $"请求的 asof 时间晚于现在，已按现在（{DateTime.Now:yyyy-MM-dd HH:mm}）处理。" : string.Empty),
-            $"共 {Results.Count:N0} 项 · 扫描 {history.Scanned:N0} 个节点 · 耗时 {history.ElapsedMs:N0} ms",
-            "· Size / 修改时间为近似值：asOf 之后内容改过的项只能沿用当前值；历史补回项（现已不存在）的大小与时间不可知，列表显示 —。",
-            "· 目录归属：父目录已被删除或不在当前索引中时，路径退化为裸文件名，详情面板标注“目录归属不可知”。",
-            "· 日志完整性：若系统 USN 日志在时间窗内被轮转，窗口内更早的变化可能缺失（无法廉价检测，按无变化处理）。",
-            "· 可回溯下限：" + oldest + "。",
-            "· 历史项（asOf 之后已删除/改名）不提供打开、定位、删除等动作；复制路径/名称仍可用。",
+            (L10n.IsEnglish ? $"Snapshot at {time} (approximate). Reconstructed from the current index and change journal, not a backup." : $"历史快照 @ {time}（近似）：从当前索引出发、反向回放变更日志得到的时点快照，不是磁盘备份。")
+                + (HistoryAsOfClamped ? (L10n.IsEnglish ? $" The requested time is in the future. Using {DateTime.Now:yyyy-MM-dd HH:mm}." : $"请求的 asof 时间晚于现在，已按现在（{DateTime.Now:yyyy-MM-dd HH:mm}）处理。") : string.Empty),
+            (L10n.IsEnglish ? $"{Results.Count:N0} items · {history.Scanned:N0} entries checked · {history.ElapsedMs:N0} ms" : $"共 {Results.Count:N0} 项 · 扫描 {history.Scanned:N0} 个节点 · 耗时 {history.ElapsedMs:N0} ms"),
+            L10n.T("· Size / 修改时间为近似值：asOf 之后内容改过的项只能沿用当前值；历史补回项（现已不存在）的大小与时间不可知，列表显示 —。", "· Size and modification time are estimates. Changed files show current values. Missing historical values show as —."),
+            L10n.T("· 目录归属：父目录已被删除或不在当前索引中时，路径退化为裸文件名，详情面板标注“目录归属不可知”。", "· If a parent folder is missing from the index, only the name is shown. Details marks the folder as unknown."),
+            L10n.T("· 日志完整性：若系统 USN 日志在时间窗内被轮转，窗口内更早的变化可能缺失（无法廉价检测，按无变化处理）。", "· If Windows rotated the USN journal, earlier changes may be missing and are treated as unchanged."),
+            L10n.T("· 可回溯下限：", "· Earliest available: ") + oldest + L10n.T("。", "."),
+            L10n.T("· 历史项（asOf 之后已删除/改名）不提供打开、定位、删除等动作；复制路径/名称仍可用。", "· Deleted or renamed historical items cannot be opened, located or deleted. Their names and paths can still be copied."),
         };
 
         if (history.Truncated || Results.Count >= maxResults)
         {
-            lines.Add($"· 已达单次结果上限 {maxResults:N0} 项：请细化关键词，或在“索引与设置 → 最大检索结果数”调高上限。");
+            lines.Add((L10n.IsEnglish ? $"· Reached the {maxResults:N0}-result limit. Refine the search or raise the limit in Settings." : $"· 已达单次结果上限 {maxResults:N0} 项：请细化关键词，或在“索引与设置 → 最大检索结果数”调高上限。"));
         }
 
         if (failed)
         {
-            lines.Add("· 检索失败/降级原因：" + history.Error.Replace("\r\n", " / ").Replace("\n", " / "));
+            lines.Add(L10n.T("· 检索失败/降级原因：", "· Search errors or limitations: ") + history.Error.Replace("\r\n", " / ").Replace("\n", " / "));
         }
 
         string shortText = failed && Results.Count == 0
-            ? $"历史快照不可用 · {time}"
-            : $"● 历史快照 @ {time}（近似） · {Results.Count:N0} 项 · {history.ElapsedMs:N0} ms" +
-              (failed ? "（部分卷不可用）" : string.Empty);
+            ? (L10n.IsEnglish ? $"Snapshot unavailable · {time}" : $"历史快照不可用 · {time}")
+            : (L10n.IsEnglish ? $"● Snapshot at {time} (approx.) · {Results.Count:N0} items · {history.ElapsedMs:N0} ms" : $"● 历史快照 @ {time}（近似） · {Results.Count:N0} 项 · {history.ElapsedMs:N0} ms") +
+              (failed ? L10n.T("（部分卷不可用）", " (some drives unavailable)") : string.Empty);
 
         Ui.SetSummary(Summary, shortText, string.Join(Environment.NewLine, lines));
         Summary.ForeColor = failed ? Shell.Theme.Warning : Shell.Theme.Primary;
@@ -1020,7 +1020,7 @@ public abstract class ResultGridPage : UserControl
         var request = _sortCts = new CancellationTokenSource();
         var token = request.Token;
         Band.ShowStop = false;
-        Band.Begin(request, "正在按所选列排序…");
+        Band.Begin(request, L10n.T("正在按所选列排序…", "Sorting by column…"));
         _ = Task.Run(() =>
         {
             Exception? failure = null;
@@ -1041,7 +1041,7 @@ public abstract class ResultGridPage : UserControl
                     if (!ReferenceEquals(rows, Results) || IsDisposed) return;
                     if (failure != null)
                     {
-                        Ui.SetSummary(Summary, "排序失败", "排序失败：" + failure.Message);
+                        Ui.SetSummary(Summary, L10n.T("排序失败", "Sort failed"), L10n.T("排序失败：", "Sort failed: ") + failure.Message);
                         return;
                     }
                     rows.Clear();
@@ -1075,7 +1075,7 @@ public abstract class ResultGridPage : UserControl
             SecondarySortDescending = descending;
             Config.SecondarySortColumn = key;
             Config.SecondarySortDescending = descending;
-            Ui.SetSummary(Summary, $"二级排序：{key} {(descending ? "降序" : "升序")}");
+            Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Then by {key} ({(descending ? "descending" : "ascending")})" : $"二级排序：{key} {(descending ? "降序" : "升序")}"));
         }
         else
         {
@@ -1085,7 +1085,7 @@ public abstract class ResultGridPage : UserControl
             Config.SortDescending = descending;
             // An explicit header click disables the smart sort from then on, next launch included.
             Config.SortModeExplicit = true;
-            Ui.SetSummary(Summary, $"排序：{key} {(descending ? "降序" : "升序")}");
+            Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Sort by {key} ({(descending ? "descending" : "ascending")})" : $"排序：{key} {(descending ? "降序" : "升序")}"));
         }
 
         ApplySort();
@@ -1106,9 +1106,9 @@ public abstract class ResultGridPage : UserControl
         ApplySort();
         UpdateSortGlyphs();
         Grid.Invalidate();
-        Ui.SetSummary(Summary, "排序：最匹配（相关度）",
-            "相关度排序规则：完全同名 > 文件名前缀命中 > 词首命中 > 名称包含 > 仅路径包含；" +
-            "同分时文件名更短的优先，最后按索引序稳定收尾。点任意列头可切回按列排序。");
+        Ui.SetSummary(Summary, L10n.T("排序：最匹配（相关度）", "Sort by relevance"),
+            L10n.T("相关度排序规则：完全同名 > 文件名前缀命中 > 词首命中 > 名称包含 > 仅路径包含；", "Ranked by exact name, name prefix, word start, name substring, then path. ") +
+            L10n.T("同分时文件名更短的优先，最后按索引序稳定收尾。点任意列头可切回按列排序。", "Ties favor shorter names, then index order. Click a column header to sort by it."));
     }
 
 
@@ -1121,7 +1121,7 @@ public abstract class ResultGridPage : UserControl
         menu.ClearOptions();
 
         // Relevance is not a real column, so it gets a menu entry at the top.
-        var relevance = new ToolStripMenuItem("按相关度排序（最匹配）")
+        var relevance = new ToolStripMenuItem(L10n.T("按相关度排序（最匹配）", "Sort by relevance"))
         {
             Checked = string.Equals(SortColumn, "relevance", StringComparison.OrdinalIgnoreCase),
         };
@@ -1140,26 +1140,26 @@ public abstract class ResultGridPage : UserControl
                 continue;
             }
 
-            var item = new ToolStripMenuItem(layout.Title) { Checked = true, CheckOnClick = false };
+            var item = new ToolStripMenuItem(layout.DisplayTitle) { Checked = true, CheckOnClick = false };
             item.Click += (_, _) =>
             {
                 layout.Visible = false;
                 BuildColumns();
                 PersistColumnOrder();
-                Ui.SetSummary(Summary, $"已隐藏列：{layout.Title}（表头右键列菜单可恢复）");
+                Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Hidden: {layout.DisplayTitle}. Right-click a header to show it again." : $"已隐藏列：{layout.DisplayTitle}（表头右键列菜单可恢复）"));
             };
             menu.Items.Add(item);
         }
 
         foreach (var layout in Config.Columns.Where(c => !c.Visible).OrderBy(c => c.Order))
         {
-            var item = new ToolStripMenuItem(layout.Title) { Checked = false, CheckOnClick = false };
+            var item = new ToolStripMenuItem(layout.DisplayTitle) { Checked = false, CheckOnClick = false };
             item.Click += (_, _) =>
             {
                 layout.Visible = true;
                 BuildColumns();
                 PersistColumnOrder();
-                Ui.SetSummary(Summary, $"已显示列：{layout.Title}");
+                Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Shown: {layout.DisplayTitle}" : $"已显示列：{layout.DisplayTitle}"));
             };
             menu.Items.Add(item);
         }
@@ -1169,11 +1169,11 @@ public abstract class ResultGridPage : UserControl
         string currentName = Grid.Columns[columnIndex].Name;
         string currentTitle = Grid.Columns[columnIndex].HeaderText;
         int currentIndex = displayNames.IndexOf(currentName);
-        var up = new ToolStripMenuItem($"上移「{currentTitle}」") { Enabled = currentIndex > 0 };
+        var up = new ToolStripMenuItem((L10n.IsEnglish ? $"Move “{currentTitle}” up" : $"上移「{currentTitle}」")) { Enabled = currentIndex > 0 };
         up.Click += (_, _) => MoveColumn(currentIndex, -1);
         menu.Items.Add(up);
 
-        var down = new ToolStripMenuItem($"下移「{currentTitle}」")
+        var down = new ToolStripMenuItem((L10n.IsEnglish ? $"Move “{currentTitle}” down" : $"下移「{currentTitle}」"))
         {
             Enabled = currentIndex >= 0 && currentIndex < displayNames.Count - 1,
         };
@@ -1181,19 +1181,19 @@ public abstract class ResultGridPage : UserControl
         menu.Items.Add(down);
 
         menu.Items.Add(new ToolStripSeparator());
-        var reset = new ToolStripMenuItem("恢复默认列顺序");
+        var reset = new ToolStripMenuItem(L10n.T("恢复默认列顺序", "Reset column order"));
         reset.Click += (_, _) =>
         {
             Config.ColumnOrder = null;
             BuildColumns();
             PersistColumnOrder();
             Shell.SaveConfig();
-            Ui.SetSummary(Summary, "已恢复默认列顺序");
+            Ui.SetSummary(Summary, L10n.T("已恢复默认列顺序", "Column order reset"));
         };
         menu.Items.Add(reset);
 
         // Widths get their own reset entry; merging it with the order reset would surprise.
-        var resetWidths = new ToolStripMenuItem("恢复默认列宽（清除我拖过的宽度）")
+        var resetWidths = new ToolStripMenuItem(L10n.T("恢复默认列宽（清除我拖过的宽度）", "Reset column widths"))
         {
             Enabled = Config.ColumnWidths is { Count: > 0 },
         };
@@ -1201,7 +1201,7 @@ public abstract class ResultGridPage : UserControl
         {
             ResetUserColumnWidths();
             Shell.SaveConfig();
-            Ui.SetSummary(Summary, "已恢复默认列宽：所有列重新按窗口宽度自动分配");
+            Ui.SetSummary(Summary, L10n.T("已恢复默认列宽：所有列重新按窗口宽度自动分配", "Column widths now fit the window automatically"));
         };
         menu.Items.Add(resetWidths);
 
@@ -1332,7 +1332,7 @@ public abstract class ResultGridPage : UserControl
 
         var column = Grid.Columns.Cast<DataGridViewColumn>()
             .FirstOrDefault(c => string.Equals(c.Name, order[target], StringComparison.OrdinalIgnoreCase));
-        Ui.SetSummary(Summary, $"列顺序：已{(delta < 0 ? "上移" : "下移")}「{column?.HeaderText}」（表头右键可继续调整）");
+        Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Moved “{column?.HeaderText}” {(delta < 0 ? "up" : "down")}. Right-click a header to adjust." : $"列顺序：已{(delta < 0 ? "上移" : "下移")}「{column?.HeaderText}」（表头右键可继续调整）"));
     }
 
     protected virtual void OnCellValueNeeded(object? sender, DataGridViewCellValueEventArgs e)
@@ -1353,11 +1353,11 @@ public abstract class ResultGridPage : UserControl
             "size" => hit.Node.IsDirectory ? string.Empty : Ui.FormatSize(hit.Node.Size),
             "modified" => Ui.FormatFileTimeShort(hit.Node.Modified),
             "created" => Ui.FormatFileTimeShort(hit.Node.Created),
-            "type" => FileClassifier.Label(FileClassifier.Classify(hit.Path, hit.Node.IsDirectory)),
+            "type" => FileClassifier.DisplayLabel(FileClassifier.Classify(hit.Path, hit.Node.IsDirectory)),
             "ext" => VolumeIndex.ExtensionOf(hit.Path),
             "drive" => hit.Letter + ":",
             "attributes" => Ui.AttributesOf(hit.Node),
-            "risk" => hit.Node.IsDirectory ? "目录" : "文件",
+            "risk" => hit.Node.IsDirectory ? L10n.T("目录", "Folder") : L10n.T("文件", "File"),
             _ => string.Empty,
         };
     }
@@ -1704,7 +1704,7 @@ public abstract class ResultGridPage : UserControl
 
         public string? UnavailableReason => _hit.NodeIndex >= 0
             ? null
-            : "该项在 asOf 之后已被删除或改名，磁盘上已不存在（列表展示的是历史快照中的名称与位置）";
+            : L10n.T("该项在 asOf 之后已被删除或改名，磁盘上已不存在（列表展示的是历史快照中的名称与位置）", "This file was deleted or renamed after the snapshot. The list shows its former name and location.");
     }
 
     protected IReadOnlyList<IRowTarget> SelectedRowsAsTargets() =>
@@ -1751,9 +1751,9 @@ public abstract class ResultGridPage : UserControl
 
         if (candidate.NodeIndex < 0)
         {
-            Ui.SetSummary(Summary, "历史快照项已不存在，无法预览",
-                "该项在 asOf 之后已被删除或改名：列表里展示的是历史快照中的名称与位置，磁盘上已没有这个文件。" +
-                "可以复制路径/文件名核对，或用右键「查看变更轨迹…」看它经历了什么。");
+            Ui.SetSummary(Summary, L10n.T("历史快照项已不存在，无法预览", "Historical item unavailable for preview"),
+                L10n.T("该项在 asOf 之后已被删除或改名：列表里展示的是历史快照中的名称与位置，磁盘上已没有这个文件。", "This item was moved or deleted after the snapshot. The list shows its old name and location. ") +
+                L10n.T("可以复制路径/文件名核对，或用右键「查看变更轨迹…」看它经历了什么。", "Copy the path or name to check it, or right-click and open the change history."));
             return null;
         }
 
@@ -1803,7 +1803,7 @@ public abstract class ResultGridPage : UserControl
     }
 
     /// <summary>Shared entry point for Ctrl+Shift+E and the export menu item.</summary>
-    public void ExportAllResults() => ExportResults(Results, "全部结果");
+    public void ExportAllResults() => ExportResults(Results, L10n.T("全部结果", "All results"));
 
     /// <summary>Exports a snapshot of the result set (CSV, TSV, paths, JSON, EFU): the query may change
     /// while writing, and ResultExporter writes via a temp file and atomic replace.</summary>
@@ -1811,13 +1811,13 @@ public abstract class ResultGridPage : UserControl
     {
         if (hits.Count == 0)
         {
-            Ui.SetSummary(Summary, "没有可导出的结果", "先执行一次检索，或调整筛选条件后再导出。");
+            Ui.SetSummary(Summary, L10n.T("没有可导出的结果", "Nothing to export"), L10n.T("先执行一次检索，或调整筛选条件后再导出。", "Run a search or adjust the filters first."));
             return;
         }
 
         using var dialog = new SaveFileDialog
         {
-            Filter = "CSV 文件（Excel 可直接打开）|*.csv|TSV 文件|*.tsv|纯路径文本|*.txt|JSON|*.json|Everything 文件列表|*.efu|所有文件|*.*",
+            Filter = L10n.T("CSV 文件（Excel 可直接打开）|*.csv|TSV 文件|*.tsv|纯路径文本|*.txt|JSON|*.json|Everything 文件列表|*.efu|所有文件|*.*", "CSV (Excel)|*.csv|TSV|*.tsv|Paths only|*.txt|JSON|*.json|Everything file list|*.efu|All files|*.*"),
             FileName = $"DiskAtlas-{scope}-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             AddExtension = true,
@@ -1834,10 +1834,10 @@ public abstract class ResultGridPage : UserControl
         var format = ResultExporter.FormatFromPath(path);
         var snapshot = hits.ToList();
         var columns = Config.Columns
-            .Select(c => new ColumnLayout { Name = c.Name, Title = c.Title, Visible = c.Visible, Width = c.Width, Order = c.Order })
+            .Select(c => new ColumnLayout { Name = c.Name, Title = c.DisplayTitle, Visible = c.Visible, Width = c.Width, Order = c.Order })
             .ToList();
 
-        Ui.SetSummary(Summary, $"正在导出 {snapshot.Count:N0} 项…", path);
+        Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Exporting {snapshot.Count:N0} items…" : $"正在导出 {snapshot.Count:N0} 项…"), path);
         _ = Task.Run(() =>
         {
             try
@@ -1845,15 +1845,15 @@ public abstract class ResultGridPage : UserControl
                 ResultExporter.Export(path, snapshot, columns, format, CancellationToken.None);
                 PostExportDone(() =>
                 {
-                    Ui.SetSummary(Summary, $"已导出 {snapshot.Count:N0} 项", path);
-                    Shell.ShowToast("导出完成", $"{scope} {snapshot.Count:N0} 项 → {Path.GetFileName(path)}",
-                        "打开位置", () => FileOps.OpenLocation(path),
+                    Ui.SetSummary(Summary, (L10n.IsEnglish ? $"Exported {snapshot.Count:N0} items" : $"已导出 {snapshot.Count:N0} 项"), path);
+                    Shell.ShowToast(L10n.T("导出完成", "Export complete"), (L10n.IsEnglish ? $"{scope}: {snapshot.Count:N0} items → {Path.GetFileName(path)}" : $"{scope} {snapshot.Count:N0} 项 → {Path.GetFileName(path)}"),
+                        L10n.T("打开位置", "Show in folder"), () => FileOps.OpenLocation(path),
                         ToastWindow.ToastAccent.Success, AppIcon.Check);
                 });
             }
             catch (Exception ex)
             {
-                PostExportDone(() => Ui.ShowError(this, "导出失败：" + ex.Message));
+                PostExportDone(() => Ui.ShowError(this, L10n.T("导出失败：", "Export failed: ") + ex.Message));
             }
         });
     }

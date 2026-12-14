@@ -30,7 +30,7 @@ public sealed class DetailsSplitter : Control
         TabStop = true;
         SetStyle(ControlStyles.Selectable, true);
         AccessibleRole = AccessibleRole.Grip;
-        AccessibleDescription = "左右方向键每次调整十个逻辑像素，Home 或双击恢复默认宽度。";
+        AccessibleDescription = L10n.T("左右方向键每次调整十个逻辑像素，Home 或双击恢复默认宽度。", "Use Left or Right to adjust the width by 10 pixels. Press Home or double-click to reset.");
         Cursor = Cursors.VSplit;
         DoubleBuffered = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |

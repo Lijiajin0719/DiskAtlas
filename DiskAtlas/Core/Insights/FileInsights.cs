@@ -182,11 +182,11 @@ public static class FileInsights
     private static string DescribeKind(string source) =>
         System.IO.Path.GetExtension(source).ToLowerInvariant() switch
         {
-            ".csproj" or ".vbproj" or ".vcxproj" or ".fsproj" or ".sln" or ".props" or ".targets" => "工程引用",
-            ".html" or ".htm" or ".cshtml" or ".razor" or ".vue" or ".jsx" or ".tsx" or ".css" or ".scss" => "网页引用",
-            ".json" or ".xml" or ".yml" or ".yaml" or ".toml" or ".config" => "配置引用",
-            ".md" or ".txt" or ".tex" or ".bib" => "文档引用",
-            _ => "文本引用",
+            ".csproj" or ".vbproj" or ".vcxproj" or ".fsproj" or ".sln" or ".props" or ".targets" => L10n.T("工程引用", "Project reference"),
+            ".html" or ".htm" or ".cshtml" or ".razor" or ".vue" or ".jsx" or ".tsx" or ".css" or ".scss" => L10n.T("网页引用", "Web reference"),
+            ".json" or ".xml" or ".yml" or ".yaml" or ".toml" or ".config" => L10n.T("配置引用", "Configuration reference"),
+            ".md" or ".txt" or ".tex" or ".bib" => L10n.T("文档引用", "Document reference"),
+            _ => L10n.T("文本引用", "Text reference"),
         };
 }
 
@@ -228,11 +228,16 @@ public static class OperationPredictor
         // Recycle-bin deletes free nothing until the bin is emptied.
         forecast.ReclaimBytes = isDelete ? 0 : 0;
 
-        forecast.LowConfidence = history is null || history.Entries.Count(e => e.Operation.Contains("删除")) < 5;
+        forecast.LowConfidence = history is null || history.Entries.Count(e => IsDelete(e.Operation)) < 5;
 
         forecast.Summary = BuildSummary(forecast, isDelete, failureRate);
         return forecast;
     }
+
+    private static bool IsDelete(string operation) =>
+        operation.Contains("删除") || operation.Contains("回收") ||
+        operation.Contains("Recycle Bin", StringComparison.OrdinalIgnoreCase) ||
+        operation.StartsWith("Delete", StringComparison.OrdinalIgnoreCase);
 
     private static double EstimateFailureRate(OperationLog? history)
     {
@@ -242,7 +247,7 @@ public static class OperationPredictor
         }
 
         var deletes = history.Entries
-            .Where(e => e.Operation.Contains("删除") || e.Operation.Contains("回收"))
+            .Where(e => IsDelete(e.Operation))
             .ToList();
 
         if (deletes.Count < 5)
@@ -250,7 +255,7 @@ public static class OperationPredictor
             return 0.02;
         }
 
-        int failed = deletes.Count(e => e.Result.Contains("失败"));
+        int failed = deletes.Count(e => e.Result.Contains("失败") || e.Result.Contains("failed", StringComparison.OrdinalIgnoreCase));
         double rate = (double)failed / deletes.Count;
 
         // Shrink toward 2% when samples are few.
@@ -285,32 +290,32 @@ public static class OperationPredictor
     private static string BuildSummary(OperationForecast forecast, bool isDelete, double failureRate)
     {
         string time = forecast.EstimatedSeconds < 1
-            ? "不到 1 秒"
+            ? L10n.T("不到 1 秒", "Under a second")
             : forecast.EstimatedSeconds < 60
-                ? $"约 {forecast.EstimatedSeconds:0} 秒"
-                : $"约 {forecast.EstimatedSeconds / 60:0.0} 分钟";
+                ? (L10n.IsEnglish ? $"About {forecast.EstimatedSeconds:0} s" : $"约 {forecast.EstimatedSeconds:0} 秒")
+                : (L10n.IsEnglish ? $"About {forecast.EstimatedSeconds / 60:0.0} min" : $"约 {forecast.EstimatedSeconds / 60:0.0} 分钟");
 
         var parts = new List<string>
         {
-            $"{forecast.ItemCount:N0} 项 · {InsightFormat.Bytes(forecast.TotalBytes)}",
-            $"预计 {time}",
+            (L10n.IsEnglish ? $"{forecast.ItemCount:N0} items · {InsightFormat.Bytes(forecast.TotalBytes)}" : $"{forecast.ItemCount:N0} 项 · {InsightFormat.Bytes(forecast.TotalBytes)}"),
+            (L10n.IsEnglish ? $"Estimated time: {time}" : $"预计 {time}"),
         };
 
         if (forecast.ExpectedFailures > 0)
         {
-            parts.Add($"其中约 {forecast.ExpectedFailures} 项可能被占用而失败");
+            parts.Add((L10n.IsEnglish ? $"About {forecast.ExpectedFailures} items may be in use" : $"其中约 {forecast.ExpectedFailures} 项可能被占用而失败"));
         }
 
         if (isDelete)
         {
-            parts.Add("删除进回收站，清空后才释放空间");
+            parts.Add(L10n.T("删除进回收站，清空后才释放空间", "Space is reclaimed after emptying the Recycle Bin"));
         }
 
         if (forecast.LowConfidence)
         {
-            parts.Add("（历史样本不足，仅供参考）");
+            parts.Add(L10n.T("（历史样本不足，仅供参考）", " (limited history; estimate only)"));
         }
 
-        return string.Join("；", parts);
+        return string.Join(L10n.T("；", "; "), parts);
     }
 }

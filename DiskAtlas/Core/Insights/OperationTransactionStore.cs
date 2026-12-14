@@ -35,18 +35,18 @@ public sealed class OperationTransaction
 
     public string KindLabel => Kind switch
     {
-        "move" => "移动",
-        BatchRenamer.TransactionKindRename => "批量重命名",
-        _ => "删除",
+        "move" => L10n.T("移动", "Move"),
+        BatchRenamer.TransactionKindRename => L10n.T("批量重命名", "Batch rename"),
+        _ => L10n.T("删除", "Delete"),
     };
 
     public string StateLabel => State switch
     {
-        "completed" => "已完成",
-        "cancelled" => "已取消（部分执行）",
-        "undone" => "已撤销",
-        "undo-partial" => "部分撤销",
-        _ => "进行中",
+        "completed" => L10n.T("已完成", "Completed"),
+        "cancelled" => L10n.T("已取消（部分执行）", "Canceled (partial)"),
+        "undone" => L10n.T("已撤销", "Undone"),
+        "undo-partial" => L10n.T("部分撤销", "Partially undone"),
+        _ => L10n.T("进行中", "In progress"),
     };
 }
 
@@ -185,7 +185,7 @@ public static class OperationTransactionStore
             }
             catch (Exception ex)
             {
-                Log.Current.Warn("读取操作事务失败：" + ex.Message);
+                Log.Current.Warn(L10n.T("读取操作事务失败：", "Could not read transaction: ") + ex.Message);
             }
         }
 
@@ -205,20 +205,20 @@ public static class OperationTransactionStore
         var transaction = Load(id);
         if (transaction is null)
         {
-            undo.Message = "找不到这次操作的记录（事务文件可能已被清理）";
+            undo.Message = L10n.T("找不到这次操作的记录（事务文件可能已被清理）", "Transaction unavailable. Its record may have expired.");
             return undo;
         }
 
         if (transaction.State is "undone" or "undo-partial")
         {
-            undo.Message = "这次操作已经撤销过了，没有可重复撤销的内容";
+            undo.Message = L10n.T("这次操作已经撤销过了，没有可重复撤销的内容", "This transaction was already undone.");
             undo.ManifestPath = transaction.ManifestPath;
             return undo;
         }
 
         if (transaction.Items.Count == 0)
         {
-            undo.Message = "这次操作没有记录到可撤销的项";
+            undo.Message = L10n.T("这次操作没有记录到可撤销的项", "No reversible items were recorded.");
             undo.ManifestPath = transaction.ManifestPath;
             return undo;
         }
@@ -229,8 +229,8 @@ public static class OperationTransactionStore
             {
                 undo.Skipped = transaction.Items.Count;
                 undo.ManifestPath = transaction.ManifestPath;
-                undo.Message = "这次删除没有可用的清单文件，无法自动还原。" +
-                               "请打开桌面「回收站」，按「原位置」或「删除日期」找到文件后手动还原。";
+                undo.Message = L10n.T("这次删除没有可用的清单文件，无法自动还原。", "No deletion list is available for automatic restoration. ") +
+                               L10n.T("请打开桌面「回收站」，按「原位置」或「删除日期」找到文件后手动还原。", "Open the Recycle Bin and restore the files manually by original location or deletion date.");
                 return undo;
             }
 
@@ -242,9 +242,9 @@ public static class OperationTransactionStore
                 undo.Skipped = restore.Skipped.Count;
                 undo.ManifestPath = transaction.ManifestPath;
                 undo.Message = restore.Failed.Count == 0
-                    ? $"已从回收站还原 {restore.Restored.Count:N0} 项"
-                    : $"已还原 {restore.Restored.Count:N0} 项，{restore.Failed.Count:N0} 项失败（详见列表），" +
-                      $"{restore.Skipped.Count:N0} 项跳过";
+                    ? (L10n.IsEnglish ? $"Restored {restore.Restored.Count:N0} items from the Recycle Bin" : $"已从回收站还原 {restore.Restored.Count:N0} 项")
+                    : (L10n.IsEnglish ? $"{restore.Restored.Count:N0} restored, {restore.Failed.Count:N0} failed (see list), " : $"已还原 {restore.Restored.Count:N0} 项，{restore.Failed.Count:N0} 项失败（详见列表），") +
+                      (L10n.IsEnglish ? $"{restore.Skipped.Count:N0} skipped" : $"{restore.Skipped.Count:N0} 项跳过");
             }
             catch (OperationCanceledException)
             {
@@ -252,7 +252,7 @@ public static class OperationTransactionStore
             }
             catch (Exception ex)
             {
-                undo.Message = "撤销删除失败：" + ex.Message;
+                undo.Message = L10n.T("撤销删除失败：", "Could not undo deletion: ") + ex.Message;
                 return undo;
             }
         }
@@ -278,14 +278,14 @@ public static class OperationTransactionStore
                 {
                     if (!File.Exists(item.To) && !Directory.Exists(item.To))
                     {
-                        undo.Failed.Add((item.From, "移动后的文件已不存在，无法移回原位置"));
+                        undo.Failed.Add((item.From, L10n.T("移动后的文件已不存在，无法移回原位置", "Moved file no longer exists")));
                         progress?.Report((done, total));
                         continue;
                     }
 
                     if (File.Exists(item.From) || Directory.Exists(item.From))
                     {
-                        undo.Failed.Add((item.From, "原位置已被占用（有同名文件），未覆盖"));
+                        undo.Failed.Add((item.From, L10n.T("原位置已被占用（有同名文件），未覆盖", "Original path is occupied. Nothing was overwritten.")));
                         progress?.Report((done, total));
                         continue;
                     }
@@ -309,19 +309,19 @@ public static class OperationTransactionStore
                 }
                 catch (Exception ex)
                 {
-                    undo.Failed.Add((item.From, "移回失败：" + ex.Message));
+                    undo.Failed.Add((item.From, L10n.T("移回失败：", "Could not move back: ") + ex.Message));
                 }
 
                 progress?.Report((done, total));
             }
 
             undo.Message = undo.Failed.Count == 0
-                ? $"已把 {undo.Restored:N0} 项移回原位置"
-                : $"已移回 {undo.Restored:N0} 项，{undo.Failed.Count:N0} 项失败（详见列表）";
+                ? (L10n.IsEnglish ? $"Restored {undo.Restored:N0} items to their original locations" : $"已把 {undo.Restored:N0} 项移回原位置")
+                : (L10n.IsEnglish ? $"{undo.Restored:N0} moved back, {undo.Failed.Count:N0} failed (see list)" : $"已移回 {undo.Restored:N0} 项，{undo.Failed.Count:N0} 项失败（详见列表）");
         }
         else
         {
-            undo.Message = $"未知的事务类型：{transaction.Kind}";
+            undo.Message = (L10n.IsEnglish ? $"Unknown transaction type: {transaction.Kind}" : $"未知的事务类型：{transaction.Kind}");
             return undo;
         }
 
@@ -351,7 +351,7 @@ public static class OperationTransactionStore
             }
             catch (Exception ex)
             {
-                Log.Current.Warn("保存操作事务失败：" + ex.Message);
+                Log.Current.Warn(L10n.T("保存操作事务失败：", "Could not save transaction: ") + ex.Message);
             }
         }
     }

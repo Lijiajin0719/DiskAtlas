@@ -1,12 +1,5 @@
 {
-  // 阶段3·A4：清理规则可选的 PE 元数据条件（只对文件生效；每次扫描最多读取 2000 个文件的版本/签名信息，
-  // 超出后相关规则不再完整评估，扫描结果会带 MetadataNote 如实说明）：
-  //   "companyContains": ["Adobe"],            // 公司名包含任一子串（不区分大小写）
-  //   "companyEquals":   ["Microsoft Corporation"],
-  //   "productContains": ["Edge"],
-  //   "fileVersionMin":  "1.0.0.0",            // 版本下限（含）
-  //   "fileVersionMax":  "99.0.0.0",           // 版本上限（含）
-  //   "signed":          true                  // true=必须已签名 / false=必须未签名 / 缺省=不限制  "version": 1,
+  "version": 1,
   "protectedPaths": [
     "%WINDIR%\\",
     "%PROGRAMFILES%\\",

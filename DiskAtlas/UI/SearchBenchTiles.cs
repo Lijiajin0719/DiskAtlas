@@ -27,11 +27,11 @@ internal sealed partial class SearchBenchDialog
 
     private sealed class RecipeTile : Button
     {
-        private static readonly (AppIcon Icon, string Hint)[] Art =
+        private readonly (AppIcon Icon, string Hint)[] Art =
         [
-            (AppIcon.Doc, "7 天内修改"), (AppIcon.Disk, "512 MB 起"),
-            (AppIcon.Image, "今天创建"), (AppIcon.Code, "7 天内修改"),
-            (AppIcon.Clock, "回看 3 天前"), (AppIcon.Search, "不附加条件")
+            (AppIcon.Doc, L10n.T("7 天内修改", "Last 7 days")), (AppIcon.Disk, L10n.T("512 MB 起", "512 MB+")),
+            (AppIcon.Image, L10n.T("今天创建", "Created today")), (AppIcon.Code, L10n.T("7 天内修改", "Last 7 days")),
+            (AppIcon.Clock, L10n.T("回看 3 天前", "3 days ago")), (AppIcon.Search, L10n.T("不附加条件", "No filters"))
         ];
         private readonly int _index;
         private bool _hot, _selected;
@@ -42,7 +42,7 @@ internal sealed partial class SearchBenchDialog
             {
                 if (_selected == value) return;
                 _selected = value;
-                AccessibleDescription = Art[_index].Hint + (value ? "，已选择" : "");
+                AccessibleDescription = Art[_index].Hint + (value ? L10n.T("，已选择", ", selected") : "");
                 Invalidate();
             }
         }

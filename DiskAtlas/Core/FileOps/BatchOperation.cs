@@ -28,9 +28,9 @@ public sealed class QueryOperation
 
     public string Describe() => Kind switch
     {
-        QueryOperationKind.Delete => "删除（移入回收站，可还原）",
-        QueryOperationKind.Move => "移动到 " + (TargetDirectory ?? "(未指定)"),
-        _ => "无操作",
+        QueryOperationKind.Delete => L10n.T("删除（移入回收站，可还原）", "Delete (move to the Recycle Bin for recovery)"),
+        QueryOperationKind.Move => L10n.T("移动到 ", "Move to ") + (TargetDirectory ?? L10n.T("(未指定)", "(not specified)")),
+        _ => L10n.T("无操作", "No action"),
     };
 }
 
@@ -87,25 +87,26 @@ public static class BatchOperation
 
         if (operation is null || operation.Kind == QueryOperationKind.None)
         {
-            return Reject(result, "没有操作意图：这是一次普通检索，不会执行任何文件操作");
+            return Reject(result, L10n.T("没有操作意图：这是一次普通检索，不会执行任何文件操作", "This is a regular search. No file actions will run."));
         }
 
         if (hits is null || hits.Count == 0)
         {
-            return Reject(result, "查询没有命中任何对象，未执行");
+            return Reject(result, L10n.T("查询没有命中任何对象，未执行", "The query matched no items. No action was taken."));
         }
 
         if (hits.Count > MaxBatchItems)
         {
-            return Reject(result,
-                $"单批最多 {MaxBatchItems:N0} 项，本次命中 {hits.Count:N0} 项（未执行任何操作）；" +
+            return Reject(result, L10n.IsEnglish
+                ? $"Batch limit: {MaxBatchItems:N0} items. This query matched {hits.Count:N0}. Nothing changed. Narrow the search with path:, ext:, or kind: and try smaller batches."
+                : $"单批最多 {MaxBatchItems:N0} 项，本次命中 {hits.Count:N0} 项（未执行任何操作）；" +
                 "请用更精确的查询（path:/ext:/kind:）缩小范围后分批执行。");
         }
 
         if (operation.Kind == QueryOperationKind.Move &&
             string.IsNullOrWhiteSpace(operation.TargetDirectory))
         {
-            return Reject(result, "move: 缺少目标目录，未执行");
+            return Reject(result, L10n.T("move: 缺少目标目录，未执行", "move: enter a destination folder. No files were moved."));
         }
 
         rules ??= new RuleEngine(RuleEngine.Default());
@@ -119,7 +120,7 @@ public static class BatchOperation
             string path = FileOps.ToShellPath(hit.Path);
             if (path.Length == 0)
             {
-                result.Failed.Add((string.Empty, "空路径，已跳过"));
+                result.Failed.Add((string.Empty, L10n.T("空路径，已跳过", "Skipped an empty path.")));
                 continue;
             }
 
@@ -130,13 +131,13 @@ public static class BatchOperation
 
             if (hit.NodeIndex < 0)
             {
-                result.Failed.Add((path, "历史快照中的项（当前磁盘上已不存在），不能执行操作"));
+                result.Failed.Add((path, L10n.T("历史快照中的项（当前磁盘上已不存在），不能执行操作", "This snapshot item no longer exists on disk.")));
                 continue;
             }
 
             if (path.Length <= 3)
             {
-                result.Failed.Add((path, "卷根目录不可操作，已跳过"));
+                result.Failed.Add((path, L10n.T("卷根目录不可操作，已跳过", "Skipped the root of a volume.")));
                 continue;
             }
 
@@ -144,13 +145,15 @@ public static class BatchOperation
             {
                 string reason = rules.ProtectionReason(path);
                 result.Failed.Add((path,
+                    L10n.IsEnglish ? (reason.Length > 0 ? $"Skipped protected path ({reason})." : "Skipped protected path.") :
                     "受保护路径" + (reason.Length > 0 ? $"（{reason}）" : string.Empty) + "，已跳过"));
                 continue;
             }
 
             if (ContainsProtectedDescendant(rules, path))
             {
-                result.Failed.Add((path, "该目录包含受保护的系统目录，拒绝整体操作，已跳过"));
+                result.Failed.Add((path, L10n.T("该目录包含受保护的系统目录，拒绝整体操作，已跳过",
+                    "Skipped this folder because it contains a protected system folder.")));
                 continue;
             }
 
@@ -164,10 +167,10 @@ public static class BatchOperation
         {
             if (result.Failed.Count == 0)
             {
-                return Reject(result, "没有可执行的对象，未执行");
+                return Reject(result, L10n.T("没有可执行的对象，未执行", "No eligible items. No action was taken."));
             }
 
-            result.RejectReason = "没有可执行的对象（全部被安全闸跳过），未执行";
+            result.RejectReason = L10n.T("没有可执行的对象（全部被安全闸跳过），未执行", "Safety checks excluded every item. No action was taken.");
             result.Rejected = true;
             return result;
         }
@@ -304,18 +307,22 @@ public static class BatchOperation
         string target = PathUtil.Normalize(targetDirectory);
         if (target.Length < 3 || target[1] != ':' || !char.IsLetter(target[0]))
         {
-            return Reject(result, $"move: 目标必须是绝对目录路径（收到 “{targetDirectory}”）");
+            return Reject(result, L10n.IsEnglish
+                ? $"move: use an absolute destination path instead of “{targetDirectory}”."
+                : $"move: 目标必须是绝对目录路径（收到 “{targetDirectory}”）");
         }
 
         if (!Directory.Exists(target))
         {
-            return Reject(result, $"目标目录不存在：{target}（请先创建目标目录再执行）");
+            return Reject(result, L10n.IsEnglish
+                ? $"Create the destination folder first: {target}"
+                : $"目标目录不存在：{target}（请先创建目标目录再执行）");
         }
 
         string targetRoot = Path.GetPathRoot(target) ?? string.Empty;
         if (targetRoot.Length == 0)
         {
-            return Reject(result, $"无法识别目标目录所在分区：{target}");
+            return Reject(result, L10n.T("无法识别目标目录所在分区：", "Could not identify the destination volume: ") + target);
         }
 
         var executed = new List<OperationItem>(candidates.Count);
@@ -335,7 +342,8 @@ public static class BatchOperation
             string? sourceRoot = Path.GetPathRoot(source);
             if (!string.Equals(sourceRoot, targetRoot, StringComparison.OrdinalIgnoreCase))
             {
-                result.Failed.Add((source, "跨卷移动不执行（源与目标不在同一分区；请改用复制+删除）"));
+                result.Failed.Add((source, L10n.T("跨卷移动不执行（源与目标不在同一分区；请改用复制+删除）",
+                    "Cannot move across volumes. Copy the item and verify the copy before deleting the original.")));
                 progress?.Report((done, total));
                 continue;
             }
@@ -343,7 +351,7 @@ public static class BatchOperation
             string name = Path.GetFileName(source);
             if (name.Length == 0)
             {
-                result.Failed.Add((source, "无法识别文件名"));
+                result.Failed.Add((source, L10n.T("无法识别文件名", "Could not determine the file name.")));
                 progress?.Report((done, total));
                 continue;
             }
@@ -351,14 +359,15 @@ public static class BatchOperation
             string destination = Path.Combine(target, name);
             if (File.Exists(destination) || Directory.Exists(destination))
             {
-                result.Failed.Add((source, $"目标位置已存在同名项：{destination}"));
+                result.Failed.Add((source, L10n.T("目标位置已存在同名项：", "The destination already exists: ") + destination));
                 progress?.Report((done, total));
                 continue;
             }
 
             if (candidate.IsDirectory && IsUnder(destination, source))
             {
-                result.Failed.Add((source, "不能把目录移动到它自己或它的子目录里（会形成循环）"));
+                result.Failed.Add((source, L10n.T("不能把目录移动到它自己或它的子目录里（会形成循环）",
+                    "A folder cannot be moved into itself or one of its subfolders.")));
                 progress?.Report((done, total));
                 continue;
             }
@@ -406,15 +415,15 @@ public static class BatchOperation
     {
         if (ex is IOException io && (io.HResult & 0xFFFF) == 32)
         {
-            return "文件被占用（可能有程序正在使用）";
+            return L10n.T("文件被占用（可能有程序正在使用）", "The file is in use by another app.");
         }
 
         if (ex is UnauthorizedAccessException)
         {
-            return "权限不足";
+            return L10n.T("权限不足", "Access denied.");
         }
 
-        return "移动失败：" + ex.Message;
+        return L10n.T("移动失败：", "Move failed: ") + ex.Message;
     }
 
     private readonly struct Candidate

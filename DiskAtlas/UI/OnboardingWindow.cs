@@ -4,7 +4,7 @@ public sealed class OnboardingWindow : DeskDialog
 {
     public OnboardingWindow(Theme theme, Rectangle? ownerBounds = null, int? ownerDpi = null)
     {
-        Text = "欢迎使用 DiskAtlas";
+        Text = L10n.T("欢迎使用 DiskAtlas", "Welcome to DiskAtlas");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = ControlBox = MaximizeBox = MinimizeBox = false;
@@ -16,7 +16,7 @@ public sealed class OnboardingWindow : DeskDialog
         var guide = new Panel { AutoScroll = true, TabStop = false, BackColor = theme.Surface };
         var start = new FluentButton
         {
-            Name = "StartUsing", Text = "开始使用", Tone = FluentButton.ButtonTone.Primary,
+            Name = "StartUsing", Text = L10n.T("开始使用", "Get started"), Tone = FluentButton.ButtonTone.Primary,
             DialogResult = DialogResult.OK, TabIndex = 0
         };
         Controls.AddRange([guide, start]);
@@ -46,9 +46,9 @@ public sealed class OnboardingWindow : DeskDialog
             guide.Controls.AddRange([label, note]);
         }
 
-        AddTip(AppIcon.Database, "首次建立索引", "索引在后台建立。下次启动时会直接加载已有索引。", theme.Primary);
-        AddTip(AppIcon.Search, "按名称或条件查找", "输入 *.pdf 查找 PDF 文件，输入 报告|总结 查找名称包含任一关键词的文件。", theme.Success);
-        AddTip(AppIcon.Bolt, "随时回到搜索", "双击托盘图标打开主窗口。按 Ctrl+F 聚焦搜索框，按 F1 查看快捷键。", theme.Warning);
+        AddTip(AppIcon.Database, L10n.T("首次建立索引", "Building your first index"), L10n.T("索引在后台建立。下次启动时会直接加载已有索引。", "DiskAtlas indexes your files in the background and reuses the index next time you open the app."), theme.Primary);
+        AddTip(AppIcon.Search, L10n.T("按名称或条件查找", "Search by name or filter"), L10n.T("输入 *.pdf 查找 PDF 文件，输入 报告|总结 查找名称包含任一关键词的文件。", "Try *.pdf to find PDFs, or report|summary to find files with either word in their name."), theme.Success);
+        AddTip(AppIcon.Bolt, L10n.T("随时回到搜索", "Get back to search"), L10n.T("双击托盘图标打开主窗口。按 Ctrl+F 聚焦搜索框，按 F1 查看快捷键。", "Double-click the tray icon to reopen DiskAtlas. Press Ctrl+F to start a search or F1 for shortcuts."), theme.Warning);
 
         DialogStyle.Layout(this, 550, d =>
         {

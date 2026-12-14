@@ -347,7 +347,7 @@ public sealed class SidebarNav : Panel
 
     private readonly BallSwitch _ballSwitch = new();
     private readonly ResizeGrip _grip;
-    private readonly RailButton _collapse = new("收起导航", AppIcon.ChevronRight);
+    private readonly RailButton _collapse = new(L10n.T("收起导航", "Collapse"), AppIcon.ChevronRight);
     private readonly ThemedToolTip _tip = new();
     private readonly Animator _cueAnim = new();
     private double _indY;
@@ -355,15 +355,16 @@ public sealed class SidebarNav : Panel
     private bool _collapsed;
     private bool _saveQueued;
     private bool? _lastBallState;
-    private const int MinLogical = 104, MaxLogical = 280, DefaultLogical = 178;
+    private const int MaxLogical = 280, DefaultLogical = 178;
+    private static int MinLogical => L10n.IsEnglish ? 172 : 104;
 
-    private static readonly (string Key, string Label, AppIcon Icon)[] Pages =
+    private readonly (string Key, string Label, AppIcon Icon)[] Pages =
     {
-        ("search","文件检索",AppIcon.Search), ("recent","近期文件",AppIcon.Clock),
-        ("duplicates","重复候选",AppIcon.Copy), ("cleanup","清理建议",AppIcon.Broom),
-        ("stats","分类统计",AppIcon.Chart), ("insight","搜索洞察",AppIcon.Target),
-        ("agents","AI 空间",AppIcon.AgentStorage), ("background","后台管理",AppIcon.BackgroundApps),
-        ("settings","设置",AppIcon.Gear), ("log","运行日志",AppIcon.Doc)
+        ("search",L10n.T("文件检索", "File search"),AppIcon.Search), ("recent",L10n.T("近期文件", "Recent files"),AppIcon.Clock),
+        ("duplicates",L10n.T("重复候选", "Duplicates"),AppIcon.Copy), ("cleanup",L10n.T("清理建议", "Cleanup"),AppIcon.Broom),
+        ("stats",L10n.T("分类统计", "Statistics"),AppIcon.Chart), ("insight",L10n.T("搜索洞察", "Insights"),AppIcon.Target),
+        ("agents",L10n.T("AI 空间", "AI Space"),AppIcon.AgentStorage), ("background",L10n.T("后台管理", "Background Manager"),AppIcon.BackgroundApps),
+        ("settings",L10n.T("设置", "Settings"),AppIcon.Gear), ("log",L10n.T("运行日志", "Activity log"),AppIcon.Doc)
     };
 
     private int Px(int n) => Math.Max(1, (int)Math.Round(n * DeviceDpi / 96d));
@@ -374,7 +375,7 @@ public sealed class SidebarNav : Panel
     public SidebarNav(AppShell shell, Action<string> onNavigate)
     {
         _shell = shell;
-        Name = "NightNavigation"; AccessibleName = "功能导航";
+        Name = "NightNavigation"; AccessibleName = L10n.T("功能导航", "Navigation");
         _collapsed = shell.Config.NavigationCollapsed;
         _grip = new ResizeGrip(this) { Name="NavigationResizeGrip", TabIndex=4 };
         Dock = DockStyle.Left; Width = _collapsed ? Compact : Expanded; DoubleBuffered = true;
@@ -400,7 +401,7 @@ public sealed class SidebarNav : Panel
 
         _collapse.Click += (_,_) => Collapsed=!Collapsed;
 
-        _tip.SetToolTip(_grip,"拖动调整导航宽度；左右键微调，Shift 加速；Home 或双击复位");
+        _tip.SetToolTip(_grip,L10n.T("拖动调整导航宽度；左右键微调，Shift 加速；Home 或双击复位", "Drag to resize. Use Left or Right for finer steps, or hold Shift for larger steps. Double-click or press Home to reset."));
         Controls.Add(_ballSwitch); Controls.Add(_collapse); Controls.Add(_grip);
         _shell.FloatingEnabledChanged += ReflectBall;
         UpdateRailContents(); ApplyTheme(); RefreshStatus();
@@ -420,7 +421,7 @@ public sealed class SidebarNav : Panel
     {
         foreach (var b in _links) b.Compact=_collapsed;
         _collapse.Compact=_ballSwitch.Compact=_collapsed;
-        _collapse.AccessibleName=_collapse.Text=_collapsed?"展开导航":"收起导航";
+        _collapse.AccessibleName=_collapse.Text=_collapsed?L10n.T("展开导航", "Expand"):L10n.T("收起导航", "Collapse");
         _tip.SetToolTip(_collapse,_collapse.Text);
     }
 
@@ -516,7 +517,7 @@ public sealed class SidebarNav : Panel
             foreach (var b in _links)
             {
                 b.CurrentPage = Equals(b.Tag, value);
-                b.AccessibleDescription = b.CurrentPage ? "当前页面" : "转到该页面";
+                b.AccessibleDescription = b.CurrentPage ? L10n.T("当前页面", "Current page") : L10n.T("转到该页面", "Open page");
                 b.Invalidate();
                 if (changed && b.CurrentPage && _list.Visible) _list.ScrollControlIntoView(b);
             }
@@ -574,8 +575,8 @@ public sealed class SidebarNav : Panel
         if(IsDisposed||_lastBallState==on) return;
         _lastBallState=on;
         _ballSwitch.Checked=on;
-        _ballSwitch.AccessibleDescription=on?"已开启桌面悬浮球":"已关闭桌面悬浮球";
-        _tip.SetToolTip(_ballSwitch,_ballSwitch.AccessibleDescription+"，单击切换 · Ctrl+Shift+B");
+        _ballSwitch.AccessibleDescription=on?L10n.T("已开启桌面悬浮球", "Quick search is on"):L10n.T("已关闭桌面悬浮球", "Quick search is off");
+        _tip.SetToolTip(_ballSwitch,_ballSwitch.AccessibleDescription+L10n.T("，单击切换 · Ctrl+Shift+B", ". Click to toggle · Ctrl+Shift+B"));
         _ballSwitch.Invalidate();
     }
 
@@ -584,6 +585,8 @@ public sealed class SidebarNav : Panel
         base.OnLayout(e);
         if (_links is null || _list is null || _collapse is null || _grip is null) return;
         int inset=Px(10), gap=Px(2), item=Math.Max(Px(40),Font.Height+Px(10));
+        if (L10n.IsEnglish && !_collapsed)
+            item = Math.Max(item, 2 * Ui.MeasureHeight(_shell.Theme.FontBodyMedium) + Px(4));
         int foot=Math.Max(Px(31),Font.Height+Px(7)), bottom=Height-inset, grip=Px(6);
         int body=Math.Max(1,Width-grip), inner=Math.Max(1,body-2*inset);
         _grip.SetBounds(body,0,grip,Height);
@@ -626,7 +629,7 @@ public sealed class SidebarNav : Panel
         internal bool Compact;
         internal BallSwitch()
         {
-            Text="悬浮球"; AccessibleName="桌面悬浮球开关"; AutoSize=false; AutoCheck=false;
+            Text=L10n.T("悬浮球", "Quick search"); AccessibleName=L10n.T("桌面悬浮球开关", "Quick search floating button"); AutoSize=false; AutoCheck=false;
             Cursor=Cursors.Hand; FlatStyle=FlatStyle.Flat; TabStop=true;
             SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|
                      ControlStyles.AllPaintingInWmPaint|ControlStyles.ResizeRedraw,true);
@@ -704,7 +707,7 @@ public sealed class SidebarNav : Panel
         internal ResizeGrip(SidebarNav rail)
         {
             _rail=rail; Cursor=Cursors.VSplit; TabStop=true; AccessibleRole=AccessibleRole.Grip;
-            AccessibleName="调整导航宽度";AccessibleDescription="左右键调宽，Shift 加速，Home 恢复默认";
+            AccessibleName=L10n.T("调整导航宽度", "Resize navigation");AccessibleDescription=L10n.T("左右键调宽，Shift 加速，Home 恢复默认", "Press Left or Right to resize, hold Shift for larger steps, or press Home to reset.");
             SetStyle(ControlStyles.Selectable|ControlStyles.StandardDoubleClick|ControlStyles.UserPaint|
                      ControlStyles.ResizeRedraw|ControlStyles.OptimizedDoubleBuffer,true);
         }
@@ -816,7 +819,7 @@ public sealed class SidebarNav : Panel
             {
                 using var field = new SolidBrush(t.SidebarHover); Theme.FillRoundedRectangle(g,field,r,radius);
             }
-            int glyph = Px(16), x = Compact ? (Width-glyph)/2 : Px(12);
+            int glyph = Px(16), x = Compact ? (Width-glyph)/2 : Px(L10n.IsEnglish ? 7 : 12);
             var ink = CurrentPage ? t.Primary : _hover ? t.TextPrimary : t.TextSecondary;
             var glyphRect=new Rectangle(x,(Height-glyph)/2,glyph,glyph);
             var footer = FooterAnchor?.Invoke();
@@ -837,11 +840,20 @@ public sealed class SidebarNav : Panel
             else Icons.Draw(g,_icon,glyphRect,ink,Math.Max(1.3f,DeviceDpi/80f));
             if (!Compact)
             {
-                x = footer?.LabelX ?? (x + glyph + Px(11));
-                TextRenderer.DrawText(g,Text,CurrentPage ? t.FontBodyMedium : t.FontBody,
-                    new Rectangle(x,0,Math.Max(0,Width-x-Px(10)),Height),CurrentPage ? t.TextPrimary : ink,
-                    TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|
-                    TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);
+                x = footer?.LabelX ?? (x + glyph + Px(L10n.IsEnglish ? 6 : 11));
+                int width = Math.Max(0, Width - x - Px(L10n.IsEnglish ? 4 : 10));
+                var font = CurrentPage ? t.FontBodyMedium : t.FontBody;
+                var color = CurrentPage ? t.TextPrimary : ink;
+                const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+                int split = L10n.IsEnglish ? Text.IndexOf(' ') : -1;
+                if (split > 0 && Ui.MeasureWidth(Text, t.FontBodyMedium) > width)
+                {
+                    int half = Height / 2;
+                    TextRenderer.DrawText(g, Text[..split], font, new Rectangle(x, 0, width, half), color, flags);
+                    TextRenderer.DrawText(g, Text[(split + 1)..], font, new Rectangle(x, half, width, Height - half), color, flags);
+                }
+                else TextRenderer.DrawText(g, Text, font, new Rectangle(x, 0, width, Height), color, flags);
             }
             if (Focused && ShowFocusCues)
                 ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-Px(3),-Px(3)),t.BorderFocus,t.Sidebar);
@@ -886,8 +898,8 @@ public sealed class FluentSearchBox : Panel
 
         _inner.BorderStyle = BorderStyle.None;
         _inner.Font = shell.Theme.FontBody;
-        _inner.AccessibleName = "文件搜索表达式";
-        _inner.PlaceholderText = "搜索全盘文件：关键词、*.log、ext:pdf、size:>10MB、date:today";
+        _inner.AccessibleName = L10n.T("文件搜索表达式", "File search query");
+        _inner.PlaceholderText = L10n.T("搜索全盘文件：关键词、*.log、ext:pdf、size:>10MB、date:today", "Search files: keyword, *.log, ext:pdf, size:>10MB, date:today");
         _inner.BackColor = shell.Theme.Surface;
         _inner.ForeColor = shell.Theme.TextPrimary;
         _inner.Margin = Padding.Empty;
@@ -1359,7 +1371,7 @@ public sealed class ThemedComboBox : ComboBox
         public override AccessibleStates State=>(base.State&~(AccessibleStates.Expanded|AccessibleStates.Collapsed))|
             (_control._dropped?AccessibleStates.Expanded:AccessibleStates.Collapsed);
         public override string? Value { get=>_control.GetItemText(_control.SelectedItem);set=>base.Value=value; }
-        public override string? DefaultAction=>_control._dropped?"收起":"展开";
+        public override string? DefaultAction=>_control._dropped?L10n.T("收起", "Collapse"):L10n.T("展开", "Expand");
         public override void DoDefaultAction(){if(_control._dropped)_control.FinishSelection(-1);else _control.OpenSelection();}
         public override int GetChildCount()=>_control._dropped&&_control._popup!=null?1:0;
         public override AccessibleObject? GetChild(int index)=>index==0&&GetChildCount()!=0?_control._popup!.ListAccessibility:null;
@@ -2689,7 +2701,7 @@ public sealed class FilterChipBar : Panel
 {
     private readonly AppShell _shell;
     private readonly Action<string> _onChipSelected;
-    private string _activeChip = "全部";
+    private string _activeChip = L10n.T("全部", "All");
     private int _hoverIndex = -1;
     private int _selectedIndex;
     private bool _inLayout;
@@ -2697,17 +2709,17 @@ public sealed class FilterChipBar : Panel
 
     private readonly List<(string Title, string Query)> _chips = new()
     {
-        ("全部", ""),
-        ("文档", "ext:doc,docx,pdf,txt,xlsx,pptx,md"),
-        ("图片", "ext:png,jpg,jpeg,gif,webp,svg,bmp"),
-        ("视频", "ext:mp4,mkv,avi,mov,wmv,flv"),
-        ("音频", "ext:mp3,wav,flac,aac,ogg"),
-        ("压缩包", "ext:zip,rar,7z,tar,gz"),
-        ("代码", "ext:cs,java,py,go,rs,cpp,c,h,ts,js,html,json"),
-        ("程序", "ext:exe,msi,bat,cmd,ps1"),
-        ("文件夹", "type:folder"),
-        ("今天", "date:today"),
-        ("大于 100MB", "size:>100MB"),
+        (L10n.T("全部", "All"), ""),
+        (L10n.T("文档", "Documents"), "ext:doc,docx,pdf,txt,xlsx,pptx,md"),
+        (L10n.T("图片", "Images"), "ext:png,jpg,jpeg,gif,webp,svg,bmp"),
+        (L10n.T("视频", "Videos"), "ext:mp4,mkv,avi,mov,wmv,flv"),
+        (L10n.T("音频", "Audio"), "ext:mp3,wav,flac,aac,ogg"),
+        (L10n.T("压缩包", "Archives"), "ext:zip,rar,7z,tar,gz"),
+        (L10n.T("代码", "Code"), "ext:cs,java,py,go,rs,cpp,c,h,ts,js,html,json"),
+        (L10n.T("程序", "Apps"), "ext:exe,msi,bat,cmd,ps1"),
+        (L10n.T("文件夹", "Folders"), "type:folder"),
+        (L10n.T("今天", "Today"), "date:today"),
+        (L10n.T("大于 100MB", "Over 100 MB"), "size:>100MB"),
     };
 
     private readonly List<Rectangle> _chipBounds = new();
@@ -2780,7 +2792,7 @@ public sealed class FilterChipBar : Panel
 
     public void Reset()
     {
-        _activeChip = "全部";
+        _activeChip = L10n.T("全部", "All");
         _selectedIndex = 0;
         Invalidate();
     }
@@ -3023,8 +3035,8 @@ public sealed class DetailPreviewPanel : Panel
 
         int headerTop = D(14) + scrollY;
         int headerHeight = Math.Max(LogicalToDeviceUnits(24), theme.FontSubtitle.Height + LogicalToDeviceUnits(2));
-        int titleWidth = Math.Min(contentWidth, TextMetrics.Width("详细信息", theme.FontSubtitle) + LogicalToDeviceUnits(6));
-        TextRenderer.DrawText(g, "详细信息", theme.FontSubtitle,
+        int titleWidth = Math.Min(contentWidth, TextMetrics.Width(L10n.T("详细信息", "Details"), theme.FontSubtitle) + LogicalToDeviceUnits(6));
+        TextRenderer.DrawText(g, L10n.T("详细信息", "Details"), theme.FontSubtitle,
             new Rectangle(Pad, headerTop, titleWidth, headerHeight), theme.TextPrimary,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
             TextFormatFlags.NoPrefix);
@@ -3038,10 +3050,11 @@ public sealed class DetailPreviewPanel : Panel
 
         var hit = _currentHit;
         var icon = hit.Node.IsDirectory ? AppIcon.Folder : Icons.ForPath(hit.Path, false);
-        string ext = hit.Node.IsDirectory ? "文件夹" : Path.GetExtension(hit.Path).TrimStart('.').ToUpperInvariant();
+        string folderLabel = L10n.T("文件夹", "Folder");
+        string ext = hit.Node.IsDirectory ? folderLabel : Path.GetExtension(hit.Path).TrimStart('.').ToUpperInvariant();
         if (string.IsNullOrEmpty(ext))
         {
-            ext = "文件";
+            ext = L10n.T("文件", "File");
         }
 
         int extLeft = Pad + titleWidth + LogicalToDeviceUnits(10);
@@ -3077,7 +3090,7 @@ public sealed class DetailPreviewPanel : Panel
             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         if (TextMetrics.WrappedHeight(hit.Name, theme.FontTitle, contentWidth) > nameHeight)
         {
-            _clipped.Add((nameRect, "名称", hit.Name));
+            _clipped.Add((nameRect, L10n.T("名称", "Name"), hit.Name));
         }
 
         y = nameTop + nameHeight + D(6);
@@ -3096,7 +3109,7 @@ public sealed class DetailPreviewPanel : Panel
             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
         if (Ui.MeasureWidth(hit.Path, theme.FontBody) > pathRect.Width)
         {
-            _clipped.Add((pathRect, "完整路径", hit.Path));
+            _clipped.Add((pathRect, L10n.T("完整路径", "Full path"), hit.Path));
         }
 
         y = pathBox.Bottom + D(10);
@@ -3106,10 +3119,11 @@ public sealed class DetailPreviewPanel : Panel
         if (_historicalSnapshot)
         {
             string badge = missingInSnapshot
-                ? "历史快照 · 该项在 asOf 之后已不存在"
-                : "历史快照 · 大小/时间可能是当前值（近似）";
-            int badgeW = Ui.MeasureWidth(badge, theme.FontMicro) + 18;
-            var badgeRect = new Rectangle(Pad, y, badgeW, 22);
+                ? L10n.T("历史快照 · 该项在 asOf 之后已不存在", "Snapshot · No longer on disk")
+                : L10n.T("历史快照 · 大小/时间可能是当前值（近似）", "Snapshot · Size and dates may be current");
+            int badgeW = Math.Min(contentWidth, Ui.MeasureWidth(badge, theme.FontMicro) + D(18));
+            int badgeH = Math.Max(D(22), TextMetrics.WrappedHeight(badge, theme.FontMicro, Math.Max(1, badgeW - D(12))) + D(6));
+            var badgeRect = new Rectangle(Pad, y, badgeW, badgeH);
             using (var brush = new SolidBrush(missingInSnapshot ? theme.WarningSubtle : theme.PrimarySubtle))
             {
                 Theme.FillRoundedRectangle(g, brush, badgeRect, 6);
@@ -3120,42 +3134,44 @@ public sealed class DetailPreviewPanel : Panel
                 Theme.DrawRoundedRectangle(g, pen, badgeRect, 6);
             }
 
-            TextRenderer.DrawText(g, badge, theme.FontMicro, badgeRect,
+            TextRenderer.DrawText(g, badge, theme.FontMicro, Rectangle.Inflate(badgeRect, -D(6), -D(3)),
                 missingInSnapshot ? theme.Warning : theme.Primary,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
             y = badgeRect.Bottom + D(10);
         }
 
-        y = DrawSectionTitle(g, theme, "基本信息", y, contentWidth);
+        y = DrawSectionTitle(g, theme, L10n.T("基本信息", "Overview"), y, contentWidth);
         string sizeText = hit.Node.IsDirectory
             ? "—"
-            : (missingInSnapshot ? "不可知（历史补回项）" : Ui.FormatSize(hit.Node.Size));
-        string modifiedText = missingInSnapshot ? "不可知（历史补回项）" : Ui.FormatFileTime(hit.Node.Modified);
-        string createdText = missingInSnapshot ? "不可知（USN 日志不含创建时间）" : Ui.FormatFileTime(hit.Node.Created);
-        y = DrawField(g, theme, "大小", sizeText, y, contentWidth);
-        y = DrawField(g, theme, "类型", hit.Node.IsDirectory ? "文件夹" : $"{ext} 文件", y, contentWidth);
-        y = DrawField(g, theme, "修改时间", modifiedText, y, contentWidth);
-        y = DrawField(g, theme, "创建时间", createdText, y, contentWidth);
-        y = DrawField(g, theme, "所在磁盘", $"{char.ToUpperInvariant(hit.Letter)}:", y, contentWidth);
+            : (missingInSnapshot ? L10n.T("不可知（历史补回项）", "Unknown (historic entry)") : Ui.FormatSize(hit.Node.Size));
+        string modifiedText = missingInSnapshot ? L10n.T("不可知（历史补回项）", "Unknown (historic entry)") : Ui.FormatFileTime(hit.Node.Modified);
+        string createdText = missingInSnapshot ? L10n.T("不可知（USN 日志不含创建时间）", "Unknown (not in the USN journal)") : Ui.FormatFileTime(hit.Node.Created);
+        y = DrawField(g, theme, L10n.T("大小", "Size"), sizeText, y, contentWidth);
+        string type = hit.Node.IsDirectory ? folderLabel
+            : L10n.IsEnglish ? (ext == "File" ? ext : $"{ext} file") : $"{ext} 文件";
+        y = DrawField(g, theme, L10n.T("类型", "Type"), type, y, contentWidth);
+        y = DrawField(g, theme, L10n.T("修改时间", "Modified"), modifiedText, y, contentWidth);
+        y = DrawField(g, theme, L10n.T("创建时间", "Created"), createdText, y, contentWidth);
+        y = DrawField(g, theme, L10n.T("所在磁盘", "Drive"), $"{char.ToUpperInvariant(hit.Letter)}:", y, contentWidth);
 
         y += D(10);
-        y = DrawSectionTitle(g, theme, "属性", y, contentWidth);
+        y = DrawSectionTitle(g, theme, L10n.T("属性", "Attributes"), y, contentWidth);
 
         // Attribute badges show only flags the FileNode actually has; none are inferred from the name.
         var attributes = Ui.AttributesOf(hit.Node)
-            .Split('、', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            .Split(L10n.IsEnglish ? ',' : '、', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         int chipX = Pad;
         int chipHeight = Math.Max(D(24), Ui.MeasureHeight(theme.FontMicro) + D(6));
         foreach (var attr in attributes)
         {
             (Color badgeAccent, Color badgeBack) = attr switch
             {
-                "加密" => (theme.Danger, theme.DangerSubtle),
-                "压缩" or "云端占位" or "联接/符号链接" => (theme.Primary, theme.PrimarySubtle),
-                "脱机" or "系统" => (theme.Warning, theme.WarningSubtle),
-                "隐藏" => (theme.TextSecondary, theme.SecondarySurface),
-                "大小待补充" => (theme.TextMuted, theme.SecondarySurface),
+                "加密（EFS）" or "Encrypted (EFS)" => (theme.Danger, theme.DangerSubtle),
+                "压缩" or "Compressed" or "云占位（仅联机保留）" or "Cloud placeholder"
+                    or "联接/符号链接" or "Junction / symbolic link" => (theme.Primary, theme.PrimarySubtle),
+                "离线（内容不在本机）" or "Offline" or "系统" or "System" => (theme.Warning, theme.WarningSubtle),
+                "大小待补充" or "Size unknown" => (theme.TextMuted, theme.SecondarySurface),
                 _ => (theme.TextSecondary, theme.SecondarySurface),
             };
 
@@ -3185,11 +3201,12 @@ public sealed class DetailPreviewPanel : Panel
                 g.FillEllipse(dotBrush, chip.X + D(8), chip.Y + (chipHeight - dot) / 2, dot, dot);
             }
 
-            TextRenderer.DrawText(g, attr, theme.FontMicro,
-                new Rectangle(chip.X + D(8) + dot + D(6), chip.Y, chip.Width - D(16) - dot - D(6), chip.Height),
-                badgeAccent,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+            var textBox = new Rectangle(chip.X + D(8) + dot + D(6), chip.Y, Math.Max(1, chip.Width - D(16) - dot - D(6)), chip.Height);
+            TextRenderer.DrawText(g, attr, theme.FontMicro, textBox, badgeAccent,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            if (Ui.MeasureWidth(attr, theme.FontMicro) > textBox.Width)
+                _clipped.Add((chip, L10n.T("属性", "Attributes"), attr));
             chipX += w + D(6);
         }
 
@@ -3200,7 +3217,7 @@ public sealed class DetailPreviewPanel : Panel
         if (_tags.Count > 0)
         {
             y += D(14);
-            y = DrawSectionTitle(g, theme, "标签", y, contentWidth);
+            y = DrawSectionTitle(g, theme, L10n.T("标签", "Tags"), y, contentWidth);
             int tagX = Pad;
             int tagH = Math.Max(D(24), Ui.MeasureHeight(theme.FontMicro) + D(6));
             foreach (var tag in _tags)
@@ -3245,19 +3262,22 @@ public sealed class DetailPreviewPanel : Panel
         }
 
         string hint = missingInSnapshot
-            ? "该项现已不存在：只能 Ctrl+C 复制路径 · 右键「查看变更轨迹…」"
+            ? L10n.T("该项现已不存在：只能 Ctrl+C 复制路径 · 右键「查看变更轨迹…」", "No longer on disk. Ctrl+C copies the path. Right-click for change history.")
             : _historicalSnapshot
-                ? "历史快照项：名称/位置为 asOf 时刻 · Ctrl+C 复制路径"
-                : "双击打开 · Ctrl+Enter 定位 · Ctrl+C 复制路径";
-        int hintHeight = Ui.MeasureHeight(theme.FontMicro) + D(4);
+                ? L10n.T("历史快照项：名称/位置为 asOf 时刻 · Ctrl+C 复制路径", "Snapshot name and location · Ctrl+C copies the path")
+                : L10n.T("双击打开 · Ctrl+Enter 定位 · Ctrl+C 复制路径", "Double-click to open · Ctrl+Enter to locate · Ctrl+C to copy the path");
+        int hintHeight = L10n.IsEnglish
+            ? TextMetrics.WrappedHeight(hint, theme.FontMicro, contentWidth) + D(4)
+            : Ui.MeasureHeight(theme.FontMicro) + D(4);
         y += D(10);
-        bool showHint = Ui.MeasureWidth(hint, theme.FontMicro) < contentWidth;
+        bool showHint = L10n.IsEnglish || Ui.MeasureWidth(hint, theme.FontMicro) < contentWidth;
         SetContentHeight(y - scrollY + (showHint ? hintHeight : 0) + D(14));
         if (showHint)
         {
             TextRenderer.DrawText(g, hint, theme.FontMicro,
                 new Rectangle(Pad, y, contentWidth, hintHeight), theme.TextMuted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                (L10n.IsEnglish ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine) |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
@@ -3291,14 +3311,14 @@ public sealed class DetailPreviewPanel : Panel
 
         Icons.Draw(g, AppIcon.File, new Rectangle(cx - 13, cy - 13, 26, 26), theme.TextMuted, 1.6f);
 
-        TextRenderer.DrawText(g, "未选择文件", theme.FontBodyMedium,
-            new Rectangle(Pad, cy + 48, Width - Pad - RightPad, 22), theme.TextSecondary,
+        TextRenderer.DrawText(g, L10n.T("未选择文件", "No file selected"), theme.FontBodyMedium,
+            new Rectangle(Pad, cy + 48, Width - Pad - RightPad, D(22)), theme.TextSecondary,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
             TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
 
-        TextRenderer.DrawText(g, "在左侧列表中选择一项，这里会显示\n大小、时间、路径与文件属性",
+        TextRenderer.DrawText(g, L10n.T("在左侧列表中选择一项，这里会显示\n大小、时间、路径与文件属性", "Select a result to view its details."),
             theme.FontCaption,
-            new Rectangle(Pad, cy + 70, Width - Pad - RightPad, 44), theme.TextMuted,
+            new Rectangle(Pad, cy + 48 + D(22), Width - Pad - RightPad, D(58)), theme.TextMuted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak |
             TextFormatFlags.NoPrefix);
     }
@@ -4000,7 +4020,7 @@ public sealed class SearchProgressBand : Control
     private double _sweep;
     private double? _progress;
     private long _hits;
-    private string _label = "正在检索…";
+    private string _label = L10n.T("正在检索…", "Searching…");
     private bool _busy;
 
     // Shared stop entry for long tasks; clicking cancels the current CTS.
@@ -4275,8 +4295,8 @@ public sealed class SearchProgressBand : Control
 
         int pillH = Math.Max(26, (int)(27 * sc));
         int pillY = railH + Math.Max(0, (Height - railH - pillH) / 2);
-        string percent = _progress is double pv ? $"{pv:P0}" : "准备中…";
-        string hitsText = _hits > 0 ? $"{_hits:N0} 项" : string.Empty;
+        string percent = _progress is double pv ? $"{pv:P0}" : L10n.T("准备中…", "Preparing…");
+        string hitsText = _hits > 0 ? $"{_hits:N0} " + L10n.T("项", _hits == 1 ? "item" : "items") : string.Empty;
 
         int spin = (int)(14 * sc);
         int gap = (int)(9 * sc);
@@ -4287,7 +4307,7 @@ public sealed class SearchProgressBand : Control
         int barW = (int)(110 * sc);
 
         // Stop pill appears only for cancellable tasks; narrow widths give up the bar and hit count first.
-        string stopText = "停止";
+        string stopText = L10n.T("停止", "Stop");
         int stopTextW = TextMetrics.Width(stopText, theme.FontCaption, noPadding: false);
         int stopW = ShowStop ? Math.Max((int)Math.Round(42 * sc), stopTextW + (int)Math.Round(18 * sc)) : 0;
         int stopH = Math.Max(18, (int)Math.Round(21 * sc));

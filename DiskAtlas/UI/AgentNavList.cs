@@ -315,7 +315,7 @@ internal sealed class AgentNavList : Control, IWheelScrollTarget
         public override AccessibleStates State => AccessibleStates.Selectable | AccessibleStates.Focusable |
             (owner.SelectedIndex == index ? AccessibleStates.Selected | (owner.Focused ? AccessibleStates.Focused : AccessibleStates.None) : AccessibleStates.None) |
             (owner.GetItemRectangle(index).IntersectsWith(owner.ClientRectangle) ? AccessibleStates.None : AccessibleStates.Offscreen);
-        public override string DefaultAction => "选择";
+        public override string DefaultAction => L10n.T("选择", "Select");
         public override void DoDefaultAction() => owner.SelectedIndex = index;
         public override void Select(AccessibleSelection flags)
         {

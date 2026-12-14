@@ -214,6 +214,17 @@ public static class FileClassifier
         return result;
     }
 
+    public static string DisplayLabel(FileKind kind) => DisplayLabel(Label(kind));
+
+    public static string DisplayLabel(string key) => !L10n.IsEnglish ? key : key switch
+    {
+        "文件夹" => "Folder", "图片" => "Image", "视频" => "Video", "音频" => "Audio",
+        "文档" => "Document", "表格" => "Spreadsheet", "演示文稿" => "Presentation",
+        "压缩包" => "Archive", "程序" => "Application", "代码" => "Code",
+        "数据库" => "Database", "字体" => "Font", "系统" => "System",
+        "文件" => "File", "其他" => "Other", _ => key
+    };
+
     public static string Label(FileKind kind) => kind switch
     {
         FileKind.Folder => "文件夹",
@@ -349,6 +360,21 @@ public enum StatsDimension
 
 public sealed class StatsRow
 {
+    internal StatsDimension? Dimension { get; init; }
+    internal string DisplayKey => !L10n.IsEnglish ? Key : Dimension switch
+    {
+        StatsDimension.Kind => FileClassifier.DisplayLabel(Key),
+        StatsDimension.SizeBucket or StatsDimension.TimeBucket => Key switch
+        {
+            "0 字节" => "0 bytes", "今天" => "Today", "昨天" => "Yesterday",
+            "本周" => "This week", "本月" => "This month", "今年" => "This year",
+            "更早" => "Earlier", "未知" => "Unknown", _ => Key
+        },
+        StatsDimension.Extension when Key == "（无扩展名）" => "(No extension)",
+        StatsDimension.Extension when Key == "（文件夹）" => "(Folder)",
+        _ => Key
+    };
+
     public string Key { get; set; } = string.Empty;
     public long Count { get; set; }
     public long Bytes { get; set; }
@@ -368,12 +394,12 @@ public sealed class StatsReport
 
     public string DimensionLabel => Dimension switch
     {
-        StatsDimension.Kind => "类型",
-        StatsDimension.Extension => "扩展名",
-        StatsDimension.TopFolder => "所在文件夹",
-        StatsDimension.Drive => "磁盘分区",
-        StatsDimension.SizeBucket => "大小区间",
-        StatsDimension.TimeBucket => "时间维度",
+        StatsDimension.Kind => L10n.T("类型", "Type"),
+        StatsDimension.Extension => L10n.T("扩展名", "Extension"),
+        StatsDimension.TopFolder => L10n.T("所在文件夹", "Folder"),
+        StatsDimension.Drive => L10n.T("磁盘分区", "Drive"),
+        StatsDimension.SizeBucket => L10n.T("大小区间", "Size range"),
+        StatsDimension.TimeBucket => L10n.T("时间维度", "Date range"),
         _ => Dimension.ToString(),
     };
 }
@@ -520,7 +546,7 @@ public sealed class StatsEngine
                 if (ct.IsCancellationRequested) return new StatsReport { Dimension = dimension };
                 if (!merged.TryGetValue(row.Key, out var target))
                 {
-                    target = new StatsRow { Key = row.Key };
+                    target = new StatsRow { Key = row.Key, Dimension = dimension };
                     merged[row.Key] = target;
                 }
                 target.Count += row.Count;

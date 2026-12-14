@@ -57,17 +57,17 @@ public static class PathDiagnosis
         if (normalized.Length == 0)
         {
             result.Status = DiagnosisStatus.NotExist;
-            result.Message = "路径为空";
-            result.Suggestions.Add("输入一个完整的绝对路径，例如 D:\\项目\\文件.txt");
+            result.Message = L10n.T("路径为空", "Path is empty");
+            result.Suggestions.Add(L10n.T("输入一个完整的绝对路径，例如 D:\\项目\\文件.txt", "Enter a full path, such as D:\\Projects\\notes.txt"));
             return result;
         }
 
         if (normalized.Length < 3 || normalized[1] != ':' || !char.IsLetter(normalized[0]))
         {
             result.Status = DiagnosisStatus.NotExist;
-            result.VolumeMode = "未知（不是本机盘符路径）";
-            result.Message = $"不是本机绝对路径：{normalized}";
-            result.Suggestions.Add("DiskAtlas 只索引本地固定卷；网络路径/相对路径不在诊断范围内");
+            result.VolumeMode = L10n.T("未知（不是本机盘符路径）", "Unknown (not a local drive path)");
+            result.Message = (L10n.IsEnglish ? $"Not an absolute local path: {normalized}" : $"不是本机绝对路径：{normalized}");
+            result.Suggestions.Add(L10n.T("DiskAtlas 只索引本地固定卷；网络路径/相对路径不在诊断范围内", "Diagnostics cover fixed local drives, not network or relative paths."));
             return result;
         }
 
@@ -87,10 +87,10 @@ public static class PathDiagnosis
         var volume = engine.GetVolume(letter);
         result.VolumeIndexed = volume is not null && volume.Count > 0;
         result.VolumeMode = volume is null
-            ? $"卷 {letter}: 未建立索引"
+            ? (L10n.IsEnglish ? $"Drive {letter}: is not indexed" : $"卷 {letter}: 未建立索引")
             : volume.FileSystem == "SCAN"
-                ? "目录扫描索引（受限模式）"
-                : "MFT/USN 完整索引";
+                ? L10n.T("目录扫描索引（受限模式）", "Folder scan (restricted mode)")
+                : L10n.T("MFT/USN 完整索引", "Full MFT/USN index");
 
         result.MatchedExclusionRule = FindMatchingEntry(config?.ExcludedDirectories, normalized);
         result.InIgnoreList = FindMatchingEntry(config?.IgnorePaths, normalized).Length > 0;
@@ -107,30 +107,30 @@ public static class PathDiagnosis
         if (permissionDenied)
         {
             result.Status = DiagnosisStatus.PermissionOrError;
-            result.Message = $"没有权限访问：{normalized}（系统拒绝读取该路径）";
-            result.Suggestions.Add("以管理员身份运行 DiskAtlas 后再诊断/索引");
+            result.Message = (L10n.IsEnglish ? $"Access denied: {normalized}" : $"没有权限访问：{normalized}（系统拒绝读取该路径）");
+            result.Suggestions.Add(L10n.T("以管理员身份运行 DiskAtlas 后再诊断/索引", "Run DiskAtlas as administrator and try again."));
             return result;
         }
 
         if (result.MatchedExclusionRule.Length > 0)
         {
             result.Status = DiagnosisStatus.Excluded;
-            result.Message = $"该路径命中排除规则：{result.MatchedExclusionRule}";
+            result.Message = (L10n.IsEnglish ? $"Exclusion rule matched: {result.MatchedExclusionRule}" : $"该路径命中排除规则：{result.MatchedExclusionRule}");
             if (inIndex)
             {
-                result.Message += "；索引里仍有旧记录（排除规则重建索引后才完全生效）";
+                result.Message += L10n.T("；索引里仍有旧记录（排除规则重建索引后才完全生效）", ". Old entries remain until the index is rebuilt.");
             }
 
-            result.Suggestions.Add($"从「索引与设置 → 排除目录」里移除：{result.MatchedExclusionRule}");
-            result.Suggestions.Add("或在「索引与设置」点「重建索引」让排除规则立即生效");
+            result.Suggestions.Add((L10n.IsEnglish ? $"Remove this entry from Settings → Excluded folders: {result.MatchedExclusionRule}" : $"从「索引与设置 → 排除目录」里移除：{result.MatchedExclusionRule}"));
+            result.Suggestions.Add(L10n.T("或在「索引与设置」点「重建索引」让排除规则立即生效", "Or rebuild the index in Settings to apply exclusions now."));
             return result;
         }
 
         if (result.InIgnoreList)
         {
             result.Status = DiagnosisStatus.Excluded;
-            result.Message = "该路径在全局忽略列表里：检索、清理与洞察都会跳过它";
-            result.Suggestions.Add("从「索引与设置 → 忽略路径」里移除对应前缀");
+            result.Message = L10n.T("该路径在全局忽略列表里：检索、清理与洞察都会跳过它", "Ignored globally: search, cleanup and insights skip this path.");
+            result.Suggestions.Add(L10n.T("从「索引与设置 → 忽略路径」里移除对应前缀", "Remove the matching prefix in Settings → Ignored paths."));
             return result;
         }
 
@@ -139,15 +139,15 @@ public static class PathDiagnosis
             if (!result.ExistsOnDisk)
             {
                 result.Status = DiagnosisStatus.NotExist;
-                result.Message = $"磁盘上不存在该路径，且卷 {letter}: 未建立索引：{normalized}";
-                result.Suggestions.Add("检查路径拼写；若卷是移动硬盘/网络盘，请先接入并索引");
+                result.Message = (L10n.IsEnglish ? $"Path missing and drive {letter}: not indexed: {normalized}" : $"磁盘上不存在该路径，且卷 {letter}: 未建立索引：{normalized}");
+                result.Suggestions.Add(L10n.T("检查路径拼写；若卷是移动硬盘/网络盘，请先接入并索引", "Check the spelling and make sure the drive is connected and indexed."));
                 return result;
             }
 
             result.Status = DiagnosisStatus.NotScanned;
-            result.Message = $"卷 {letter}: 尚未建立索引，因此这个路径搜不到";
-            result.Suggestions.Add("以管理员身份运行 DiskAtlas 以启用 MFT/USN 全盘索引");
-            result.Suggestions.Add("或把所在目录加入「手动索引目录」后重建索引");
+            result.Message = (L10n.IsEnglish ? $"Drive {letter}: is not indexed, so search cannot find this path." : $"卷 {letter}: 尚未建立索引，因此这个路径搜不到");
+            result.Suggestions.Add(L10n.T("以管理员身份运行 DiskAtlas 以启用 MFT/USN 全盘索引", "Run DiskAtlas as administrator to enable MFT/USN indexing."));
+            result.Suggestions.Add(L10n.T("或把所在目录加入「手动索引目录」后重建索引", "Or add the folder to manual indexing and rebuild."));
             return result;
         }
 
@@ -155,12 +155,12 @@ public static class PathDiagnosis
         {
             result.Status = DiagnosisStatus.Indexed;
             result.Message = indexedIsDirectory
-                ? $"目录已在索引中：{normalized}"
-                : $"文件已在索引中：{normalized}";
+                ? (L10n.IsEnglish ? $"Indexed folder: {normalized}" : $"目录已在索引中：{normalized}")
+                : (L10n.IsEnglish ? $"Indexed file: {normalized}" : $"文件已在索引中：{normalized}");
             if (!result.ExistsOnDisk)
             {
-                result.Message += "（但磁盘上已不存在——索引可能过期，等增量同步或重建索引）";
-                result.Suggestions.Add("在「索引与设置」点「重建索引」，或稍等 USN 增量同步");
+                result.Message += L10n.T("（但磁盘上已不存在——索引可能过期，等增量同步或重建索引）", " (missing from disk; wait for sync or rebuild the index)");
+                result.Suggestions.Add(L10n.T("在「索引与设置」点「重建索引」，或稍等 USN 增量同步", "Rebuild the index in Settings or wait for USN sync."));
             }
 
             return result;
@@ -169,24 +169,24 @@ public static class PathDiagnosis
         if (!result.ExistsOnDisk)
         {
             result.Status = DiagnosisStatus.NotExist;
-            result.Message = $"磁盘上不存在该路径：{normalized}";
-            result.Suggestions.Add("检查路径拼写（是否已被删除/改名/移动）");
-            result.Suggestions.Add("若文件确实存在，可能在索引建立之后才创建：等 USN 增量同步或重建索引");
+            result.Message = (L10n.IsEnglish ? $"Path not found on disk: {normalized}" : $"磁盘上不存在该路径：{normalized}");
+            result.Suggestions.Add(L10n.T("检查路径拼写（是否已被删除/改名/移动）", "Check the spelling or whether the file was deleted, renamed or moved."));
+            result.Suggestions.Add(L10n.T("若文件确实存在，可能在索引建立之后才创建：等 USN 增量同步或重建索引", "For recent files, wait for USN sync or rebuild the index."));
             return result;
         }
 
         result.Status = DiagnosisStatus.NotScanned;
-        result.Message = $"磁盘上有这个路径，但索引里没有：{normalized}";
+        result.Message = (L10n.IsEnglish ? $"On disk but not indexed: {normalized}" : $"磁盘上有这个路径，但索引里没有：{normalized}");
         if (result.InManualDir)
         {
-            result.Message += "（它在手动索引目录里，可能尚未扫描）";
+            result.Message += L10n.T("（它在手动索引目录里，可能尚未扫描）", " (manual indexing may not have reached this folder yet)");
         }
 
-        result.Suggestions.Add("在「索引与设置」点「重建索引」");
-        result.Suggestions.Add("或把所在目录加入「手动索引目录」/移除排除规则后重建");
+        result.Suggestions.Add(L10n.T("在「索引与设置」点「重建索引」", "Rebuild the index in Settings."));
+        result.Suggestions.Add(L10n.T("或把所在目录加入「手动索引目录」/移除排除规则后重建", "Alternatively, add the folder to manual indexing or remove the exclusion, then rebuild."));
         if (config is not null && !result.InManualDir && config.IncludeDirectories.Count == 0)
         {
-            result.Suggestions.Add("若该目录不在系统盘，请在设置里加入「手动索引目录」");
+            result.Suggestions.Add(L10n.T("若该目录不在系统盘，请在设置里加入「手动索引目录」", "For non-system drives, add the folder to manual indexing in Settings."));
         }
 
         return result;

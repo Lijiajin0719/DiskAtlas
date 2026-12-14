@@ -54,14 +54,14 @@ internal sealed class NightUtilityButton : Button
     private bool _hover, _toggled;
     internal NightUtilityButton(AppIcon? icon)
     {
-        _icon = icon; TabStop = true; FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0;
+        _icon = icon; UseMnemonic = false; TabStop = true; FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0;
         Cursor = Cursors.Hand;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
     }
     internal bool Toggled { get => _toggled; set { _toggled = value; Invalidate(); } }
     private int S(int n) => Math.Max(1, LogicalToDeviceUnits(n));
-    internal int IdealWidth => Ui.MeasureWidth(Text, Font) + S(_icon.HasValue ? 34 : 39);
+    internal int IdealWidth => Ui.MeasureWidth(Text.Replace("&", "&&"), Font) + S(_icon.HasValue ? 34 : 39);
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Invalidate(); }
     protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
@@ -86,7 +86,7 @@ internal sealed class NightUtilityButton : Button
             TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter);
         int x = left+iconW+gap;
         TextRenderer.DrawText(g, Text, Font, new Rectangle(x,0,Math.Max(1,Width-x),Height),ink,
-            TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+            TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -118,11 +118,11 @@ internal sealed class DetailPaneButton : Button
     internal void SetPaneState(bool available, bool open)
     {
         Enabled = available; _open = open;
-        AccessibleName = open ? "收起详细信息" : "打开详细信息";
+        AccessibleName = open ? L10n.T("收起详细信息", "Hide details") : L10n.T("打开详细信息", "Show details");
         AccessibleDescription = available
-            ? (open ? "详细信息已展开，可收起右侧面板。" : "详细信息已收起，可展开右侧面板。")
-            : "有检索结果后可以打开详细信息。";
-        if (available) AccessibleDescription += " 快捷键 Alt+P。";
+            ? (open ? L10n.T("详细信息已展开，可收起右侧面板。", "Details are visible. Collapse the panel on the right.") : L10n.T("详细信息已收起，可展开右侧面板。", "Details are hidden. Expand the panel on the right."))
+            : L10n.T("有检索结果后可以打开详细信息。", "Details are available when the search returns results.");
+        if (available) AccessibleDescription += L10n.T(" 快捷键 Alt+P。", " Shortcut: Alt+P.");
         _tip.SetToolTip(this, available ? AccessibleName + "（Alt+P）" : AccessibleDescription);
         Invalidate();
     }

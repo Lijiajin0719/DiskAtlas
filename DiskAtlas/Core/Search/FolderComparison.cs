@@ -37,10 +37,10 @@ internal static class FolderComparison
             get
             {
                 var reasons = new List<string>();
-                if (Unreadable != 0) reasons.Add($"{Unreadable:N0} 处无法读取");
-                if (Links != 0) reasons.Add($"跳过 {Links:N0} 项链接或重解析点");
+                if (Unreadable != 0) reasons.Add((L10n.IsEnglish ? $"{Unreadable:N0} unreadable" : $"{Unreadable:N0} 处无法读取"));
+                if (Links != 0) reasons.Add((L10n.IsEnglish ? $"Skipped {Links:N0} links or reparse points" : $"跳过 {Links:N0} 项链接或重解析点"));
                 if (Limit.Length != 0) reasons.Add(Limit);
-                return string.Join("、", reasons);
+                return string.Join(L10n.T("、", ", "), reasons);
             }
         }
     }
@@ -61,10 +61,10 @@ internal static class FolderComparison
         ct.ThrowIfCancellationRequested();
         string left = Normalize(a, "A"), right = Normalize(b, "B");
         if (Names.Equals(left, right))
-            throw new ArgumentException("A 和 B 指向同一目录，请选择两个不同的文件夹。");
+            throw new ArgumentException(L10n.T("A 和 B 指向同一目录，请选择两个不同的文件夹。", "A and B are the same folder. Choose two different folders."));
         if (left.StartsWith(right, StringComparison.OrdinalIgnoreCase) ||
             right.StartsWith(left, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("两个文件夹不能互相包含，请换一个目录。");
+            throw new ArgumentException(L10n.T("两个文件夹不能互相包含，请换一个目录。", "One folder is inside the other. Choose separate folders."));
 
         CheckRoot(left, "A", ct);
         CheckRoot(right, "B", ct);
@@ -121,10 +121,10 @@ internal static class FolderComparison
         rows.Sort(static (x, y) => Names.Compare(x.RelativePath, y.RelativePath));
         ct.ThrowIfCancellationRequested();
         string coverage = complete
-            ? "按相对路径对照文件，只比类型、大小和修改时间，不验内容，不单列目录。"
-            : "未完成，仅列已配对的文件。" +
-              (warningA.Length == 0 ? "" : $" A：{warningA}。") +
-              (warningB.Length == 0 ? "" : $" B：{warningB}。");
+            ? L10n.T("按相对路径对照文件，只比类型、大小和修改时间，不验内容，不单列目录。", "Matches by relative path. Checks type, size and modified time, not file contents or empty folders.")
+            : L10n.T("未完成，仅列已配对的文件。", "Incomplete comparison. Only paired files are shown.") +
+              (warningA.Length == 0 ? "" : (L10n.IsEnglish ? $" A: {warningA}." : $" A：{warningA}。")) +
+              (warningB.Length == 0 ? "" : (L10n.IsEnglish ? $" B: {warningB}." : $" B：{warningB}。"));
         return new(rows, first.Files.Count, second.Files.Count, onlyA, onlyB, common, changed, complete, coverage);
     }
 
@@ -133,19 +133,19 @@ internal static class FolderComparison
         string value = path.Trim().Trim('"').Replace('/', '\\');
         if (value.Length < 3 || !char.IsAsciiLetter(value[0]) || value[1] != ':' || value[2] != '\\' ||
             value.AsSpan(2).IndexOfAny(Path.GetInvalidPathChars()) >= 0 || value.AsSpan(2).IndexOfAny(':', '*', '?') >= 0)
-            throw new ArgumentException($"{side} 需要本机文件夹的完整路径，例如 D:\\资料。");
+            throw new ArgumentException((L10n.IsEnglish ? $"Enter a full local path for {side}, e.g. D:\\Documents." : $"{side} 需要本机文件夹的完整路径，例如 D:\\资料。"));
 
         string absolute = Path.GetFullPath(value);
         foreach (string part in absolute[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
             if (part.EndsWith('.') || part.EndsWith(' '))
-                throw new ArgumentException($"{side} 包含无效的目录名。");
+                throw new ArgumentException((L10n.IsEnglish ? $"{side} contains an invalid folder name." : $"{side} 包含无效的目录名。"));
         return Path.TrimEndingDirectorySeparator(absolute).TrimEnd('\\') + "\\";
     }
 
     private static void CheckRoot(string path, string side, CancellationToken ct)
     {
         if (new DriveInfo(path[..3]).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram))
-            throw new ArgumentException($"{side} 只支持本机磁盘上的文件夹。");
+            throw new ArgumentException((L10n.IsEnglish ? $"{side} must be on a local drive." : $"{side} 只支持本机磁盘上的文件夹。"));
         try
         {
             for (int pos = 2; pos >= 0; pos = path.IndexOf('\\', pos + 1))
@@ -153,14 +153,14 @@ internal static class FolderComparison
                 ct.ThrowIfCancellationRequested();
                 var attributes = File.GetAttributes(pos == 2 ? path[..3] : path[..pos]);
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new ArgumentException($"{side} 路径经过链接或重解析点，请选择实际目录。");
+                    throw new ArgumentException((L10n.IsEnglish ? $"{side} passes through a link or reparse point. Choose the target folder directly." : $"{side} 路径经过链接或重解析点，请选择实际目录。"));
                 if ((attributes & FileAttributes.Directory) == 0)
-                    throw new ArgumentException($"{side} 不是文件夹。");
+                    throw new ArgumentException((L10n.IsEnglish ? $"{side} is not a folder." : $"{side} 不是文件夹。"));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new IOException($"{side} 文件夹不存在、已断开或没有访问权限。", ex);
+            throw new IOException((L10n.IsEnglish ? $"{side} is missing, disconnected or inaccessible." : $"{side} 文件夹不存在、已断开或没有访问权限。"), ex);
         }
     }
 
@@ -189,11 +189,11 @@ internal static class FolderComparison
                     ct.ThrowIfCancellationRequested();
                     if ((chars += item.FullName.Length) > MaxPathChars)
                     {
-                        result.Limit = "累计路径过长，请缩小范围";
+                        result.Limit = L10n.T("累计路径过长，请缩小范围", "Combined paths exceed the limit. Narrow the scope");
                         return result;
                     }
                     if (!names.Add(item.Name))
-                        throw new ArgumentException($"{side} 包含仅大小写不同的同名项，请缩小范围。");
+                        throw new ArgumentException((L10n.IsEnglish ? $"{side} contains names differing only in case. Narrow the scope." : $"{side} 包含仅大小写不同的同名项，请缩小范围。"));
                     var attrs = item.Attributes;
                     if ((attrs & FileAttributes.ReparsePoint) != 0)
                     {
@@ -204,7 +204,7 @@ internal static class FolderComparison
                     {
                         if (++folders > MaxFolders)
                         {
-                            result.Limit = $"超过 {MaxFolders:N0} 个目录，请缩小范围";
+                            result.Limit = (L10n.IsEnglish ? $"Over {MaxFolders:N0} folders. Narrow the scope" : $"超过 {MaxFolders:N0} 个目录，请缩小范围");
                             return result;
                         }
                         result.Directories.Add(folder.FullName[root.Length..], folder.FullName);
@@ -214,7 +214,7 @@ internal static class FolderComparison
                     {
                         if (result.Files.Count >= maxFiles)
                         {
-                            result.Limit = $"超过 {maxFiles:N0} 个文件，请缩小范围";
+                            result.Limit = (L10n.IsEnglish ? $"Over {maxFiles:N0} files. Narrow the scope" : $"超过 {maxFiles:N0} 个文件，请缩小范围");
                             return result;
                         }
                         string key = file.FullName[root.Length..];
@@ -225,7 +225,7 @@ internal static class FolderComparison
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 if (dir == root)
-                    throw new IOException($"{side} 无法完整读取所选目录，请检查权限或重新选择。", ex);
+                    throw new IOException((L10n.IsEnglish ? $"Could not fully read {side}. Check permissions or choose another folder." : $"{side} 无法完整读取所选目录，请检查权限或重新选择。"), ex);
                 result.Unreadable++;
             }
         }

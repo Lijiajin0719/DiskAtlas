@@ -94,7 +94,7 @@ public static class InstanceChannel
             {
                 thread.Start();
                 _serverThread = thread;
-                Log.Current.Info($"实例转交通道已启动：{PipeName}");
+                Log.Current.Info((L10n.IsEnglish ? $"Instance pipe started: {PipeName}" : $"实例转交通道已启动：{PipeName}"));
             }
             catch (Exception ex)
             {
@@ -102,7 +102,7 @@ public static class InstanceChannel
                 _serverThread = null;
                 _cts.Dispose();
                 _cts = null;
-                Log.Current.Warn("实例转交通道启动失败：" + ex.Message);
+                Log.Current.Warn(L10n.T("实例转交通道启动失败：", "Could not start the instance pipe: ") + ex.Message);
             }
         }
     }
@@ -163,7 +163,7 @@ public static class InstanceChannel
         }
         catch (Exception ex)
         {
-            Log.Current.Debug("实例转交失败（静默降级）：" + ex.Message);
+            Log.Current.Debug(L10n.T("实例转交失败（静默降级）：", "Could not forward to the running instance: ") + ex.Message);
             return false;
         }
     }
@@ -243,7 +243,7 @@ public static class InstanceChannel
                         catch (Exception ex)
                         {
                             // One failing command must not kill the channel.
-                            Log.Current.Warn("实例命令处理失败：" + ex.Message);
+                            Log.Current.Warn(L10n.T("实例命令处理失败：", "Could not handle the instance command: ") + ex.Message);
                         }
                     }
                 }
@@ -260,7 +260,7 @@ public static class InstanceChannel
                 }
 
                 // Pipe busy or client gone: back off briefly and rebuild; never show UI.
-                Log.Current.Debug("实例转交通道异常，稍后重建：" + ex.Message);
+                Log.Current.Debug(L10n.T("实例转交通道异常，稍后重建：", "Instance pipe failed; retrying later: ") + ex.Message);
                 try
                 {
                     token.WaitHandle.WaitOne(500);

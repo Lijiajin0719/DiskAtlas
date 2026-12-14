@@ -164,7 +164,7 @@ public sealed class TimeTravelLog : IDisposable
             catch (Exception ex)
             {
                 // Log failures must not break index sync.
-                Log.Current.Warn("变更历史写入失败：" + ex.Message);
+                Log.Current.Warn(L10n.T("变更历史写入失败：", "Could not write change log: ") + ex.Message);
             }
         }
     }
@@ -291,7 +291,7 @@ public sealed class TimeTravelLog : IDisposable
             }
             catch (Exception ex)
             {
-                Log.Current.Warn("变更历史读取失败：" + ex.Message);
+                Log.Current.Warn(L10n.T("变更历史读取失败：", "Could not read change log: ") + ex.Message);
             }
         }
 
@@ -415,7 +415,7 @@ public sealed class TimeTravelLog : IDisposable
             catch (Exception ex)
             {
                 // Insight data failures must not break the main flow.
-                Log.Current.Warn("变更历史流式读取失败：" + ex.Message);
+                Log.Current.Warn(L10n.T("变更历史流式读取失败：", "Could not stream change log: ") + ex.Message);
             }
         }
     }
@@ -478,10 +478,10 @@ public sealed class TimeTravelLog : IDisposable
 
             string kindText = last.Kind switch
             {
-                ChangeKind.Deleted => "已删除",
-                ChangeKind.Renamed => "已重命名",
-                ChangeKind.Created => "新建",
-                _ => "内容变更",
+                ChangeKind.Deleted => L10n.T("已删除", "Deleted"),
+                ChangeKind.Renamed => L10n.T("已重命名", "Renamed"),
+                ChangeKind.Created => L10n.T("新建", "Created"),
+                _ => L10n.T("内容变更", "Modified"),
             };
 
             lines.Add($"{first.Volume}: …{names}　{last.Time:MM-dd HH:mm} {kindText}");
@@ -634,7 +634,7 @@ public sealed class TimeTravelLog : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("变更历史清理失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("变更历史清理失败：", "Could not clean up change history: ") + ex.Message);
         }
         finally
         {

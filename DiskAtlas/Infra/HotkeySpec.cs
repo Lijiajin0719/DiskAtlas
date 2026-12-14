@@ -114,14 +114,15 @@ public static class HotkeySpec
         string text = (spec ?? string.Empty).Trim();
         if (text.Length == 0)
         {
-            error = "快捷键为空（留空表示不启用全局热键）";
+            error = L10n.T("快捷键为空（留空表示不启用全局热键）", "No shortcut entered. Leave this blank to turn off the global shortcut.");
             return false;
         }
 
         string[] parts = text.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2)
         {
-            error = "全局快捷键必须包含至少一个修饰键（Ctrl / Alt / Shift），例如 Ctrl+Alt+Q";
+            error = L10n.T("全局快捷键必须包含至少一个修饰键（Ctrl / Alt / Shift），例如 Ctrl+Alt+Q",
+                "Include Ctrl, Alt, or Shift in a global shortcut, for example Ctrl+Alt+Q.");
             return false;
         }
 
@@ -154,13 +155,17 @@ public static class HotkeySpec
 
             if (hasMainKey)
             {
-                error = $"只能有一个主键（收到了 “{part}”），例如 Ctrl+Alt+Q";
+                error = L10n.IsEnglish
+                    ? $"Only one main key is allowed. Remove “{part}” or use a combination such as Ctrl+Alt+Q."
+                    : $"只能有一个主键（收到了 “{part}”），例如 Ctrl+Alt+Q";
                 return false;
             }
 
             if (!TryParseKey(part, out mainKey))
             {
-                error = $"无法识别的按键 “{part}”（支持 A-Z、0-9、F1-F24、Space、Tab、Enter、Esc、方向键等）";
+                error = L10n.IsEnglish
+                    ? $"Unknown key “{part}”. Try A–Z, 0–9, F1–F24, Space, Tab, Enter, Esc, or an arrow key."
+                    : $"无法识别的按键 “{part}”（支持 A-Z、0-9、F1-F24、Space、Tab、Enter、Esc、方向键等）";
                 return false;
             }
 
@@ -169,19 +174,21 @@ public static class HotkeySpec
 
         if (sawWin)
         {
-            error = "不支持 Win 键组合（会与系统快捷键冲突），请改用 Ctrl / Alt / Shift";
+            error = L10n.T("不支持 Win 键组合（会与系统快捷键冲突），请改用 Ctrl / Alt / Shift",
+                "Windows key combinations can conflict with system shortcuts. Use Ctrl, Alt, or Shift instead.");
             return false;
         }
 
         if (!hasMainKey || mainKey == Keys.None)
         {
-            error = "缺少主键：还需要一个普通按键，例如 Ctrl+Alt+Q";
+            error = L10n.T("缺少主键：还需要一个普通按键，例如 Ctrl+Alt+Q", "Add a key after the modifiers, for example Ctrl+Alt+Q.");
             return false;
         }
 
         if (modifiers == 0)
         {
-            error = "全局快捷键必须包含至少一个修饰键（Ctrl / Alt / Shift），例如 Ctrl+Alt+Q";
+            error = L10n.T("全局快捷键必须包含至少一个修饰键（Ctrl / Alt / Shift），例如 Ctrl+Alt+Q",
+                "Include Ctrl, Alt, or Shift in a global shortcut, for example Ctrl+Alt+Q.");
             return false;
         }
 
@@ -274,7 +281,7 @@ public static class HotkeySpec
     {
         if (windowHandle == IntPtr.Zero)
         {
-            error = "窗口句柄无效，无法注册全局热键";
+            error = L10n.T("窗口句柄无效，无法注册全局热键", "Could not register the global shortcut: invalid window handle.");
             return false;
         }
 
@@ -287,9 +294,10 @@ public static class HotkeySpec
         if (!Win32.RegisterHotKey(windowHandle, id, modifiers | ModNoRepeat, vk))
         {
             uint code = Win32.LastError;
+            string shortcut = ToDisplay(modifiers, vk);
             error = code == Win32.ERROR_HOTKEY_ALREADY_REGISTERED
-                ? $"快捷键 {ToDisplay(modifiers, vk)} 已被其它程序占用，请换一个组合"
-                : $"注册快捷键 {ToDisplay(modifiers, vk)} 失败：{Win32.Message(code)}";
+                ? (L10n.IsEnglish ? $"{shortcut} is already in use. Choose another shortcut." : $"快捷键 {shortcut} 已被其它程序占用，请换一个组合")
+                : (L10n.IsEnglish ? $"Could not register {shortcut}: {Win32.Message(code)}" : $"注册快捷键 {shortcut} 失败：{Win32.Message(code)}");
             return false;
         }
 

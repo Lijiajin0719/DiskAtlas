@@ -16,7 +16,7 @@ internal sealed class OperationConfirmDialog : DeskDialog
         _isDelete = operation.Kind == QueryOperationKind.Delete;
 
         var theme = shell.Theme;
-        Text = _isDelete ? "确认移入回收站" : "确认移动";
+        Text = _isDelete ? L10n.T("确认移入回收站", "Confirm recycle") : L10n.T("确认移动", "Confirm move");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -26,13 +26,13 @@ internal sealed class OperationConfirmDialog : DeskDialog
         ForeColor = theme.TextPrimary;
         Font = theme.FontBody;
 
-        string size = bytes > 0 ? "，合计 " + Core.Insights.InsightFormat.Bytes(bytes) : string.Empty;
+        string size = bytes > 0 ? L10n.T("，合计 ", " · Total ") + Core.Insights.InsightFormat.Bytes(bytes) : string.Empty;
         string action = operation.Describe();
 
         var title = new Label
         {
             Parent = this,
-            Text = _isDelete ? "确认要把这些项目移入回收站？" : "确认要移动这些项目？",
+            Text = _isDelete ? L10n.T("确认要把这些项目移入回收站？", "Move these items to the Recycle Bin?") : L10n.T("确认要移动这些项目？", "Move these items?"),
             Font = theme.FontSubtitle,
             ForeColor = theme.TextPrimary,
             BackColor = theme.Surface,
@@ -42,10 +42,10 @@ internal sealed class OperationConfirmDialog : DeskDialog
         var summary = new Label
         {
             Parent = this,
-            Text = $"操作：{action}\n范围：当前查询全部命中 {count:N0} 项{size}\n" +
+            Text = (L10n.IsEnglish ? $"Operation: {action}\nScope: All {count:N0} matches for this query{size}\n" : $"操作：{action}\n范围：当前查询全部命中 {count:N0} 项{size}\n") +
                    (_isDelete
-                       ? "安全说明：项目进入回收站（只进回收站，绝不永久删除），可用「撤销」或删除清单还原。"
-                       : "安全说明：仅同卷移动；目标目录必须已存在；源目录内目标名冲突的项会逐项失败。"),
+                       ? L10n.T("安全说明：项目进入回收站（只进回收站，绝不永久删除），可用「撤销」或删除清单还原。", "Items go to the Recycle Bin, not permanent deletion. Use Undo or the deletion manifest to restore them.")
+                       : L10n.T("安全说明：仅同卷移动；目标目录必须已存在；源目录内目标名冲突的项会逐项失败。", "Moves stay on the same volume. The destination must already exist. Items with name conflicts are skipped.")),
             Font = theme.FontCaption,
             ForeColor = theme.TextSecondary,
             BackColor = theme.Surface,
@@ -53,7 +53,7 @@ internal sealed class OperationConfirmDialog : DeskDialog
             UseMnemonic = false,
         };
 
-        _ok.Text = _isDelete ? "移入回收站" : "移动";
+        _ok.Text = _isDelete ? L10n.T("移入回收站", "Move to Recycle Bin") : L10n.T("移动", "Move");
         _ok.Parent = this;
         _ok.Tone = _isDelete ? FluentButton.ButtonTone.Danger : FluentButton.ButtonTone.Primary;
         _ok.Enabled = !_isDelete;
@@ -61,7 +61,7 @@ internal sealed class OperationConfirmDialog : DeskDialog
 
         var cancel = new FluentButton
         {
-            Text = "取消",
+            Text = L10n.T("取消", "Cancel"),
             Parent = this,
             Tone = FluentButton.ButtonTone.Neutral,
         };
@@ -77,7 +77,7 @@ internal sealed class OperationConfirmDialog : DeskDialog
             detail = new Label
             {
                 Parent = this,
-                Text = "请输入「删除」以确认（防误触）：",
+                Text = L10n.T("请输入「删除」以确认（防误触）：", "Type DELETE to confirm:"),
                 Font = theme.FontCaption,
                 ForeColor = theme.TextPrimary,
                 BackColor = theme.Surface,
@@ -85,11 +85,11 @@ internal sealed class OperationConfirmDialog : DeskDialog
             };
 
             _confirm.Parent = this;
-            _confirm.PlaceholderText = "删除";
+            _confirm.PlaceholderText = L10n.DeleteWord;
             _confirm.ApplyTheme();
             _confirm.TextChanged += (_, _) =>
             {
-                _ok.Enabled = _confirm.Text.Trim() == "删除";
+                _ok.Enabled = _confirm.Text.Trim() == L10n.DeleteWord;
                 _ok.Invalidate();
             };
         }
@@ -98,7 +98,7 @@ internal sealed class OperationConfirmDialog : DeskDialog
             detail = new Label
             {
                 Parent = this,
-                Text = "目标目录：" + (operation.TargetDirectory ?? "(未指定)"),
+                Text = L10n.T("目标目录：", "Destination: ") + (operation.TargetDirectory ?? L10n.T("(未指定)", "(not set)")),
                 Font = theme.FontCaption,
                 ForeColor = theme.TextSecondary,
                 BackColor = theme.Surface,

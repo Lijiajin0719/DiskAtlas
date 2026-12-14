@@ -2028,8 +2028,8 @@ public sealed class SearchEngine
                 }
 
                 result.AssistReason = cached.Count > 0
-                    ? $"拼音全拼 {cached.Count} 项（缓存）"
-                    : "拼音全拼无命中（缓存）";
+                    ? (L10n.IsEnglish ? $"{cached.Count} full pinyin matches (cached)" : $"拼音全拼 {cached.Count} 项（缓存）")
+                    : L10n.T("拼音全拼无命中（缓存）", "No full pinyin matches (cached)");
                 progress?.Report(0.99);
                 return;
             }
@@ -2206,7 +2206,7 @@ public sealed class SearchEngine
         if (assistTimedOut && added.Count == 0)
         {
             // Timed out with nothing found: report the timeout instead of plain "no matches".
-            result.AssistReason = $"补充检索超时（已扫 {assistScanned:N0} 节点 / 预算 {AssistTimeBudgetMs}ms），已停止";
+            result.AssistReason = (L10n.IsEnglish ? $"Extra search stopped after {assistScanned:N0} entries (time limit: {AssistTimeBudgetMs} ms)" : $"补充检索超时（已扫 {assistScanned:N0} 节点 / 预算 {AssistTimeBudgetMs}ms），已停止");
             return;
         }
         if (added.Count == 0)
@@ -2220,22 +2220,22 @@ public sealed class SearchEngine
         var parts = new List<string>(3);
         if (tradHits > 0)
         {
-            parts.Add($"简繁互通 {tradHits} 项");
+            parts.Add((L10n.IsEnglish ? $"Chinese variants: {tradHits}" : $"简繁互通 {tradHits} 项"));
         }
         if (pinyinHits > 0)
         {
-            parts.Add($"拼音首字母 {pinyinHits} 项");
+            parts.Add((L10n.IsEnglish ? $"Pinyin initials: {pinyinHits}" : $"拼音首字母 {pinyinHits} 项"));
         }
         if (fullPinyinHits > 0)
         {
-            parts.Add($"拼音全拼 {fullPinyinHits} 项");
+            parts.Add((L10n.IsEnglish ? $"Full pinyin: {fullPinyinHits}" : $"拼音全拼 {fullPinyinHits} 项"));
         }
         if (stemHits > 0)
         {
-            parts.Add($"英文词形 {stemHits} 项");
+            parts.Add((L10n.IsEnglish ? $"English word forms: {stemHits}" : $"英文词形 {stemHits} 项"));
         }
 
-        result.AssistReason = $"补充检索 {added.Count} 项（{string.Join(" / ", parts)}）";
+        result.AssistReason = (L10n.IsEnglish ? $"{added.Count} extra matches ({string.Join(" / ", parts)})" : $"补充检索 {added.Count} 项（{string.Join(" / ", parts)}）");
         progress?.Report(0.99);
     }
 

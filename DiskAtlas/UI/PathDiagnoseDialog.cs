@@ -11,7 +11,7 @@ internal sealed class PathDiagnoseDialog : DeskDialog
     public PathDiagnoseDialog(AppShell shell, string? initialPath = null)
     {
         var theme = shell.Theme;
-        Text = "诊断一个路径";
+        Text = L10n.T("诊断一个路径", "Check a path");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -24,7 +24,7 @@ internal sealed class PathDiagnoseDialog : DeskDialog
         var title = new Label
         {
             Parent = this,
-            Text = "检查检索范围",
+            Text = L10n.T("检查检索范围", "Check search coverage"),
             Font = theme.FontSubtitle,
             ForeColor = theme.TextPrimary,
             BackColor = theme.Surface,
@@ -34,7 +34,7 @@ internal sealed class PathDiagnoseDialog : DeskDialog
         var description = new Label
         {
             Parent = this,
-            Text = "输入文件或文件夹路径，查看是否被排除、为什么搜不到和处理建议。诊断不会修改文件。",
+            Text = L10n.T("输入文件或文件夹路径，查看是否被排除、为什么搜不到和处理建议。诊断不会修改文件。", "Enter a file or folder path to see why it is missing and what to do next. Nothing will be changed."),
             Font = theme.FontCaption,
             ForeColor = theme.TextSecondary,
             BackColor = theme.Surface,
@@ -43,14 +43,14 @@ internal sealed class PathDiagnoseDialog : DeskDialog
         };
 
         _input.Parent = this;
-        _input.PlaceholderText = @"例如 D:\projects 或 \\server\share\报表.xlsx";
+        _input.PlaceholderText = L10n.T(@"例如 D:\projects 或 \\server\share\报表.xlsx", @"e.g. D:\projects or \\server\share\report.xlsx");
         _input.ApplyTheme();
         if (!string.IsNullOrWhiteSpace(initialPath))
         {
             _input.Text = initialPath;
         }
 
-        _browse.Text = "浏览";
+        _browse.Text = L10n.T("浏览", "Browse");
         _browse.Parent = this;
         _browse.Tone = FluentButton.ButtonTone.Neutral;
         _browse.Click += (_, _) => Browse();
@@ -63,12 +63,12 @@ internal sealed class PathDiagnoseDialog : DeskDialog
         _error.Visible = false;
         _error.UseMnemonic = false;
 
-        _ok.Text = "诊断";
+        _ok.Text = L10n.T("诊断", "Check");
         _ok.Parent = this;
         _ok.Tone = FluentButton.ButtonTone.Primary;
         _ok.Click += (_, _) => Accept();
 
-        _cancel.Text = "取消";
+        _cancel.Text = L10n.T("取消", "Cancel");
         _cancel.Parent = this;
         _cancel.Tone = FluentButton.ButtonTone.Neutral;
         _cancel.Click += (_, _) =>
@@ -98,7 +98,7 @@ internal sealed class PathDiagnoseDialog : DeskDialog
         {
             int y = d.Paragraph(description, d.Heading(title));
             d.InlineButton(y, _browse);
-            _input.AccessibleName = "文件或文件夹路径";
+            _input.AccessibleName = L10n.T("文件或文件夹路径", "File or folder path");
             _input.SetBounds(d.Left, y, _browse.Left - d.Space - d.Left, d.Row);
             int bottom = d.Paragraph(_error, _input.Bottom + d.Space);
             return d.Buttons(bottom + d.Extra, true, _ok, _cancel);
@@ -117,7 +117,7 @@ internal sealed class PathDiagnoseDialog : DeskDialog
     {
         using var dialog = new FolderBrowserDialog
         {
-            Description = "选择要诊断的目录（也可以直接在输入框粘贴文件路径）",
+            Description = L10n.T("选择要诊断的目录（也可以直接在输入框粘贴文件路径）", "Choose a folder or paste a file path in the text box"),
             UseDescriptionForTitle = true,
             ShowNewFolderButton = false,
         };
@@ -132,7 +132,7 @@ internal sealed class PathDiagnoseDialog : DeskDialog
     {
         if (PathText.Length == 0)
         {
-            _error.Text = "请先输入或选择一个路径。";
+            _error.Text = L10n.T("请先输入或选择一个路径。", "Enter or select a path first.");
             _error.Visible = true;
             _input.FocusInput();
             return;

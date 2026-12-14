@@ -169,7 +169,8 @@ public static class ImageSimilarity
                 _lastFailureCount++;
                 lock (LastFailureList)
                 {
-                    LastFailureList.Add((candidates[i], "读取图片失败（损坏/无权限/格式不支持）"));
+                    LastFailureList.Add((candidates[i], L10n.T("读取图片失败（损坏/无权限/格式不支持）",
+                        "Cannot read the image. The file may be damaged, inaccessible, or in an unsupported format.")));
                 }
             }
             else

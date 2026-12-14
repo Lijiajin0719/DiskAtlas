@@ -7,7 +7,7 @@ public sealed partial class AgentStoragePage
     private readonly DetailsSplitter _divider = new()
     {
         Name = "AgentResizeGrip",
-        AccessibleName = "调整本机应用列表宽度",
+        AccessibleName = L10n.T("调整本机应用列表宽度", "Resize the local apps list"),
         ResizeLeftPane = true,
         Dock = DockStyle.None
     };

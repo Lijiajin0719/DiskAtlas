@@ -175,14 +175,14 @@ public static class EmptyFolderPruner
             {
                 if (!Directory.Exists(path))
                 {
-                    result.Failed.Add((path, "目录已不存在（索引可能过期）"));
+                    result.Failed.Add((path, L10n.T("目录已不存在（索引可能过期）", "Folder no longer exists (index may be stale)")));
                     continue;
                 }
 
                 // A process may have written into it since the scan.
                 if (Directory.EnumerateFileSystemEntries(path).Any())
                 {
-                    result.Skipped.Add((path, "删除前复查发现目录已非空，已跳过"));
+                    result.Skipped.Add((path, L10n.T("删除前复查发现目录已非空，已跳过", "Skipped: folder no longer empty")));
                     continue;
                 }
 
@@ -194,13 +194,13 @@ public static class EmptyFolderPruner
                 else
                 {
                     result.Failed.Add((path, op.Failed.Count > 0
-                        ? string.Join("；", op.Failed)
-                        : (op.Message.Length > 0 ? op.Message : "删除失败")));
+                        ? string.Join(L10n.T("；", "; "), op.Failed)
+                        : (op.Message.Length > 0 ? op.Message : L10n.T("删除失败", "Deletion failed"))));
                 }
             }
             catch (Exception ex)
             {
-                result.Failed.Add((path, "删除失败：" + ex.Message));
+                result.Failed.Add((path, L10n.T("删除失败：", "Deletion failed: ") + ex.Message));
             }
         }
 

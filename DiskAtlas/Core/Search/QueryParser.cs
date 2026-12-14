@@ -466,7 +466,7 @@ public static class QueryParser
                         AddRegex(query, currentGroup, value, negate: false, caseSensitive: false);
                         continue;
                     default:
-                        query.Errors.Add($"未知过滤语法 “{token}”，已按普通词处理");
+                        query.Errors.Add((L10n.IsEnglish ? $"Unknown filter “{token}”. Treated as plain text." : $"未知过滤语法 “{token}”，已按普通词处理"));
                         break;
                 }
             }
@@ -548,13 +548,13 @@ public static class QueryParser
         string term = UnquoteValue(value);
         if (term.Length == 0)
         {
-            query.Errors.Add("content: 需要一段要搜的文字，例如 content:超时 或 content:\"connection string\"");
+            query.Errors.Add(L10n.T("content: 需要一段要搜的文字，例如 content:超时 或 content:\"connection string\"", "content: requires text, e.g. content:timeout or content:\"connection string\""));
             return;
         }
 
         if (query.ContentTerms.Count >= 4)
         {
-            query.Errors.Add("content: 最多 4 个词（多个为 AND）：词越多读盘量与误配都上升，请缩小范围");
+            query.Errors.Add(L10n.T("content: 最多 4 个词（多个为 AND）：词越多读盘量与误配都上升，请缩小范围", "content: accepts up to four terms, all of which must match. Narrow your search."));
             return;
         }
 
@@ -579,28 +579,28 @@ public static class QueryParser
         if (!hasScope)
         {
             query.ContentTerms.Clear();
-            query.Errors.Add("content: 需要伴随范围谓词缩小范围，例如 ext:md,txt / path:D:\notes / kind:文档；"
-                + "不加范围会读遍全盘文件，已拒绝执行");
+            query.Errors.Add(L10n.T("content: 需要伴随范围谓词缩小范围，例如 ext:md,txt / path:D:\\notes / kind:文档；", "Use content: with ext:md,txt, path:D:\\notes or kind:document. ")
+                + L10n.T("不加范围会读遍全盘文件，已拒绝执行", "Reading every file on the drive is not allowed."));
             return;
         }
 
         if (query.HasOperation)
         {
             query.ContentTerms.Clear();
-            query.Errors.Add("content: 不能与 del:/move: 同时使用：先用 content: 找到目标，确认后再单独发起操作");
+            query.Errors.Add(L10n.T("content: 不能与 del:/move: 同时使用：先用 content: 找到目标，确认后再单独发起操作", "Do not combine content: with del: or move:. Find and review the files first, then start a separate action."));
             return;
         }
 
         if (query.AsOf.HasValue)
         {
             query.ContentTerms.Clear();
-            query.Errors.Add("content: 不能与 asof: 同时使用：历史快照里的文件可能已改名或删除，内容不可读取");
+            query.Errors.Add(L10n.T("content: 不能与 asof: 同时使用：历史快照里的文件可能已改名或删除，内容不可读取", "content: cannot be used with asof:. Historical files may have been renamed or deleted."));
             return;
         }
 
-        query.ContentNote = $"内容检索为按需读取：最多 {ContentFileCeiling:N0} 个文件 / "
-            + $"{ContentByteBudget / 1024 / 1024:N0} MB，单文件上限 {ContentMaxFileBytes / 1024 / 1024:N0} MB，"
-            + "只读文本类扩展名";
+        query.ContentNote = (L10n.IsEnglish ? $"Content is read on demand: up to {ContentFileCeiling:N0} files or " : $"内容检索为按需读取：最多 {ContentFileCeiling:N0} 个文件 / ")
+            + (L10n.IsEnglish ? $"{ContentByteBudget / 1024 / 1024:N0} MB total, {ContentMaxFileBytes / 1024 / 1024:N0} MB per file. " : $"{ContentByteBudget / 1024 / 1024:N0} MB，单文件上限 {ContentMaxFileBytes / 1024 / 1024:N0} MB，")
+            + L10n.T("只读文本类扩展名", "Only text file extensions are checked.");
     }
 
     /// <summary>Parses tag:&lt;name&gt;; multiple tags AND, quotes allow spaces.</summary>
@@ -609,7 +609,7 @@ public static class QueryParser
         string tag = UnquoteValue(value);
         if (tag.Length == 0)
         {
-            query.Errors.Add("tag: 需要一个标签名，例如 tag:重要 或 tag:\"重要 项目\"");
+            query.Errors.Add(L10n.T("tag: 需要一个标签名，例如 tag:重要 或 tag:\"重要 项目\"", "tag: requires a label, e.g. tag:important or tag:\"important project\""));
             return;
         }
 
@@ -672,7 +672,7 @@ public static class QueryParser
         string attribute = UnquoteValue(value).ToLowerInvariant();
         if (attribute.Length == 0)
         {
-            query.Errors.Add("attr: 需要一个属性名，当前支持：" + string.Join(" / ", SupportedAttributes));
+            query.Errors.Add(L10n.T("attr: 需要一个属性名，当前支持：", "attr: requires an attribute. Supported values: ") + string.Join(" / ", SupportedAttributes));
             return;
         }
 
@@ -683,7 +683,7 @@ public static class QueryParser
 
         if (!SupportedAttributes.Contains(attribute))
         {
-            query.Errors.Add($"attr: 不支持的属性 “{value}”；当前支持：" + string.Join(" / ", SupportedAttributes));
+            query.Errors.Add((L10n.IsEnglish ? $"Unknown attribute “{value}”. Supported values: " : $"attr: 不支持的属性 “{value}”；当前支持：") + string.Join(" / ", SupportedAttributes));
             return;
         }
 
@@ -717,7 +717,7 @@ public static class QueryParser
         {
             if (query.OperationKind != kind)
             {
-                query.Errors.Add("同一条查询只能包含一个操作意图（del: 或 move:），后出现的操作已被忽略");
+                query.Errors.Add(L10n.T("同一条查询只能包含一个操作意图（del: 或 move:），后出现的操作已被忽略", "Use one action per query (del: or move:). Later actions were ignored."));
             }
 
             return;
@@ -727,7 +727,7 @@ public static class QueryParser
         {
             if (text.Length > 0)
             {
-                query.Errors.Add($"del: 不接受参数（收到 “{value}”）；del: 表示「删除当前查询命中的对象」，范围请用 path: / ext: / kind: 限定");
+                query.Errors.Add((L10n.IsEnglish ? $"del: takes no argument (received “{value}”). Limit the items to delete with path:, ext: or kind:." : $"del: 不接受参数（收到 “{value}”）；del: 表示「删除当前查询命中的对象」，范围请用 path: / ext: / kind: 限定"));
                 return;
             }
 
@@ -737,14 +737,14 @@ public static class QueryParser
 
         if (text.Length == 0)
         {
-            query.Errors.Add("move: 缺少目标目录，例如 move:\"D:\\归档\"");
+            query.Errors.Add(L10n.T("move: 缺少目标目录，例如 move:\"D:\\归档\"", "move: requires a destination folder, e.g. move:\"D:\\Archive\""));
             return;
         }
 
         string normalized = PathUtil.Normalize(text);
         if (normalized.Length < 3 || normalized[1] != ':' || !char.IsLetter(normalized[0]))
         {
-            query.Errors.Add($"move: 目标必须是绝对目录路径（收到 “{value}”），例如 move:\"D:\\归档\"");
+            query.Errors.Add((L10n.IsEnglish ? $"move: requires a full folder path (received “{value}”), e.g. move:\"D:\\Archive\"" : $"move: 目标必须是绝对目录路径（收到 “{value}”），例如 move:\"D:\\归档\""));
             return;
         }
 
@@ -772,9 +772,9 @@ public static class QueryParser
         if (!hasScope)
         {
             query.Errors.Add(
-                $"{op} 必须配合范围谓词使用（path: / ext: / kind: / 带盘符的路径片段），" +
-                $"例如 path:\"D:\\临时\" {op} 或 ext:tmp {op}；" +
-                $"裸 {op} 等于对整个索引执行操作，可能误伤全盘，已拒绝。");
+                (L10n.IsEnglish ? $"{op} requires path:, ext:, kind: or a path with a drive letter. " : $"{op} 必须配合范围谓词使用（path: / ext: / kind: / 带盘符的路径片段），") +
+                (L10n.IsEnglish ? $"Try path:\"D:\\Temp\" {op} or ext:tmp {op}. " : $"例如 path:\"D:\\临时\" {op} 或 ext:tmp {op}；") +
+                (L10n.IsEnglish ? $"An unrestricted {op} would affect the entire index and has been blocked." : $"裸 {op} 等于对整个索引执行操作，可能误伤全盘，已拒绝。"));
             query.OperationKind = QueryOperationKind.None;
             query.OperationTarget = null;
             return;
@@ -782,7 +782,7 @@ public static class QueryParser
 
         if (query.AsOf.HasValue)
         {
-            query.Errors.Add("asof: 历史快照是只读的，不能与 del:/move: 操作意图同用；请去掉其中一个再执行。");
+            query.Errors.Add(L10n.T("asof: 历史快照是只读的，不能与 del:/move: 操作意图同用；请去掉其中一个再执行。", "Snapshots are read-only. Do not combine asof: with del: or move:."));
             query.OperationKind = QueryOperationKind.None;
             query.OperationTarget = null;
         }
@@ -807,7 +807,7 @@ public static class QueryParser
         }
         catch (Exception ex)
         {
-            query.Errors.Add($"正则 “{pattern}” 无效：{ex.Message}");
+            query.Errors.Add((L10n.IsEnglish ? $"Invalid regex “{pattern}”: {ex.Message}" : $"正则 “{pattern}” 无效：{ex.Message}"));
         }
     }
 
@@ -816,7 +816,7 @@ public static class QueryParser
         string text = UnquoteValue(value);
         if (text.Length == 0)
         {
-            query.Errors.Add((startsWith ? "startwith:" : "endwith:") + " 需要一个非空的文件名片段");
+            query.Errors.Add((startsWith ? "startwith:" : "endwith:") + L10n.T(" 需要一个非空的文件名片段", " requires part of a file name"));
             return;
         }
 
@@ -836,7 +836,7 @@ public static class QueryParser
         string text = UnquoteValue(value);
         if (text.Length == 0)
         {
-            query.Errors.Add("exact: 需要一个完整的文件名，例如 exact:readme.md");
+            query.Errors.Add(L10n.T("exact: 需要一个完整的文件名，例如 exact:readme.md", "exact: requires a full file name, e.g. exact:readme.md"));
             return;
         }
 
@@ -925,7 +925,7 @@ public static class QueryParser
     {
         if (!TryParseIntRange(value, out int? min, out int? max))
         {
-            query.Errors.Add($"len: 语法错误 “{value}”，示例：len:>100 / len:10..20 / len:8");
+            query.Errors.Add((L10n.IsEnglish ? $"Invalid len: value “{value}”. Try len:>100, len:10..20 or len:8." : $"len: 语法错误 “{value}”，示例：len:>100 / len:10..20 / len:8"));
             return;
         }
 
@@ -937,7 +937,7 @@ public static class QueryParser
     {
         if (!TryParseIntRange(value, out int? min, out int? max))
         {
-            query.Errors.Add($"depth: 语法错误 “{value}”，示例：depth:2 / depth:>3 / depth:1..2");
+            query.Errors.Add((L10n.IsEnglish ? $"Invalid depth: value “{value}”. Try depth:2, depth:>3 or depth:1..2." : $"depth: 语法错误 “{value}”，示例：depth:2 / depth:>3 / depth:1..2"));
             return;
         }
 
@@ -959,7 +959,7 @@ public static class QueryParser
 
         if (mode is not ("" or "all" or "both" or "name" or "size"))
         {
-            query.Errors.Add($"dupe: 只支持 dupe: / dupe:name / dupe:size（收到 “{value}”），已按默认同名+同大小处理");
+            query.Errors.Add((L10n.IsEnglish ? $"Unknown dupe: value “{value}”. Using name and size. Try dupe:, dupe:name or dupe:size." : $"dupe: 只支持 dupe: / dupe:name / dupe:size（收到 “{value}”），已按默认同名+同大小处理"));
         }
     }
 
@@ -969,7 +969,7 @@ public static class QueryParser
         string text = UnquoteValue(value).Trim();
         if (text.Length == 0)
         {
-            query.Errors.Add("sort: 需要一个字段，例如 sort:size / sort:-modified / sort:relevance");
+            query.Errors.Add(L10n.T("sort: 需要一个字段，例如 sort:size / sort:-modified / sort:relevance", "sort: requires a field, e.g. sort:size, sort:-modified or sort:relevance"));
             return;
         }
 
@@ -1000,7 +1000,7 @@ public static class QueryParser
 
         if (key.Length == 0)
         {
-            query.Errors.Add($"sort: 不支持的字段 “{value}”；支持 name / path / size / modified / created / ext / type / drive / relevance");
+            query.Errors.Add((L10n.IsEnglish ? $"Unknown sort field “{value}”. Use name, path, size, modified, created, ext, type, drive or relevance." : $"sort: 不支持的字段 “{value}”；支持 name / path / size / modified / created / ext / type / drive / relevance"));
             return;
         }
 
@@ -1025,14 +1025,14 @@ public static class QueryParser
             if (!target.Contains(ext)) target.Add(ext);
             found = true;
         }
-        if (!found) query.Errors.Add("ext: 需要至少一个扩展名，例如 ext:pdf;docx 或 ext:!.tmp");
+        if (!found) query.Errors.Add(L10n.T("ext: 需要至少一个扩展名，例如 ext:pdf;docx 或 ext:!.tmp", "ext: requires an extension, e.g. ext:pdf;docx or ext:!.tmp"));
     }
 
     private static void ParsePathFilter(Query query, string value, bool negate)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            query.Errors.Add("path: 过滤需要一个路径片段");
+            query.Errors.Add(L10n.T("path: 过滤需要一个路径片段", "path: requires all or part of a path"));
             return;
         }
 
@@ -1045,7 +1045,7 @@ public static class QueryParser
 
         if (value.Length == 0)
         {
-            query.Errors.Add("path: 过滤需要一个路径片段");
+            query.Errors.Add(L10n.T("path: 过滤需要一个路径片段", "path: requires all or part of a path"));
             return;
         }
 
@@ -1069,7 +1069,7 @@ public static class QueryParser
         string token = value.Trim();
         if (token.Length == 0)
         {
-            query.Errors.Add("kind: 需要一个分类，例如 kind:图片 或 kind:code");
+            query.Errors.Add(L10n.T("kind: 需要一个分类，例如 kind:图片 或 kind:code", "kind: requires a category, e.g. kind:image or kind:code"));
             return;
         }
 
@@ -1079,7 +1079,7 @@ public static class QueryParser
             return;
         }
 
-        query.Errors.Add($"无法识别的 kind：“{value}”");
+        query.Errors.Add((L10n.IsEnglish ? $"Unknown kind: “{value}”" : $"无法识别的 kind：“{value}”"));
     }
 
     /// <summary>Accepts either a label or an enum name, case-insensitive.</summary>
@@ -1113,7 +1113,7 @@ public static class QueryParser
                 query.WantsFile = false;
                 break;
             default:
-                query.Errors.Add($"type: 只支持 file 或 folder（收到 “{value}”）");
+                query.Errors.Add((L10n.IsEnglish ? $"type: accepts only file or folder (received “{value}”)" : $"type: 只支持 file 或 folder（收到 “{value}”）"));
                 break;
         }
     }
@@ -1129,7 +1129,7 @@ public static class QueryParser
         }
         if (text.Length == 0)
         {
-            query.Errors.Add("asof: 需要一个时间点，例如 asof:2026-10-01 或 asof:-3d");
+            query.Errors.Add(L10n.T("asof: 需要一个时间点，例如 asof:2026-10-01 或 asof:-3d", "asof: requires a time, e.g. asof:2026-10-01 or asof:-3d"));
             return;
         }
 
@@ -1157,7 +1157,7 @@ public static class QueryParser
                 }
                 else
                 {
-                    query.Errors.Add($"asof: 无法识别的相对时间 “{text}”（支持 -3d / -12h / -30min / -2w）");
+                    query.Errors.Add((L10n.IsEnglish ? $"Invalid relative time “{text}”. Try -3d, -12h, -30min or -2w." : $"asof: 无法识别的相对时间 “{text}”（支持 -3d / -12h / -30min / -2w）"));
                 }
                 return;
             }
@@ -1166,7 +1166,7 @@ public static class QueryParser
         }
         catch (Exception ex)
         {
-            query.Errors.Add("asof: 时间语法错误 “" + text + "”：" + ex.Message);
+            query.Errors.Add(L10n.T("asof: 时间语法错误 “", "Invalid asof: time “") + text + L10n.T("”：", "”: ") + ex.Message);
         }
     }
 
@@ -1174,7 +1174,7 @@ public static class QueryParser
         double.TryParse(text.Trim(), System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out double value)
             ? value
-            : throw new ArgumentException($"无法解析数值 “{text}”");
+            : throw new ArgumentException((L10n.IsEnglish ? $"Invalid number “{text}”" : $"无法解析数值 “{text}”"));
 
     private static void ParseSize(Query query, string value)
     {
@@ -1223,7 +1223,7 @@ public static class QueryParser
         }
         catch (Exception ex)
         {
-            query.Errors.Add($"size: 语法错误 “{text}”：{ex.Message}");
+            query.Errors.Add((L10n.IsEnglish ? $"Invalid size “{text}”: {ex.Message}" : $"size: 语法错误 “{text}”：{ex.Message}"));
         }
     }
 
@@ -1233,7 +1233,7 @@ public static class QueryParser
         string input = text.Trim().ToLowerInvariant();
         if (input.Length == 0)
         {
-            throw new ArgumentException("空的数值");
+            throw new ArgumentException(L10n.T("空的数值", "Missing number"));
         }
 
         int unitIndex = 0;
@@ -1246,7 +1246,7 @@ public static class QueryParser
         string unit = input.Substring(unitIndex).Trim();
         if (!double.TryParse(numberText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value))
         {
-            throw new ArgumentException($"无法解析数值 “{text}”");
+            throw new ArgumentException((L10n.IsEnglish ? $"Invalid number “{text}”" : $"无法解析数值 “{text}”"));
         }
 
         long multiplier = unit switch
@@ -1256,7 +1256,7 @@ public static class QueryParser
             "m" or "mb" or "mib" => 1024L * 1024L,
             "g" or "gb" or "gib" => 1024L * 1024L * 1024L,
             "t" or "tb" or "tib" => 1024L * 1024L * 1024L * 1024L,
-            _ => throw new ArgumentException($"未知单位 “{unit}”（支持 B/KB/MB/GB/TB）"),
+            _ => throw new ArgumentException((L10n.IsEnglish ? $"Unknown unit “{unit}”. Use B, KB, MB, GB or TB." : $"未知单位 “{unit}”（支持 B/KB/MB/GB/TB）")),
         };
 
         return (long)(value * multiplier);
@@ -1267,7 +1267,7 @@ public static class QueryParser
         string text = value.Trim();
         if (text.Length == 0)
         {
-            query.Errors.Add(prefix + ": 需要一个时间条件");
+            query.Errors.Add(prefix + L10n.T(": 需要一个时间条件", ": a date condition is required"));
             return;
         }
 
@@ -1357,7 +1357,7 @@ public static class QueryParser
         }
         catch (Exception ex)
         {
-            query.Errors.Add(prefix + ": 时间语法错误 “" + text + "”：" + ex.Message);
+            query.Errors.Add(prefix + L10n.T(": 时间语法错误 “", ": invalid date “") + text + L10n.T("”：", "”: ") + ex.Message);
         }
     }
 
@@ -1382,7 +1382,7 @@ public static class QueryParser
             return fallback;
         }
 
-        throw new ArgumentException($"无法解析日期 “{value}”，示例：2025-01-31");
+        throw new ArgumentException((L10n.IsEnglish ? $"Invalid date “{value}”. Try 2025-01-31." : $"无法解析日期 “{value}”，示例：2025-01-31"));
     }
 
     private static DateTime StartOfWeek(DateTime date)

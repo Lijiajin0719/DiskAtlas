@@ -26,6 +26,7 @@ public sealed class SettingsPage : UserControl
     private CheckBox _floatingBadge = new();
     private ThemedNumericBox _opacity = new();
     private ComboBox _theme = new();
+    private ComboBox _language = new();
     private Label _dataDir = new();
     private Label _dataDirHint = new();
     private FluentButton _changeDataDir = new();
@@ -162,8 +163,10 @@ public sealed class SettingsPage : UserControl
                 {
                     if (!IsDisposed)
                     {
-                        _shell.ShowToast("不透明度已调整",
-                            $"保存值 {saved}% 超出允许范围，已按 {effective}% 生效（允许 50–100%）。");
+                        _shell.ShowToast(L10n.T("不透明度已调整", "Opacity adjusted"),
+                            (L10n.IsEnglish ?
+                                $"{saved}% is outside the 50–100% range. Opacity is now {effective}%." :
+                                $"保存值 {saved}% 超出允许范围，已按 {effective}% 生效（允许 50–100%）。"));
                     }
                 }));
             }
@@ -193,14 +196,16 @@ public sealed class SettingsPage : UserControl
     {
         if (_service.IsBusy)
         {
-            Ui.ShowInfo(this, "索引任务已在进行中，请等待完成或点“取消重建”。");
+            Ui.ShowInfo(this, L10n.T("索引任务已在进行中，请等待完成或点“取消重建”。",
+                "Indexing is in progress. Wait for it to finish or select Cancel rebuild."));
             return;
         }
 
         SaveSettings();
         _shell.SaveConfig();
         _shell.Rebuild();
-        _service.Operations.Record("重新索引", $"{_service.Engine.VolumeCount} 个卷", "已启动");
+        _service.Operations.Record(L10n.T("重新索引", "Rebuild index"),
+            L10n.T($"{_service.Engine.VolumeCount} 个卷", $"Volumes: {_service.Engine.VolumeCount}"), L10n.T("已启动", "Started"));
     }
 
 
@@ -209,8 +214,9 @@ public sealed class SettingsPage : UserControl
         SuspendLayout();
 
         _header.Dock = DockStyle.Top;
-        _header.Title = "索引与设置";
-        _header.Subtitle = "索引范围、检索行为、悬浮窗与清理规则；改动即时生效";
+        _header.Title = L10n.T("索引与设置", "Settings");
+        _header.Subtitle = L10n.T("设置索引范围、检索行为、界面语言、悬浮窗与清理规则",
+            "Indexing, search, language, appearance and cleanup");
         _header.MetaPill = true;
         _header.Padding = new Padding(18, 12, 18, 6);
 
@@ -243,23 +249,24 @@ public sealed class SettingsPage : UserControl
         BuildRulesCard();
         BuildCleanupCard();
 
-        AddBarButton("暂停 / 恢复索引", () =>
+        AddBarButton(L10n.T("暂停 / 恢复索引", "Pause / resume"), () =>
         {
             _service.Paused = !_service.Paused;
             _shell.RefreshTray();
-            _shell.ShowToast(_service.Paused ? "索引已暂停" : "索引已恢复",
-                _service.Paused ? "后台索引与增量同步已停止，可随时恢复。" : "后台索引与增量同步继续运行。",
+            _shell.ShowToast(_service.Paused ? L10n.T("索引已暂停", "Indexing paused") : L10n.T("索引已恢复", "Indexing resumed"),
+                _service.Paused ? L10n.T("后台索引与增量同步已停止，可随时恢复。",
+                    "Background indexing and updates are paused. Resume at any time.") : L10n.T("后台索引与增量同步继续运行。", "Background indexing and updates have resumed."),
                 null, null,
                 _service.Paused ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                 _service.Paused ? AppIcon.Info : AppIcon.Check);
         });
-        AddBarButton("立即保存索引", () =>
+        AddBarButton(L10n.T("立即保存索引", "Save index"), () =>
         {
             _service.SaveIndex();
-            _shell.ShowToast("索引已立即保存", "已写入本地磁盘，下次启动直接加载。",
+            _shell.ShowToast(L10n.T("索引已立即保存", "Index saved"), L10n.T("已写入本地磁盘，下次启动直接加载。", "DiskAtlas will load the saved index on startup."),
                 null, null, ToastWindow.ToastAccent.Success, AppIcon.Check);
         });
-        AddBarButton("保存并重建索引", () => OnSaveAndRebuild(this, EventArgs.Empty), isPrimary: true,
+        AddBarButton(L10n.T("保存并重建索引", "Save and rebuild"), () => OnSaveAndRebuild(this, EventArgs.Empty), isPrimary: true,
             assign: button => _saveRebuildButton = button);
 
         ResumeLayout(false);
@@ -268,10 +275,11 @@ public sealed class SettingsPage : UserControl
 
     private void BuildIndexCard()
     {
-        var card = AddCard("索引范围", AppIcon.Disk, rightColumn: false);
+        var card = AddCard(L10n.T("索引范围", "Index scope"), AppIcon.Disk, rightColumn: false);
 
         AddDescription(card,
-            "勾选参与索引的卷；固定磁盘优先使用 MFT / USN 全量索引，非 NTFS 卷自动降级为目录扫描。");
+            L10n.T("勾选参与索引的卷；固定磁盘优先使用 MFT / USN 全量索引，非 NTFS 卷自动降级为目录扫描。",
+                "Select drives to index. DiskAtlas uses MFT/USN on fixed NTFS drives and scans folders on other file systems."));
 
         _volumes.SelectionMode = SelectionMode.MultiExtended;
         _volumes.IntegralHeight = false;
@@ -287,13 +295,14 @@ public sealed class SettingsPage : UserControl
         });
 
         // Keep two rows for an empty volume list so it does not collapse to a line.
-        _volumesEmptyHint = CreateDescriptionLabel("未发现可索引的卷：请确认磁盘已连接，或应用是否具备读取权限。");
+        _volumesEmptyHint = CreateDescriptionLabel(L10n.T("未发现可索引的卷：请确认磁盘已连接，或应用是否具备读取权限。",
+            "No drives available. Check the connection and read permissions."));
         _volumesEmptyHint.Visible = false;
         AddToCard(card, _volumesEmptyHint);
         _metricActions.Add(() => _volumesEmptyHint.Margin = new Padding(0, 0, 0, Px(6)));
 
         var volumeButtons = AddButtonRow(card);
-        AddActionButton(volumeButtons, "全选固定磁盘", () =>
+        AddActionButton(volumeButtons, L10n.T("全选固定磁盘", "Select fixed drives"), () =>
         {
             for (int i = 0; i < _volumes.Items.Count; i++)
             {
@@ -304,12 +313,13 @@ public sealed class SettingsPage : UserControl
                 }
             }
         });
-        AddActionButton(volumeButtons, "清空选择", () => _volumes.ClearSelected());
+        AddActionButton(volumeButtons, L10n.T("清空选择", "Clear selection"), () => _volumes.ClearSelected());
 
-        AddNumericRow(card, "MFT 最大索引记录数（条）：", out _maxMft, 10_000, 8_000_000);
+        AddNumericRow(card, L10n.T("MFT 最大索引记录数（条）：", "MFT record limit:"), out _maxMft, 10_000, 8_000_000);
 
-        _enableUsnSync = AddCheckRow(card, "启用后台自动增量同步",
-            "实时追踪文件变动；关闭后零后台开销。");
+        _enableUsnSync = AddCheckRow(card, L10n.T("启用后台自动增量同步", "Sync changes in the background"),
+            L10n.T("实时追踪文件变动；关闭后零后台开销。",
+                "Track file changes as they happen. Turn this off to stop background updates."));
         _enableUsnSync.CheckedChanged += (_, _) =>
         {
             // Load-time suppression: programmatic assignment must not save config or start timers.
@@ -324,14 +334,15 @@ public sealed class SettingsPage : UserControl
             _config.Save(Paths.ConfigFile);
         };
 
-        AddNumericRow(card, "增量同步轮询间隔（毫秒）：", out _syncInterval, 500, 60_000);
+        AddNumericRow(card, L10n.T("增量同步轮询间隔（毫秒）：", "Sync interval (ms):"), out _syncInterval, 500, 60_000);
 
         var reindexRow = AddButtonRow(card);
-        _reindex = AddActionButton(reindexRow, "重新索引", StartReindex, isPrimary: true);
-        _cancelReindex = AddActionButton(reindexRow, "取消重建", () => _shell.CancelRunningBuild());
+        _reindex = AddActionButton(reindexRow, L10n.T("重新索引", "Rebuild index"), StartReindex, isPrimary: true);
+        _cancelReindex = AddActionButton(reindexRow, L10n.T("取消重建", "Cancel rebuild"), () => _shell.CancelRunningBuild());
         _cancelReindex.Enabled = false;
 
-        _reindexStatus = CreateDescriptionLabel("重建会重新读取各卷 MFT / USN 并覆盖本地索引，期间检索仍可使用。");
+        _reindexStatus = CreateDescriptionLabel(L10n.T("重建会重新读取各卷 MFT / USN 并覆盖本地索引，期间检索仍可使用。",
+            "Rebuilding replaces the saved index. You can still search while it runs."));
         AddToCard(card, _reindexStatus);
         _metricActions.Add(() => _reindexStatus.Margin = new Padding(0, 0, 0, 0));
     }
@@ -339,25 +350,27 @@ public sealed class SettingsPage : UserControl
 
     private void BuildPathFilterCard()
     {
-        var card = AddCard("目录排除与过滤", AppIcon.Filter, rightColumn: false);
+        var card = AddCard(L10n.T("目录排除与过滤", "Folder filters"), AppIcon.Filter, rightColumn: false);
 
-        AddListSection(card, "排除目录（不建立索引，不出现在结果中）", out _excluded,
+        AddListSection(card, L10n.T("排除目录（不建立索引，不出现在结果中）", "Exclude from indexing and search"), out _excluded,
             _config.ExcludedDirectories, maxRows: 6);
-        AddListSection(card, "手动索引目录（针对非 NTFS / U 盘 / 网络驱动器）", out _included,
+        AddListSection(card, L10n.T("手动索引目录（针对非 NTFS / U 盘 / 网络驱动器）", "Index manually (USB, network or non-NTFS)"), out _included,
             _config.IncludeDirectories, maxRows: 6);
-        AddListSection(card, "全局忽略列表（检索与清理建议均跳过）", out _ignored,
+        AddListSection(card, L10n.T("全局忽略列表（检索与清理建议均跳过）", "Ignore in search and cleanup suggestions"), out _ignored,
             _config.IgnorePaths, maxRows: 6);
     }
 
 
     private void BuildSearchCard()
     {
-        var card = AddCard("检索控制与结果", AppIcon.Search, rightColumn: false);
+        var card = AddCard(L10n.T("检索控制与结果", "Search results"), AppIcon.Search, rightColumn: false);
 
-        AddNumericRow(card, "最大检索结果数：", out _maxResults, MinResults, MaxResultsCeiling, 10_000m);
+        AddNumericRow(card, L10n.T("最大检索结果数：", "Result limit:"), out _maxResults, MinResults, MaxResultsCeiling, 10_000m);
 
         _maxResultsHint = CreateDescriptionLabel(
-            $"可输入 {MinResults:N0} ~ {MaxResultsCeiling:N0}；修改后立即生效，无需重启。");
+            (L10n.IsEnglish ?
+                $"Enter {MinResults:N0}–{MaxResultsCeiling:N0}. Changes apply immediately." :
+                $"可输入 {MinResults:N0} ~ {MaxResultsCeiling:N0}；修改后立即生效，无需重启。"));
         AddToCard(card, _maxResultsHint);
         _metricActions.Add(() => _maxResultsHint.Margin = new Padding(0, 0, 0, Px(6)));
 
@@ -372,17 +385,18 @@ public sealed class SettingsPage : UserControl
             }
         };
 
-        AddNumericRow(card, "实时输入防抖（毫秒）：", out _debounce, 0, 2000);
+        AddNumericRow(card, L10n.T("实时输入防抖（毫秒）：", "Typing delay (ms):"), out _debounce, 0, 2000);
 
-        _showHidden = AddCheckRow(card, "显示隐藏文件 / 隐藏目录");
-        _showSystem = AddCheckRow(card, "显示系统文件 / 系统保护对象");
+        _showHidden = AddCheckRow(card, L10n.T("显示隐藏文件 / 隐藏目录", "Show hidden files and folders"));
+        _showSystem = AddCheckRow(card, L10n.T("显示系统文件 / 系统保护对象", "Show system and protected files"));
         _showHidden.CheckedChanged += (_, _) => OnVisibilityChanged();
         _showSystem.CheckedChanged += (_, _) => OnVisibilityChanged();
 
-        _chineseAssist = AddCheckRow(card, "中文增强检索（拼音首字母 / 简繁互通 / 英文词形）",
-            "默认开启：拼音首字母、简繁写法、英文词形会补充命中；关闭后只做字面匹配。检索页状态行会提示补充结果条数。");
+        _chineseAssist = AddCheckRow(card, L10n.T("中文增强检索（拼音首字母 / 简繁互通 / 英文词形）", "Match pinyin initials and word variants"),
+            L10n.T("默认开启：拼音首字母、简繁写法、英文词形会补充命中；关闭后只做字面匹配。检索页状态行会提示补充结果条数。",
+                "Also match simplified and traditional Chinese and English word forms. The search status shows extra matches. Turn off for literal matches only."));
         var tagsRow = AddButtonRow(card);
-        AddActionButton(tagsRow, "管理标签…", () =>
+        AddActionButton(tagsRow, L10n.T("管理标签…", "Manage tags…"), () =>
         {
             using var dialog = new TagManageDialog(_shell);
             dialog.ShowDialog(FindForm());
@@ -398,11 +412,13 @@ public sealed class SettingsPage : UserControl
             _config.Save(Paths.ConfigFile);
         };
 
-        _rowColoring = AddCheckRow(card, "结果行条件着色",
-            "按自定义条件给结果行染浅色底（条件复用检索语法：size:/ext:/path:/tag: 等）。"
-            + "只在可见行渲染时判定，不影响排序与结果集；默认关闭。");
+        _rowColoring = AddCheckRow(card, L10n.T("结果行条件着色", "Color rows by rule"),
+            L10n.T("按自定义条件给结果行染浅色底（条件复用检索语法：size:/ext:/path:/tag: 等）。",
+                "Highlight rows using search filters such as size:, ext:, path: or tag:. ")
+            + L10n.T("只在可见行渲染时判定，不影响排序与结果集；默认关闭。",
+                "Only visible rows are checked. Sorting and results stay the same. Off by default."));
         var colorRuleButtons = AddButtonRow(card);
-        AddActionButton(colorRuleButtons, "着色规则…", () =>
+        AddActionButton(colorRuleButtons, L10n.T("着色规则…", "Color rules…"), () =>
         {
             using var dialog = new ColorRuleDialog(_shell);
             dialog.ShowDialog(FindForm());
@@ -423,9 +439,16 @@ public sealed class SettingsPage : UserControl
 
     private void BuildAppearanceCard()
     {
-        var card = AddCard("外观与悬浮窗", AppIcon.Target, rightColumn: true);
+        var card = AddCard(L10n.T("外观与悬浮窗", "Appearance & floating window"), AppIcon.Target, rightColumn: true);
 
-        AddComboRow(card, "界面主题：", out _theme, "跟随系统", "Dark 深色", "Light 浅色");
+        AddComboRow(card, L10n.T("界面语言：", "Language:"), out _language,
+            L10n.T("简体中文", "Simplified Chinese"), "English");
+        _language.Name = "SettingsUiLanguage";
+        _language.SelectedIndexChanged += OnLanguageChanged;
+        AddDescription(card, L10n.T("更改语言后需重启 DiskAtlas。", "Language changes take effect after a restart."));
+
+        AddComboRow(card, L10n.T("界面主题：", "Theme:"), out _theme,
+            L10n.T("跟随系统", "System"), L10n.T("Dark 深色", "Dark"), L10n.T("Light 浅色", "Light"));
         _theme.SelectedIndexChanged += (_, _) =>
         {
             // Loading must not apply the theme or save config.
@@ -439,7 +462,8 @@ public sealed class SettingsPage : UserControl
             _shell.SaveConfig();
         };
 
-        _floatingEnabled = AddCheckRow(card, "启用桌面悬浮球", "与侧栏开关同步；关闭球后仍可以从侧栏打开快捷检索面板。");
+        _floatingEnabled = AddCheckRow(card, L10n.T("启用桌面悬浮球", "Show the Quick search button"), L10n.T("与侧栏开关同步；关闭球后仍可以从侧栏打开快捷检索面板。",
+            "You can also open Quick search from the sidebar, even when the button is hidden."));
         _floatingEnabled.Name = "SettingsFloatingSwitch";
         bool syncingBall = false;
         void ReflectBall(bool enabled)
@@ -455,7 +479,7 @@ public sealed class SettingsPage : UserControl
         };
         _shell.FloatingEnabledChanged += ReflectBall;
         Disposed += (_,_) => _shell.FloatingEnabledChanged -= ReflectBall;
-        _floatingTopMost = AddCheckRow(card, "悬浮窗置顶显示", "Always on Top：悬浮球始终位于其它窗口之上。");
+        _floatingTopMost = AddCheckRow(card, L10n.T("悬浮窗置顶显示", "Keep on top"), L10n.T("Always on Top：悬浮球始终位于其它窗口之上。", "Keep the floating button above other windows."));
         _floatingTopMost.CheckedChanged += (_, _) =>
         {
             if (_loading)
@@ -467,7 +491,8 @@ public sealed class SettingsPage : UserControl
             _shell.ApplyFloatingWindowSettings();
             _shell.SaveConfig();
         };
-        _floatingBadge = AddCheckRow(card, "显示悬浮球新增角标", "关闭后悬浮球不再显示右上角的新增计数；计数仍会累计，随时打开可查看。");
+        _floatingBadge = AddCheckRow(card, L10n.T("显示悬浮球新增角标", "Show the new file count"), L10n.T("关闭后悬浮球不再显示右上角的新增计数；计数仍会累计，随时打开可查看。",
+            "Hiding the badge does not reset the count. Turn it back on to see the latest total."));
         _floatingBadge.CheckedChanged += (_, _) =>
         {
             if (_loading)
@@ -481,7 +506,7 @@ public sealed class SettingsPage : UserControl
         };
 
         // Mirrors the runtime clamp of 50-100; out-of-range stored values are clamped and toasted.
-        AddNumericRow(card, "悬浮球不透明度（%）：", out _opacity, 50, 100);
+        AddNumericRow(card, L10n.T("悬浮球不透明度（%）：", "Opacity (%):"), out _opacity, 50, 100);
         _opacity.ValueChanged += (_, _) =>
         {
             if (_loading)
@@ -494,15 +519,60 @@ public sealed class SettingsPage : UserControl
             _shell.SaveConfig();
         };
 
-        AddDescription(card, "悬浮窗快捷键 Ctrl+Shift+B；不透明度越低越不干扰视线。");
+        AddDescription(card, L10n.T("悬浮窗快捷键 Ctrl+Shift+B；不透明度越低越不干扰视线。",
+            "Press Ctrl+Shift+B to show or hide the floating button."));
     }
 
 
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (_loading || _language.SelectedIndex < 0) return;
+        string previous = _config.UiLanguage;
+        string next = _language.SelectedIndex == 1 ? "en-US" : "zh-CN";
+        if (previous == next) return;
+
+        try
+        {
+            _config.UiLanguage = next;
+            _config.Save(Paths.ConfigFile);
+        }
+        catch (Exception ex)
+        {
+            _config.UiLanguage = previous;
+            _language.SelectedIndex = previous == "en-US" ? 1 : 0;
+            Ui.ShowError(this, L10n.T("无法保存界面语言：", "Could not save the language setting: ") + ex.Message);
+            return;
+        }
+
+        OfferLanguageRestart();
+    }
+
+    private void OfferLanguageRestart()
+    {
+        if ((_config.UiLanguage == "en-US") == L10n.IsEnglish) return;
+
+        if (_service.IsBusy)
+        {
+            Ui.ShowInfo(this, L10n.T("已保存语言设置。请在索引完成后重启 DiskAtlas，切换到英文界面。",
+                "Language saved. Restart DiskAtlas after indexing finishes to switch to Simplified Chinese."));
+            return;
+        }
+
+        if (Ask(L10n.T("切换界面语言", "Change language"),
+                L10n.T("重启 DiskAtlas 后将使用英文界面。如有未保存的更改，请先选择“稍后”。",
+                    "Restart DiskAtlas to switch to Simplified Chinese. If you have unsaved changes, choose Later."),
+                L10n.T("立即重启", "Restart now"), L10n.T("稍后", "Later"), DialogIcon.Info))
+        {
+            Restart();
+        }
+    }
+
     private void BuildStartupCard()
     {
-        var card = AddCard("启动与托盘", AppIcon.Bolt, rightColumn: true);
+        var card = AddCard(L10n.T("启动与托盘", "Startup & system tray"), AppIcon.Bolt, rightColumn: true);
 
-        _autoStart = AddCheckRow(card, "开机自动启动", "写入 HKCU Run；便携模式写入启动文件夹。");
+        _autoStart = AddCheckRow(card, L10n.T("开机自动启动", "Start at sign-in"), L10n.T("写入 HKCU Run；便携模式写入启动文件夹。",
+            "Uses the current user’s Run key or, in portable mode, the Startup folder."));
         _autoStart.CheckedChanged += (_, _) =>
         {
             if (_loading)
@@ -515,8 +585,9 @@ public sealed class SettingsPage : UserControl
             Infra.AutoStart.Set(_config.AutoStart);
             _shell.SaveConfig();
         };
-        _minimizeToTray = AddCheckRow(card, "关闭主窗口时最小化到系统托盘",
-            "关闭后应用继续在托盘常驻，双击托盘图标可恢复主窗口。");
+        _minimizeToTray = AddCheckRow(card, L10n.T("关闭主窗口时最小化到系统托盘", "Minimize to tray on close"),
+            L10n.T("关闭后应用继续在托盘常驻，双击托盘图标可恢复主窗口。",
+                "DiskAtlas keeps running. Double-click its tray icon to reopen the window."));
         _minimizeToTray.CheckedChanged += (_, _) =>
         {
             if (_loading)
@@ -529,8 +600,8 @@ public sealed class SettingsPage : UserControl
             _shell.SaveConfig();
         };
 
-        AddSubsection(card, "全局唤起快捷键");
-        var hotkeyRow = new SettingsFieldRow("唤起快捷键", _hotkey);
+        AddSubsection(card, L10n.T("全局唤起快捷键", "Global shortcut"));
+        var hotkeyRow = new SettingsFieldRow(L10n.T("唤起快捷键", "Shortcut:"), _hotkey);
         AddToCard(card, hotkeyRow);
         _metricActions.Add(() =>
         {
@@ -543,12 +614,12 @@ public sealed class SettingsPage : UserControl
         });
 
         _hotkey.InvalidInput += reason =>
-            _shell.ShowToast("快捷键无效", reason, null, null,
+            _shell.ShowToast(L10n.T("快捷键无效", "Invalid shortcut"), reason, null, null,
                 ToastWindow.ToastAccent.Warning, AppIcon.Warning);
         _hotkey.HotkeyChanged += OnHotkeyChanged;
 
         var hotkeyButtons = AddButtonRow(card);
-        AddActionButton(hotkeyButtons, "清除快捷键", () =>
+        AddActionButton(hotkeyButtons, L10n.T("清除快捷键", "Clear shortcut"), () =>
         {
             if (_config.GlobalHotkey.Length == 0 && _hotkey.HotkeyText.Length == 0)
             {
@@ -559,7 +630,7 @@ public sealed class SettingsPage : UserControl
             OnHotkeyChanged(string.Empty);
         });
 
-        _hotkeyStatus = CreateDescriptionLabel("未启用：热键不会唤起 DiskAtlas。");
+        _hotkeyStatus = CreateDescriptionLabel(L10n.T("未启用：热键不会唤起 DiskAtlas。", "No global shortcut set."));
         AddToCard(card, _hotkeyStatus);
         _metricActions.Add(() => _hotkeyStatus.Margin = new Padding(0, 0, 0, Px(6)));
     }
@@ -575,7 +646,7 @@ public sealed class SettingsPage : UserControl
         string? error = _shell.ApplyGlobalHotkey(spec);
         if (error is not null)
         {
-            _shell.ShowToast("快捷键未生效", error, null, null,
+            _shell.ShowToast(L10n.T("快捷键未生效", "Shortcut unavailable"), error, null, null,
                 ToastWindow.ToastAccent.Warning, AppIcon.Warning);
             _hotkey.SetValueSilently(_config.GlobalHotkey);
             UpdateHotkeyStatus();
@@ -585,10 +656,11 @@ public sealed class SettingsPage : UserControl
         _config.GlobalHotkey = spec;
         _shell.SaveConfig();
         UpdateHotkeyStatus();
-        _shell.ShowToast(spec.Length == 0 ? "已清除全局快捷键" : "全局快捷键已生效",
+        _shell.ShowToast(spec.Length == 0 ? L10n.T("已清除全局快捷键", "Global shortcut cleared") : L10n.T("全局快捷键已生效", "Global shortcut enabled"),
             spec.Length == 0
-                ? "不再通过热键唤起 DiskAtlas；随时可在这里重新设置。"
-                : $"{spec}：在任何程序中按下即可唤起 DiskAtlas 命令面板。",
+                ? L10n.T("不再通过热键唤起 DiskAtlas；随时可在这里重新设置。", "You can set a new shortcut here at any time.")
+                : L10n.T($"{spec}：在任何程序中按下即可唤起 DiskAtlas 命令面板。",
+                    $"Press {spec} in any app to open the DiskAtlas command palette."),
             null, null,
             spec.Length == 0 ? ToastWindow.ToastAccent.Primary : ToastWindow.ToastAccent.Success,
             spec.Length == 0 ? AppIcon.Info : AppIcon.Check);
@@ -598,14 +670,17 @@ public sealed class SettingsPage : UserControl
     {
         if (_config.GlobalHotkey.Length == 0)
         {
-            _hotkeyStatus.Text = "未启用：热键不会唤起 DiskAtlas；可点击左侧输入框后直接按组合键设置。";
+            _hotkeyStatus.Text = L10n.T("未启用：热键不会唤起 DiskAtlas；可点击左侧输入框后直接按组合键设置。",
+                "No shortcut set. Select the field and press a key combination.");
         }
         else
         {
             string detail = _shell.IsGlobalHotkeyRegistered
-                ? "已生效"
-                : "配置已保存但注册失败（可能被其它程序占用），可换一个组合";
-            _hotkeyStatus.Text = $"已设置：{_config.GlobalHotkey}（{detail}）";
+                ? L10n.T("已生效", "active")
+                : L10n.T("配置已保存但注册失败（可能被其它程序占用），可换一个组合",
+                    "saved, but another app may be using it. Try a different combination");
+            _hotkeyStatus.Text = L10n.T($"已设置：{_config.GlobalHotkey}（{detail}）",
+                $"Shortcut: {_config.GlobalHotkey} ({detail})");
         }
 
         _grid.PerformLayout();
@@ -614,9 +689,10 @@ public sealed class SettingsPage : UserControl
 
     private void BuildUtilityCards()
     {
-        var ai = AddCard("AI 空间", AppIcon.AgentStorage, rightColumn: true);
-        _aiSearchOtherFixedDrives = AddCheckRow(ai, "在其他本地固定磁盘识别应用",
-            "仅在进入页面后的首次扫描或手动重新扫描时生效，不读取对话正文。");
+        var ai = AddCard(L10n.T("AI 空间", "AI Space"), AppIcon.AgentStorage, rightColumn: true);
+        _aiSearchOtherFixedDrives = AddCheckRow(ai, L10n.T("在其他本地固定磁盘识别应用", "Find AI agents on other fixed drives"),
+            L10n.T("仅在进入页面后的首次扫描或手动重新扫描时生效，不读取对话正文。",
+                "Applies on the first scan and on manual rescans. Conversations are not read during discovery."));
         _aiSearchOtherFixedDrives.Name = "SettingsAiSearchOtherFixedDrives";
         _aiSearchOtherFixedDrives.CheckedChanged += (_, _) =>
         {
@@ -625,9 +701,10 @@ public sealed class SettingsPage : UserControl
             _shell.SaveConfig();
         };
 
-        var background = AddCard("后台管理", AppIcon.Bolt, rightColumn: true);
-        _backgroundAutoRefresh = AddCheckRow(background, "打开后台管理时自动刷新",
-            "只在该页面显示时定期更新。关闭后仍可手动刷新，启动项不受影响。");
+        var background = AddCard(L10n.T("后台管理", "Background Manager"), AppIcon.Bolt, rightColumn: true);
+        _backgroundAutoRefresh = AddCheckRow(background, L10n.T("打开后台管理时自动刷新", "Refresh automatically"),
+            L10n.T("只在该页面显示时定期更新。关闭后仍可手动刷新，启动项不受影响。",
+                "Turn this off to refresh manually. Startup items are not affected."));
         _backgroundAutoRefresh.Name = "SettingsBackgroundAutoRefresh";
         _backgroundAutoRefresh.CheckedChanged += (_, _) =>
         {
@@ -639,14 +716,11 @@ public sealed class SettingsPage : UserControl
 
     private void BuildColumnsCard()
     {
-        var card = AddCard("表格默认显示列", AppIcon.Filter, rightColumn: true);
-        AddDescription(card, "勾选后立即生效；在结果表头右键可调整顺序（上移 / 下移 / 恢复默认），顺序会记住。");
+        var card = AddCard(L10n.T("表格默认显示列", "Result columns"), AppIcon.Filter, rightColumn: true);
+        AddDescription(card, L10n.T("勾选后立即生效；在结果表头右键可调整顺序（上移 / 下移 / 恢复默认），顺序会记住。",
+            "Show or hide columns instantly. Right-click a results header to reorder or reset columns. DiskAtlas remembers the order."));
 
-        _columns.Columns = 3;
-        foreach (var column in _config.Columns.OrderBy(c => c.Order))
-        {
-            _columns.Add(column.Title, column.Visible, column);
-        }
+        _columns.SizeChanged += (_, _) => FitColumnChoices();
 
         // Look the column up by Tag; the list order is decoupled from _config.Columns.
         _columns.ItemCheckedChanged += (_, index) =>
@@ -672,9 +746,17 @@ public sealed class SettingsPage : UserControl
     }
 
 
+    private void FitColumnChoices()
+    {
+        int titleWidth = _columns.Items.Select(item => Ui.MeasureWidth(item.Text, _shell.Theme.FontBody))
+            .DefaultIfEmpty().Max();
+        int cellWidth = Math.Max(120, titleWidth + 58);
+        _columns.Columns = Math.Clamp((_columns.Width - 8) / cellWidth, 1, 3);
+    }
+
     private void BuildStorageCard()
     {
-        var card = AddCard("存储与数据管理", AppIcon.Save, rightColumn: true);
+        var card = AddCard(L10n.T("存储与数据管理", "Storage & data"), AppIcon.Save, rightColumn: true);
 
         // Multi-line label so long paths wrap instead of being elided.
         _dataDir = new Label
@@ -694,12 +776,12 @@ public sealed class SettingsPage : UserControl
         _metricActions.Add(() => _dataDirHint.Margin = new Padding(0, 0, 0, Px(6)));
 
         var locationButtons = AddButtonRow(card);
-        _changeDataDir = AddActionButton(locationButtons, "更改位置…", OnChangeDataDir);
-        _restoreDataDir = AddActionButton(locationButtons, "恢复默认位置", OnRestoreDefaultDataDir);
-        _cancelDataDirSwitch = AddActionButton(locationButtons, "取消待生效的更改", OnCancelDataDirSwitch);
+        _changeDataDir = AddActionButton(locationButtons, L10n.T("更改位置…", "Change folder…"), OnChangeDataDir);
+        _restoreDataDir = AddActionButton(locationButtons, L10n.T("恢复默认位置", "Use default"), OnRestoreDefaultDataDir);
+        _cancelDataDirSwitch = AddActionButton(locationButtons, L10n.T("取消待生效的更改", "Cancel change"), OnCancelDataDirSwitch);
 
         var buttons = AddButtonRow(card);
-        AddActionButton(buttons, "打开数据目录", () =>
+        AddActionButton(buttons, L10n.T("打开数据目录", "Open data folder"), () =>
         {
             try
             {
@@ -712,8 +794,8 @@ public sealed class SettingsPage : UserControl
             {
             }
         });
-        AddActionButton(buttons, "导出配置…", () => OnExportConfig(this, EventArgs.Empty));
-        AddActionButton(buttons, "导入配置…", () => OnImportConfig(this, EventArgs.Empty));
+        AddActionButton(buttons, L10n.T("导出配置…", "Export settings…"), () => OnExportConfig(this, EventArgs.Empty));
+        AddActionButton(buttons, L10n.T("导入配置…", "Import settings…"), () => OnImportConfig(this, EventArgs.Empty));
 
         _dashboardSummary = new SettingsDisclosureRow();
         _dashboardSummary.ToggleRequested += ToggleIndexDashboard;
@@ -738,14 +820,15 @@ public sealed class SettingsPage : UserControl
             _dashboardBody.Margin = new Padding(0);
         });
 
-        _dashboardText = CreateDescriptionLabel("展开后在后台统计各卷的节点表 / 名字表 / 目录表构成（只读，约 0.3~1 秒）。");
+        _dashboardText = CreateDescriptionLabel(L10n.T("展开后在后台统计各卷的节点表 / 名字表 / 目录表构成（只读，约 0.3~1 秒）。",
+            "Expand to measure the index tables for each drive. This is read-only and usually takes about a second."));
         _dashboardText.AutoSize = false;
         _dashboardBody.Controls.Add(_dashboardText);
         _metricActions.Add(() => _dashboardText.Margin = new Padding(0, Px(2), 0, Px(6)));
 
         var dashboardButtons = new SettingsButtonRow();
-        AddActionButton(dashboardButtons, "重新采样", () => _ = SampleIndexDashboard(force: true));
-        AddActionButton(dashboardButtons, "导出仪表盘 Markdown…", ExportIndexDashboard);
+        AddActionButton(dashboardButtons, L10n.T("重新采样", "Resample"), () => _ = SampleIndexDashboard(force: true));
+        AddActionButton(dashboardButtons, L10n.T("导出仪表盘 Markdown…", "Export Markdown…"), ExportIndexDashboard);
         _dashboardBody.Controls.Add(dashboardButtons);
         _metricActions.Add(() =>
         {
@@ -758,16 +841,18 @@ public sealed class SettingsPage : UserControl
 
     private void RefreshDataDirLabels()
     {
-        _dataDir.Text = $"当前存储位置：{Paths.DataDir}";
+        _dataDir.Text = L10n.T($"当前存储位置：{Paths.DataDir}", $"Data folder: {Paths.DataDir}");
 
         var lines = new List<string>
         {
-            $"默认位置：{Paths.DefaultDataDir}",
+            L10n.T($"默认位置：{Paths.DefaultDataDir}", $"Default: {Paths.DefaultDataDir}"),
             Paths.UsingCustomDir
-                ? "当前使用自定义位置。"
+                ? L10n.T("当前使用自定义位置。", "Using a custom folder.")
                 : Paths.Portable
-                    ? "便携模式：默认位置为 exe 同级 data 文件夹。"
-                    : "标准模式：默认位置为 %LOCALAPPDATA%\\DiskAtlas。",
+                    ? L10n.T("便携模式：默认位置为 exe 同级 data 文件夹。",
+                        "Portable mode uses the data folder next to the executable.")
+                    : L10n.T("标准模式：默认位置为 %LOCALAPPDATA%\\DiskAtlas。",
+                        "Standard mode uses %LOCALAPPDATA%\\DiskAtlas."),
         };
 
         if (!string.IsNullOrEmpty(Paths.FallbackReason))
@@ -778,15 +863,16 @@ public sealed class SettingsPage : UserControl
         PendingDataDirSwitch? pending = PendingDataDirSwitch.Read(Paths.Store);
         if (pending is not null)
         {
-            string how = pending.Mode == DataDirSwitchMode.FreshIndex ? "重新检索" : "迁移现有数据";
-            string remove = pending.DeleteSource ? "，并删除旧目录" : string.Empty;
-            lines.Add($"重启后将改为：{pending.Target}（{how}{remove}）");
+            string how = pending.Mode == DataDirSwitchMode.FreshIndex ? L10n.T("重新检索", "Rebuild index") : L10n.T("迁移现有数据", "Move data");
+            string remove = pending.DeleteSource ? L10n.T("，并删除旧目录", ", then delete the old folder") : string.Empty;
+            lines.Add(L10n.T($"重启后将改为：{pending.Target}（{how}{remove}）",
+                $"After restart: {pending.Target} ({how}{remove})"));
         }
 
         string? error = PendingDataDirSwitch.ReadError(Paths.Store);
         if (!string.IsNullOrEmpty(error))
         {
-            lines.Add($"上次更改未完成：{error}");
+            lines.Add(L10n.T($"上次更改未完成：{error}", $"Last change failed: {error}"));
         }
 
         _dataDirHint.Text = string.Join(Environment.NewLine, lines);
@@ -801,7 +887,7 @@ public sealed class SettingsPage : UserControl
     {
         using var dialog = new FolderBrowserDialog
         {
-            Description = "选择数据保存位置",
+            Description = L10n.T("选择数据保存位置", "Choose a data folder"),
             ShowNewFolderButton = true,
             SelectedPath = Paths.DataDir,
         };
@@ -833,17 +919,20 @@ public sealed class SettingsPage : UserControl
             return;
         }
 
-        if (isNetwork && !Ask("网络位置",
-                "选择的是网络路径：索引通常有几百 MB，每次启动都要从网络读取，会明显变慢。\n\n仍然继续吗？",
-                "继续", "取消"))
+        if (isNetwork && !Ask(L10n.T("网络位置", "Network folder"),
+                L10n.T("选择的是网络路径：索引通常有几百 MB，每次启动都要从网络读取，会明显变慢。\n\n仍然继续吗？",
+                    "The index can be several hundred MB. Reading it over the network on every launch may slow startup.\n\nContinue anyway?"),
+                L10n.T("继续", "Continue"), L10n.T("取消", "Cancel")))
         {
             return;
         }
 
         bool targetHasData = DataDirMigrator.HasExistingData(target);
-        if (targetHasData && !Ask("覆盖已有数据",
-                $"新位置已经有 DiskAtlas 数据：\n{target}\n\n继续会覆盖这些文件。",
-                "覆盖", "取消"))
+        if (targetHasData && !Ask(L10n.T("覆盖已有数据", "Overwrite existing data"),
+                (L10n.IsEnglish ?
+                    $"The new folder contains DiskAtlas data:\n{target}\n\nContinuing will overwrite these files." :
+                    $"新位置已经有 DiskAtlas 数据：\n{target}\n\n继续会覆盖这些文件。"),
+                L10n.T("覆盖", "Overwrite"), L10n.T("取消", "Cancel")))
         {
             return;
         }
@@ -871,32 +960,41 @@ public sealed class SettingsPage : UserControl
             return;
         }
 
-        bool deleteSource = Ask("删除旧目录",
-            $"迁移完成后是否删除旧目录？\n\n{source}\n占用约 {DiskAtlas.Core.Insights.InsightFormat.Bytes(bytes)}",
-            "删除旧目录", "保留");
+        bool deleteSource = Ask(L10n.T("删除旧目录", "Delete old folder"),
+            (L10n.IsEnglish ?
+                $"Delete the old folder after migration?\n\n{source}\nAbout {DiskAtlas.Core.Insights.InsightFormat.Bytes(bytes)}" :
+                $"迁移完成后是否删除旧目录？\n\n{source}\n占用约 {DiskAtlas.Core.Insights.InsightFormat.Bytes(bytes)}"),
+            L10n.T("删除旧目录", "Delete old folder"), L10n.T("保留", "Keep"));
 
         PendingDataDirSwitch.Write(Paths.Store, target, mode.Value, deleteSource);
         RefreshDataDirLabels();
 
-        if (!Ask("需要重启",
-                "数据保存位置已更改，重启后生效。\n\n重启前 DiskAtlas 仍然使用当前位置。",
-                "立即重启", "稍后"))
+        if (!Ask(L10n.T("需要重启", "Restart required"),
+                L10n.T("数据保存位置已更改，重启后生效。\n\n重启前 DiskAtlas 仍然使用当前位置。",
+                    "The new data folder takes effect after you restart DiskAtlas.\n\nUntil then, DiskAtlas will keep using the current folder."),
+                L10n.T("立即重启", "Restart now"), L10n.T("稍后", "Later")))
         {
             return;
         }
 
+        Restart();
+    }
+
+    private void Restart()
+    {
         if (!AppRestart.TryStartReplacement())
         {
-            Ui.ShowError(FindForm(), "无法启动新进程，请手动重启 DiskAtlas。");
+            Ui.ShowError(FindForm(), L10n.T("无法启动新进程，请手动重启 DiskAtlas。",
+                "DiskAtlas could not restart automatically. Please restart it manually."));
             return;
         }
 
         _shell.RaiseExit();
     }
 
-    private bool Ask(string title, string message, string primary, string secondary)
+    private bool Ask(string title, string message, string primary, string secondary, DialogIcon icon = DialogIcon.Warning)
     {
-        using var dialog = new ModernModalDialog(title, message, DialogIcon.Warning, primary, secondary);
+        using var dialog = new ModernModalDialog(title, message, icon, primary, secondary);
         DialogResult result = FindForm() is Form owner ? dialog.ShowDialog(owner) : dialog.ShowDialog();
         return result == DialogResult.OK;
     }
@@ -910,11 +1008,18 @@ public sealed class SettingsPage : UserControl
     private void UpdateDashboardSummary()
     {
         string text = _dashboardData is null
-            ? "索引仪表盘：展开查看节点数、各表内存构成与进程内存（数据来自 mem-audit 同一口径）"
-            : $"索引仪表盘：{_dashboardData.LiveNodes:N0} 个有效对象 · 估算 "
+            ? L10n.T("索引仪表盘：展开查看节点数、各表内存构成与进程内存（数据来自 mem-audit 同一口径）",
+                "Index dashboard · Memory and disk usage")
+            : L10n.T($"索引仪表盘：{_dashboardData.LiveNodes:N0} 个有效对象 · 估算 ",
+                $"Index dashboard · {_dashboardData.LiveNodes:N0} items · ~")
               + DiskAtlas.Core.Insights.InsightFormat.Bytes(_dashboardData.TotalBytes)
-              + $" · 索引文件 {DiskAtlas.Core.Insights.InsightFormat.Bytes(_dashboardData.IndexFileBytes)}（v{_dashboardData.FormatVersion}）";
-        _dashboardSummary.Text = text;
+              + (L10n.IsEnglish ?
+                  $" · File: {DiskAtlas.Core.Insights.InsightFormat.Bytes(_dashboardData.IndexFileBytes)} (v{_dashboardData.FormatVersion})" :
+                  $" · 索引文件 {DiskAtlas.Core.Insights.InsightFormat.Bytes(_dashboardData.IndexFileBytes)}（v{_dashboardData.FormatVersion}）");
+        _dashboardSummary.Summary = _dashboardData is null
+            ? L10n.T("索引仪表盘 · 内存与磁盘占用", "Index dashboard · Memory and disk usage")
+            : L10n.T($"索引仪表盘 · {_dashboardData.LiveNodes:N0} 项", $"Index dashboard · {_dashboardData.LiveNodes:N0} items");
+        _dashboardSummary.AccessibleName = text;
         _dashboardSummary.ApplyMetrics(_scale, _shell.Theme);
         _grid.PerformLayout();
     }
@@ -923,6 +1028,7 @@ public sealed class SettingsPage : UserControl
     {
         bool show = !_dashboardBody.Visible;
         _dashboardBody.Visible = show;
+        _dashboardSummary.Expanded = show;
         _dashboardBody.Invalidate();
         _grid.PerformLayout();
         if (show && _dashboardData is null)
@@ -941,14 +1047,14 @@ public sealed class SettingsPage : UserControl
 
         if (_service.Engine.VolumeCount == 0)
         {
-            _dashboardText.Text = "索引还是空的：先重建索引，这里才会显示构成。";
+            _dashboardText.Text = L10n.T("索引还是空的：先重建索引，这里才会显示构成。", "The index is empty. Rebuild it to see the breakdown.");
             _dashboardText.Tag = _dashboardText.Text;
             return;
         }
 
         _dashboardBusy = true;
         _dashboardText.ForeColor = _shell.Theme.TextSecondary;
-        _dashboardText.Text = "正在统计索引构成（后台只读遍历，界面可以继续用）…";
+        _dashboardText.Text = L10n.T("正在统计索引构成（后台只读遍历，界面可以继续用）…", "Measuring the index in the background…");
         _dashboardText.Tag = _dashboardText.Text;
 
         var engine = _service.Engine;
@@ -972,8 +1078,8 @@ public sealed class SettingsPage : UserControl
         }
         catch (Exception ex)
         {
-            _dashboardText.Text = "统计失败：" + ex.Message;
-            _dashboardText.Tag = "统计失败：" + ex.Message;
+            _dashboardText.Text = L10n.T("统计失败：", "Could not measure the index: ") + ex.Message;
+            _dashboardText.Tag = L10n.T("统计失败：", "Could not measure the index: ") + ex.Message;
         }
         finally
         {
@@ -985,14 +1091,16 @@ public sealed class SettingsPage : UserControl
     {
         if (_dashboardData is null)
         {
-            _bar.StatusText = "先展开「索引仪表盘」采样一次，再导出";
+            _bar.StatusText = L10n.T("先展开「索引仪表盘」采样一次，再导出", "Open the index dashboard before exporting.");
             return;
         }
 
         using var dialog = new SaveFileDialog
         {
-            Filter = "Markdown 文件|*.md|所有文件|*.*",
-            FileName = $"diskatlas-索引仪表盘-{DateTime.Now:yyyyMMdd-HHmmss}.md",
+            Filter = L10n.T("Markdown 文件|*.md|所有文件|*.*", "Markdown files|*.md|All files|*.*"),
+            FileName = (L10n.IsEnglish ?
+                $"diskatlas-index-dashboard-{DateTime.Now:yyyyMMdd-HHmmss}.md" :
+                $"diskatlas-索引仪表盘-{DateTime.Now:yyyyMMdd-HHmmss}.md"),
             InitialDirectory = Paths.DataDir,
         };
         if (dialog.ShowDialog(this) != DialogResult.OK)
@@ -1002,22 +1110,22 @@ public sealed class SettingsPage : UserControl
 
         try
         {
-            System.IO.File.WriteAllText(dialog.FileName, "# DiskAtlas 索引仪表盘\n\n" + _dashboardData.ToMarkdown(),
+            System.IO.File.WriteAllText(dialog.FileName, L10n.T("# DiskAtlas 索引仪表盘\n\n", "# DiskAtlas index dashboard\n\n") + _dashboardData.ToMarkdown(),
                 System.Text.Encoding.UTF8);
-            _shell.ShowToast("仪表盘已导出", dialog.FileName, "打开文件夹",
+            _shell.ShowToast(L10n.T("仪表盘已导出", "Dashboard exported"), dialog.FileName, L10n.T("打开文件夹", "Open folder"),
                 () => FileOps.OpenLocation(dialog.FileName),
                 ToastWindow.ToastAccent.Success, AppIcon.Check);
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "导出失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("导出失败：", "Export failed: ") + ex.Message);
         }
     }
 
 
     private void BuildRulesCard()
     {
-        var card = AddCard("清理规则引擎（高级）", AppIcon.Broom, rightColumn: true);
+        var card = AddCard(L10n.T("清理规则引擎（高级）", "Cleanup rules (advanced)"), AppIcon.Broom, rightColumn: true);
 
         _rulesSummary = new SettingsDisclosureRow();
         _rulesSummary.ToggleRequested += ToggleRulesEditor;
@@ -1052,16 +1160,18 @@ public sealed class SettingsPage : UserControl
             _rulesEditor.Margin = new Padding(0, 0, 0, Px(6));
         });
 
-        _rulesStatus = CreateDescriptionLabel("规则来自本地 rules.json；保存后立即生效。");
+        _rulesStatus = CreateDescriptionLabel(L10n.T("规则来自本地 rules.json；保存后立即生效。",
+            "Rules are stored locally in rules.json. Changes take effect when saved."));
         _rulesBody.Controls.Add(_rulesStatus);
         _metricActions.Add(() => _rulesStatus.Margin = new Padding(0, 0, 0, Px(6)));
 
         var ruleButtons = new SettingsButtonRow();
-        AddActionButton(ruleButtons, "保存规则", () => OnSaveRules(this, EventArgs.Empty), isPrimary: true);
-        AddActionButton(ruleButtons, "恢复默认规则", () =>
+        AddActionButton(ruleButtons, L10n.T("保存规则", "Save rules"), () => OnSaveRules(this, EventArgs.Empty), isPrimary: true);
+        AddActionButton(ruleButtons, L10n.T("恢复默认规则", "Restore defaults"), () =>
         {
             _rules.Text = DiskAtlas.Core.Rules.RuleEngine.Default().ToJson();
-            _rulesStatus.Text = "已重置为默认规则集，点击“保存规则”即可生效。";
+            _rulesStatus.Text = L10n.T("已重置为默认规则集，点击“保存规则”即可生效。",
+                "Default rules loaded. Select Save rules to apply them.");
             UpdateRulesSummary();
             _grid.PerformLayout();
         });
@@ -1082,26 +1192,31 @@ public sealed class SettingsPage : UserControl
     /// <summary>Destructive toggles. The only permanent delete needs a check plus a typed word.</summary>
     private void BuildCleanupCard()
     {
-        var card = AddCard("清理与回收站（高级）", AppIcon.Trash, rightColumn: true);
+        var card = AddCard(L10n.T("清理与回收站（高级）", "Cleanup & Recycle Bin (advanced)"), AppIcon.Trash, rightColumn: true);
 
         AddDescription(card,
-            "用途清理的四个模式（项目占用 / 安装残留 / 空文件夹 / 回收站洞察）默认只读：扫描、列清单、给建议，"
-            + "删除一律进回收站并记事务，可在运行日志撤销。只有下面这项例外。");
+            L10n.T("用途清理的四个模式（项目占用 / 安装残留 / 空文件夹 / 回收站洞察）默认只读：扫描、列清单、给建议，",
+                "Project usage, app leftovers, empty folders and Recycle Bin scans are read-only by default. ")
+            + L10n.T("删除一律进回收站并记事务，可在运行日志撤销。只有下面这项例外。",
+                "Deleted items go to the Recycle Bin and can be restored from the activity log, with one exception below."));
 
-        _allowPurge = AddCheckRow(card, "允许永久删除回收站中超过门槛天数的项",
-            "全应用唯一的不可撤销操作。关闭时回收站页只读；开启后仍需逐项预演清单 + 手输「永久删除」，"
-            + "并会在数据目录 purge-manifests 留下清单。时间未知的回收站项永远不会被选中。");
-        AddNumericRow(card, "永久删除的年龄门槛（天）：", out _purgeAge, 7, 3650, step: 1);
+        _allowPurge = AddCheckRow(card, L10n.T("允许永久删除回收站中超过门槛天数的项", "Allow permanent deletion of old items"),
+            L10n.T("全应用唯一的不可撤销操作。关闭时回收站页只读；开启后仍需逐项预演清单 + 手输「永久删除」，",
+                "Permanent deletion cannot be undone. When enabled, review the list and type PURGE to confirm. ")
+            + L10n.T("并会在数据目录 purge-manifests 留下清单。时间未知的回收站项永远不会被选中。",
+                "DiskAtlas keeps a record in purge-manifests in the data folder. Items without a deletion date are never selected."));
+        AddNumericRow(card, L10n.T("永久删除的年龄门槛（天）：", "Minimum age (days):"), out _purgeAge, 7, 3650, step: 1);
 
         var purgeButtons = AddButtonRow(card);
-        AddActionButton(purgeButtons, "打开清理留痕目录", () =>
+        AddActionButton(purgeButtons, L10n.T("打开清理留痕目录", "Open deletion records"), () =>
         {
             string dir = System.IO.Path.Combine(Paths.DataDir, "purge-manifests");
             try
             {
                 if (!System.IO.Directory.Exists(dir))
                 {
-                    _bar.StatusText = "还没有清理留痕：执行过回收站永久删除后这里才会有文件";
+                    _bar.StatusText = L10n.T("还没有清理留痕：执行过回收站永久删除后这里才会有文件",
+                        "No records yet. Permanent deletions create a record here.");
                     return;
                 }
 
@@ -1109,12 +1224,12 @@ public sealed class SettingsPage : UserControl
             }
             catch (Exception ex)
             {
-                _bar.StatusText = "打开留痕目录失败：" + ex.Message;
+                _bar.StatusText = L10n.T("打开留痕目录失败：", "Could not open records: ") + ex.Message;
             }
         });
 
         // Separate from the global ignore list; needs its own save because it applies immediately.
-        AddSubsection(card, "敏感文件自查忽略目录（只影响自查报告，不影响检索与清理）");
+        AddSubsection(card, L10n.T("敏感文件自查忽略目录（只影响自查报告，不影响检索与清理）", "Folders excluded from privacy checks only"));
         _privacyIgnored = new ThemedListBox { IntegralHeight = false, AutoSize = false };
         var privacyFrame = new SettingsListFrame(_privacyIgnored);
         AddToCard(card, privacyFrame);
@@ -1128,9 +1243,9 @@ public sealed class SettingsPage : UserControl
         });
 
         var privacyButtons = AddButtonRow(card);
-        AddActionButton(privacyButtons, "添加目录…", () =>
+        AddActionButton(privacyButtons, L10n.T("添加目录…", "Add folder…"), () =>
         {
-            using var dialog = new FolderBrowserDialog { Description = "选择不再提示敏感自查的目录", ShowNewFolderButton = false };
+            using var dialog = new FolderBrowserDialog { Description = L10n.T("选择不再提示敏感自查的目录", "Choose a folder to exclude from privacy checks"), ShowNewFolderButton = false };
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
                 return;
@@ -1142,15 +1257,15 @@ public sealed class SettingsPage : UserControl
                 privacyList.Items.Add(dialog.SelectedPath);
                 FitListHeight(privacyList, 2, 5);
                 _config.Save(Paths.ConfigFile);
-                _bar.StatusText = "已加入敏感自查忽略目录并保存";
+                _bar.StatusText = L10n.T("已加入敏感自查忽略目录并保存", "Folder excluded from privacy checks.");
             }
         });
-        AddActionButton(privacyButtons, "移除所选", () =>
+        AddActionButton(privacyButtons, L10n.T("移除所选", "Remove selected"), () =>
         {
             string? selected = privacyList.SelectedItem?.ToString();
             if (selected is null)
             {
-                _bar.StatusText = "先在列表里选中一个要恢复提示的目录";
+                _bar.StatusText = L10n.T("先在列表里选中一个要恢复提示的目录", "Select a folder to include again.");
                 return;
             }
 
@@ -1158,7 +1273,7 @@ public sealed class SettingsPage : UserControl
             _config.PrivacyIgnored.RemoveAll(path => path.Equals(selected, StringComparison.OrdinalIgnoreCase));
             FitListHeight(privacyList, 2, 5);
             _config.Save(Paths.ConfigFile);
-            _bar.StatusText = "已移除忽略：下次自查会重新报告该目录";
+            _bar.StatusText = L10n.T("已移除忽略：下次自查会重新报告该目录", "This folder will be included in the next check.");
         });
 
         _allowPurge.CheckedChanged += (_, _) =>
@@ -1170,10 +1285,13 @@ public sealed class SettingsPage : UserControl
 
             _config.AllowPermanentRecyclePurge = _allowPurge.Checked;
             _config.Save(Paths.ConfigFile);
-            _shell.ShowToast(_allowPurge.Checked ? "已允许永久删除回收站老项" : "已关闭永久删除",
+            _shell.ShowToast(_allowPurge.Checked ? L10n.T("已允许永久删除回收站老项", "Permanent deletion enabled") : L10n.T("已关闭永久删除", "Permanent deletion disabled"),
                 _allowPurge.Checked
-                    ? $"回收站页的「永久删除 {PurgeAgeDays()} 天前的项…」已解锁；执行前仍会列清单并要求输入确认词。"
-                    : "回收站页回到只读状态：只做统计与分布，不提供任何永久删除入口。",
+                    ? (L10n.IsEnglish ?
+                        $"You can now permanently delete items older than {PurgeAgeDays()} days. You must still review the list and confirm." :
+                        $"回收站页的「永久删除 {PurgeAgeDays()} 天前的项…」已解锁；执行前仍会列清单并要求输入确认词。")
+                    : L10n.T("回收站页回到只读状态：只做统计与分布，不提供任何永久删除入口。",
+                        "The Recycle Bin is read-only again. You can still view its contents and statistics."),
                 null, null,
                 _allowPurge.Checked ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                 _allowPurge.Checked ? AppIcon.Warning : AppIcon.Check);
@@ -1204,8 +1322,10 @@ public sealed class SettingsPage : UserControl
         var stats = _service.Rules?.LastScanStats;
         if (stats is null || stats.Rules.Count == 0)
         {
-            _ruleHitSummary.Text = "上次扫描规则命中率：先运行一次「用途清理 → 扫描全盘」后显示各规则命中数/合计大小/评估数。";
-            _ruleHitSummary.Tag = "规则命中率来自规则引擎最近一次用途清理扫描（只读统计，不额外扫描磁盘）。";
+            _ruleHitSummary.Text = L10n.T("上次扫描规则命中率：先运行一次「用途清理 → 扫描全盘」后显示各规则命中数/合计大小/评估数。",
+                "Run a full cleanup scan to see matches, sizes and items checked for each rule.");
+            _ruleHitSummary.Tag = L10n.T("规则命中率来自规则引擎最近一次用途清理扫描（只读统计，不额外扫描磁盘）。",
+                "These counts come from the last cleanup scan. No additional scan is needed.");
             _grid.PerformLayout();
             return;
         }
@@ -1220,28 +1340,34 @@ public sealed class SettingsPage : UserControl
 
         var lines = new List<string>
         {
-            $"上次扫描 {stats.ScannedAt:MM-dd HH:mm} · 评估 {stats.EvaluatedTotal:N0} 次 · 命中 {stats.HitsTotal:N0} 项 · 合计 {Ui.FormatSize(bytes)}",
+            (L10n.IsEnglish ?
+                $"Last scan {stats.ScannedAt:MM-dd HH:mm} · Checked: {stats.EvaluatedTotal:N0} · Matches: {stats.HitsTotal:N0} · {Ui.FormatSize(bytes)}" :
+                $"上次扫描 {stats.ScannedAt:MM-dd HH:mm} · 评估 {stats.EvaluatedTotal:N0} 次 · 命中 {stats.HitsTotal:N0} 项 · 合计 {Ui.FormatSize(bytes)}"),
         };
         if (top.Count == 0)
         {
-            lines.Add("本次扫描没有命中任何清理规则（规则集可能过于严格或索引范围为空）。");
+            lines.Add(L10n.T("本次扫描没有命中任何清理规则（规则集可能过于严格或索引范围为空）。",
+                "No rules matched. Check the filters or the index scope."));
         }
         else
         {
             foreach (var rule in top)
             {
-                lines.Add($"· {rule.RuleName}：命中 {rule.Hits:N0} / 评估 {rule.Evaluated:N0} · {Ui.FormatSize(rule.Bytes)}" +
-                          (rule.MetadataLimitReached ? "（元数据读取达上限，命中率可能偏低）" : string.Empty));
+                lines.Add((L10n.IsEnglish ?
+                    $"· {rule.RuleName}: {rule.Hits:N0} of {rule.Evaluated:N0} matched · {Ui.FormatSize(rule.Bytes)}" :
+                    $"· {rule.RuleName}：命中 {rule.Hits:N0} / 评估 {rule.Evaluated:N0} · {Ui.FormatSize(rule.Bytes)}") +
+                          (rule.MetadataLimitReached ? L10n.T("（元数据读取达上限，命中率可能偏低）", " (metadata limit reached; some matches may be missing)") : string.Empty));
             }
         }
 
         if (!string.IsNullOrWhiteSpace(stats.MetadataNote))
         {
-            lines.Add("说明：" + stats.MetadataNote);
+            lines.Add(L10n.T("说明：", "Note: ") + stats.MetadataNote);
         }
 
         _ruleHitSummary.Text = string.Join("\n", lines);
-        _ruleHitSummary.Tag = string.Join("\n", lines) + "\n（统计来自最近一次用途清理扫描；点击「扫描全盘」更新）";
+        _ruleHitSummary.Tag = string.Join("\n", lines) + L10n.T("\n（统计来自最近一次用途清理扫描；点击「扫描全盘」更新）",
+            "\nRun another full cleanup scan to refresh these counts.");
         _grid.PerformLayout();
     }
 
@@ -1503,8 +1629,8 @@ public sealed class SettingsPage : UserControl
         });
 
         var buttons = AddButtonRow(card);
-        AddActionButton(buttons, "添加目录…", () => AddPath(target, boundList, maxRows));
-        AddActionButton(buttons, "移除所选", () => RemovePath(target, boundList, maxRows));
+        AddActionButton(buttons, L10n.T("添加目录…", "Add folder…"), () => AddPath(target, boundList, maxRows));
+        AddActionButton(buttons, L10n.T("移除所选", "Remove selected"), () => RemovePath(target, boundList, maxRows));
     }
 
 
@@ -1537,6 +1663,7 @@ public sealed class SettingsPage : UserControl
         // Clamp stored values and remember to toast once the handle exists.
         _opacityClampedOnLoad = _config.FloatingWindowOpacity < (int)_opacity.Minimum ||
                                 _config.FloatingWindowOpacity > (int)_opacity.Maximum;
+        _language.SelectedIndex = _config.UiLanguage == "en-US" ? 1 : 0;
         _theme.SelectedIndex = _config.Theme switch { "Dark" => 1, "Light" => 2, _ => 0 };
         _maxMft.Value = ClampToControl(_maxMft, _config.MaxMftRecords);
         _enableUsnSync.Checked = _config.EnableUsnSync;
@@ -1549,6 +1676,13 @@ public sealed class SettingsPage : UserControl
         _allowPurge.Checked = _config.AllowPermanentRecyclePurge;
         _rowColoring.Checked = _config.RowColoring;
         _purgeAge.Value = ClampToControl(_purgeAge, _config.RecyclePurgeAgeDays);
+
+        _columns.Clear();
+        foreach (var column in _config.Columns.OrderBy(c => c.Order))
+        {
+            _columns.Add(column.DisplayTitle, column.Visible, column);
+        }
+        FitColumnChoices();
 
         RefreshDataDirLabels();
 
@@ -1568,10 +1702,12 @@ public sealed class SettingsPage : UserControl
         catch (Exception ex)
         {
             _rules.Text = "{}";
-            _rulesStatus.Text = "载入默认规则失败：" + ex.Message;
+            _rulesStatus.Text = L10n.T("载入默认规则失败：", "Could not load default rules: ") + ex.Message;
         }
 
-        _maxResultsHint.Text = $"可输入 {MinResults:N0} ~ {MaxResultsCeiling:N0}；修改后立即生效，无需重启。";
+        _maxResultsHint.Text = (L10n.IsEnglish ?
+            $"Enter {MinResults:N0}–{MaxResultsCeiling:N0}. Changes apply immediately." :
+            $"可输入 {MinResults:N0} ~ {MaxResultsCeiling:N0}；修改后立即生效，无需重启。");
         _maxResultsHintWarning = false;
         UpdateRulesSummary();
     }
@@ -1590,7 +1726,9 @@ public sealed class SettingsPage : UserControl
             _volumes.Items.Clear();
             foreach (var volume in _service.VolumeStates())
             {
-                string kind = volume.IsFixed ? "[固定盘]" : volume.IsRemovable ? "[移动盘]" : volume.IsNetwork ? "[网络盘]" : "[其他]";
+                string kind = volume.IsFixed ? L10n.T("[固定盘]", "[Fixed]") :
+                    volume.IsRemovable ? L10n.T("[移动盘]", "[Removable]") :
+                    volume.IsNetwork ? L10n.T("[网络盘]", "[Network]") : L10n.T("[其他]", "[Other]");
                 var entry = new VolumesBindingData(kind, volume);
                 int index = _volumes.Items.Add(entry);
                 bool selected = hadSelection
@@ -1618,12 +1756,12 @@ public sealed class SettingsPage : UserControl
 
     private static string AccessText(Core.VolumeInfo volume) => volume.Access switch
     {
-        Core.VolumeAccess.Full => "USN/MFT 全量索引",
-        Core.VolumeAccess.Limited => "受限索引",
-        Core.VolumeAccess.Degraded => "目录扫描降级",
-        Core.VolumeAccess.NoPermission => "无权限",
-        Core.VolumeAccess.Unsupported => "文件系统不支持",
-        _ => "未知状态",
+        Core.VolumeAccess.Full => L10n.T("USN/MFT 全量索引", "Full USN/MFT index"),
+        Core.VolumeAccess.Limited => L10n.T("受限索引", "Limited index"),
+        Core.VolumeAccess.Degraded => L10n.T("目录扫描降级", "Folder scan"),
+        Core.VolumeAccess.NoPermission => L10n.T("无权限", "Access denied"),
+        Core.VolumeAccess.Unsupported => L10n.T("文件系统不支持", "Unsupported file system"),
+        _ => L10n.T("未知状态", "Unknown"),
     };
 
     private sealed class VolumesBindingData
@@ -1666,7 +1804,7 @@ public sealed class SettingsPage : UserControl
 
     private void AddPath(ThemedListBox list, List<string> target, int maxRows)
     {
-        using var dialog = new FolderBrowserDialog { Description = "选择目录", ShowNewFolderButton = false };
+        using var dialog = new FolderBrowserDialog { Description = L10n.T("选择目录", "Choose a folder"), ShowNewFolderButton = false };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
         if (!target.Contains(dialog.SelectedPath, StringComparer.OrdinalIgnoreCase))
@@ -1702,12 +1840,16 @@ public sealed class SettingsPage : UserControl
         {
             _maxResults.Value = normalized;
             _maxResultsHintWarning = true;
-            _maxResultsHint.Text = $"已按边界校正为 {normalized:N0}（允许范围 {MinResults:N0} ~ {MaxResultsCeiling:N0}）";
+            _maxResultsHint.Text = (L10n.IsEnglish ?
+                $"Adjusted to {normalized:N0}. Allowed range: {MinResults:N0}–{MaxResultsCeiling:N0}." :
+                $"已按边界校正为 {normalized:N0}（允许范围 {MinResults:N0} ~ {MaxResultsCeiling:N0}）");
         }
         else
         {
             _maxResultsHintWarning = false;
-            _maxResultsHint.Text = $"可输入 {MinResults:N0} ~ {MaxResultsCeiling:N0}；修改后立即生效，无需重启。";
+            _maxResultsHint.Text = (L10n.IsEnglish ?
+                $"Enter {MinResults:N0}–{MaxResultsCeiling:N0}. Changes apply immediately." :
+                $"可输入 {MinResults:N0} ~ {MaxResultsCeiling:N0}；修改后立即生效，无需重启。");
         }
 
         _maxResultsHint.ForeColor = _maxResultsHintWarning ? _shell.Theme.Warning : _shell.Theme.TextSecondary;
@@ -1728,7 +1870,7 @@ public sealed class SettingsPage : UserControl
     {
         using var dialog = new SaveFileDialog
         {
-            Filter = "DiskAtlas 配置文件|*.json|所有文件|*.*",
+            Filter = L10n.T("DiskAtlas 配置文件|*.json|所有文件|*.*", "DiskAtlas settings|*.json|All files|*.*"),
             FileName = "diskatlas-config.json",
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -1737,12 +1879,12 @@ public sealed class SettingsPage : UserControl
         {
             SaveSettings();
             _config.Export(dialog.FileName);
-            _shell.ShowToast("配置已导出", dialog.FileName,
+            _shell.ShowToast(L10n.T("配置已导出", "Settings exported"), dialog.FileName,
                 null, null, ToastWindow.ToastAccent.Success, AppIcon.Check);
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "导出配置失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("导出配置失败：", "Could not export settings: ") + ex.Message);
         }
     }
 
@@ -1750,22 +1892,28 @@ public sealed class SettingsPage : UserControl
     {
         using var dialog = new OpenFileDialog
         {
-            Filter = "DiskAtlas 配置文件|*.json|所有文件|*.*",
+            Filter = L10n.T("DiskAtlas 配置文件|*.json|所有文件|*.*", "DiskAtlas settings|*.json|All files|*.*"),
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
         try
         {
             var imported = Infra.AppConfig.Import(dialog.FileName);
+            string previousLanguage = _config.UiLanguage;
             _shell.ReplaceConfig(imported);
             LoadState();
             _grid.PerformLayout();
-            _shell.ShowToast("配置已导入", "全部配置项已生效并保存。",
+            if (previousLanguage != _config.UiLanguage && (_config.UiLanguage == "en-US") != L10n.IsEnglish)
+            {
+                OfferLanguageRestart();
+                return;
+            }
+            _shell.ShowToast(L10n.T("配置已导入", "Settings imported"), L10n.T("设置已保存。", "Settings saved."),
                 null, null, ToastWindow.ToastAccent.Success, AppIcon.Check);
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "导入配置失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("导入配置失败：", "Could not import settings: ") + ex.Message);
         }
     }
 
@@ -1785,13 +1933,14 @@ public sealed class SettingsPage : UserControl
 
             Infra.AutoStart.Set(_config.AutoStart);
             _shell.SaveConfig();
-            _shell.ShowToast("设置已保存", "正在后台重建索引，期间检索仍可使用。",
+            _shell.ShowToast(L10n.T("设置已保存", "Settings saved"), L10n.T("正在后台重建索引，期间检索仍可使用。",
+                "Rebuilding the index in the background. You can still search."),
                 null, null, ToastWindow.ToastAccent.Primary, AppIcon.Refresh);
             _ = _service.RebuildAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
-            Ui.ShowError(this, "保存失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("保存失败：", "Could not save settings: ") + ex.Message);
         }
     }
 
@@ -1803,18 +1952,20 @@ public sealed class SettingsPage : UserControl
             _service.Rules = new DiskAtlas.Core.Rules.RuleEngine(set);
             _config.Save(Paths.ConfigFile);
             File.WriteAllText(Paths.RulesFile, set.ToJson());
-            _rulesStatus.Text = $"已生效：包含 {set.Rules.Count} 条清理规则、{set.ProtectedPaths.Count} 个系统保护目录。";
+            _rulesStatus.Text = (L10n.IsEnglish ?
+                $"Active rules: {set.Rules.Count}. Protected folders: {set.ProtectedPaths.Count}." :
+                $"已生效：包含 {set.Rules.Count} 条清理规则、{set.ProtectedPaths.Count} 个系统保护目录。");
             UpdateRulesSummary();
             _grid.PerformLayout();
-            _service.Operations.Record("保存规则", _service.Rules.Rules.Rules.Count + " 条规则", "成功");
-            _shell.ShowToast("规则已保存", "规则引擎配置已更新并持久化保存。",
+            _service.Operations.Record(L10n.T("保存规则", "Save rules"), _service.Rules.Rules.Rules.Count + L10n.T(" 条规则", " rules"), L10n.T("成功", "Success"));
+            _shell.ShowToast(L10n.T("规则已保存", "Rules saved"), L10n.T("规则引擎配置已更新并持久化保存。", "Your updated cleanup rules are now active."),
                 null, null, ToastWindow.ToastAccent.Success, AppIcon.Check);
         }
         catch (Exception ex)
         {
-            _rulesStatus.Text = "规则解析失败：" + ex.Message;
+            _rulesStatus.Text = L10n.T("规则解析失败：", "Could not parse rules: ") + ex.Message;
             _grid.PerformLayout();
-            Ui.ShowError(this, "规则 JSON 解析失败：" + ex.Message);
+            Ui.ShowError(this, L10n.T("规则 JSON 解析失败：", "Invalid rules JSON: ") + ex.Message);
         }
     }
 
@@ -1850,7 +2001,10 @@ public sealed class SettingsPage : UserControl
         int count = _service.Rules?.Rules?.Rules?.Count ?? 0;
         bool expanded = _rulesBody.Visible;
         _rulesSummary.Expanded = expanded;
-        _rulesSummary.Summary = $"规则引擎 · 已生效 {count} 条规则 · {(expanded ? "收起编辑器" : "展开编辑器")}";
+        _rulesSummary.Summary = L10n.IsEnglish
+            ? $"Active rules: {count} · {(expanded ? "Hide editor" : "Show editor")}"
+            : $"规则引擎 · 已生效 {count} 条规则 · {(expanded ? "收起编辑器" : "展开编辑器")}";
+        _rulesSummary.AccessibleName = _rulesSummary.Summary;
         _rulesSummary.Invalidate();
     }
 
@@ -2053,7 +2207,7 @@ public sealed class SettingsPage : UserControl
         phase is IndexPhase.Building or IndexPhase.Rebuilding or IndexPhase.DegradedScanning;
 
     private string ProgressText() =>
-        _service.ProgressIndeterminate ? "扫描中…" : $"进度 {_service.Progress * 100.0:0.0}%";
+        _service.ProgressIndeterminate ? L10n.T("扫描中…", "Scanning…") : L10n.T($"进度 {_service.Progress * 100.0:0.0}%", $"{_service.Progress * 100.0:0.0}%");
 
     /// <summary>Drives the header capsule, the rebuild button and the footer text from the index stage.</summary>
     private void UpdatePhaseVisuals()
@@ -2065,7 +2219,7 @@ public sealed class SettingsPage : UserControl
 
         if (_service.Paused)
         {
-            _header.Meta = $"● 索引已暂停 · {nodes:N0} 项";
+            _header.Meta = L10n.T($"● 索引已暂停 · {nodes:N0} 项", $"● Paused · {nodes:N0} items");
             _header.MetaColor = theme.Warning;
         }
         else if (running)
@@ -2075,24 +2229,24 @@ public sealed class SettingsPage : UserControl
         }
         else if (phase == IndexPhase.Syncing)
         {
-            _header.Meta = $"● 正在同步 · {nodes:N0} 项";
+            _header.Meta = L10n.T($"● 正在同步 · {nodes:N0} 项", $"● Syncing · {nodes:N0} items");
             _header.MetaColor = theme.Primary;
         }
         else if (nodes > 0)
         {
-            _header.Meta = $"● 索引就绪 · {nodes:N0} 项";
+            _header.Meta = L10n.T($"● 索引就绪 · {nodes:N0} 项", $"● Ready · {nodes:N0} items");
             _header.MetaColor = theme.Success;
         }
         else
         {
-            string status = string.IsNullOrWhiteSpace(_service.Status) ? "准备索引" : _service.Status;
+            string status = string.IsNullOrWhiteSpace(_service.Status) ? L10n.T("准备索引", "Preparing index") : _service.Status;
             _header.Meta = $"● {status}";
             _header.MetaColor = theme.TextMuted;
         }
 
         _reindex.Enabled = !running;
         _cancelReindex.Enabled = running;
-        _reindex.Text = running ? "重建中…" : "重新索引";
+        _reindex.Text = running ? L10n.T("重建中…", "Rebuilding…") : L10n.T("重新索引", "Rebuild index");
         _reindex.Invalidate();
 
         // Disable save-and-rebuild while rebuilding; cancel stays enabled.
@@ -2103,13 +2257,14 @@ public sealed class SettingsPage : UserControl
         }
         _reindexStatus.Text = running
             ? $"{_service.Status} · {ProgressText()}"
-            : "重建会重新读取各卷 MFT / USN 并覆盖本地索引，期间检索仍可使用。";
+            : L10n.T("重建会重新读取各卷 MFT / USN 并覆盖本地索引，期间检索仍可使用。",
+                "Rebuilding replaces the saved index. You can still search while it runs.");
         _reindexStatus.ForeColor = running ? theme.Primary : theme.TextSecondary;
 
         _bar.StatusColor = running ? theme.Primary : Color.Empty;
         _bar.StatusText = running
-            ? $"正在重建索引 · {ProgressText()}"
-            : "设置改动即时生效并自动保存";
+            ? L10n.T($"正在重建索引 · {ProgressText()}", $"Rebuilding index · {ProgressText()}")
+            : L10n.T("设置改动自动保存", "Settings saved automatically");
 
         // Footer text length changes its wrapped height, so re-layout explicitly.
         _grid.PerformLayout();

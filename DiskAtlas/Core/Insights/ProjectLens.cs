@@ -449,7 +449,7 @@ public static class ProjectLens
             project.Kind = FormatKinds(kindSets[projectId]);
             if (project.Kind.Length == 0)
             {
-                project.Kind = "项目";
+                project.Kind = L10n.T("项目", "Project");
             }
         }
     }

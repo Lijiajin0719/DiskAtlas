@@ -506,7 +506,7 @@ public sealed class IndexEngine
 
         if (dirCount == 0 || vol.Names.Count != nodeCount)
         {
-            reason = $"目录表/短名表长度与节点数不一致（节点 {nodeCount:N0}，目录 {dirCount:N0}，名字 {vol.Names.Count:N0}）";
+            reason = (L10n.IsEnglish ? $"Folder and name counts disagree with the index ({nodeCount:N0} entries, {dirCount:N0} folders, {vol.Names.Count:N0} names)." : $"目录表/短名表长度与节点数不一致（节点 {nodeCount:N0}，目录 {dirCount:N0}，名字 {vol.Names.Count:N0}）");
             mismatchRatio = 1;
             repairable = false;   // The name table itself is untrusted
             return false;
@@ -582,7 +582,7 @@ public sealed class IndexEngine
         if (badDirId > 0)
         {
             // Dangling DirId means nodes and directories came from different snapshots; a rebuild is required.
-            reason = $"{badDirId:N0} 个节点引用了不存在的目录项";
+            reason = (L10n.IsEnglish ? $"{badDirId:N0} entries point to missing folders." : $"{badDirId:N0} 个节点引用了不存在的目录项");
             mismatchRatio = 1;
             repairable = false;
             return false;
@@ -596,14 +596,14 @@ public sealed class IndexEngine
 
             if (nameRatio > 0.10)
             {
-                reason = $"目录项与名字整体错位：检查 {dirsChecked:N0} 个目录，{nameMismatch:N0} 个路径不是以自己名字结尾（{nameRatio:P0}）";
+                reason = (L10n.IsEnglish ? $"Folder names disagree with paths: {nameMismatch:N0} of {dirsChecked:N0} checked paths do not end in their own name ({nameRatio:P0})." : $"目录项与名字整体错位：检查 {dirsChecked:N0} 个目录，{nameMismatch:N0} 个路径不是以自己名字结尾（{nameRatio:P0}）");
                 return false;
             }
 
             // 2% threshold: hardlink aliases cause a few legitimate mismatches, while a lost level shows 5-96%.
             if (parentRatio > 0.02)
             {
-                reason = $"目录路径与父目录接不上：检查 {dirsChecked:N0} 个目录，{parentMismatch:N0} 个不一致（{parentRatio:P0}）";
+                reason = (L10n.IsEnglish ? $"Folder paths disagree with parents: {parentMismatch:N0} of {dirsChecked:N0} checked folders do not match ({parentRatio:P0})." : $"目录路径与父目录接不上：检查 {dirsChecked:N0} 个目录，{parentMismatch:N0} 个不一致（{parentRatio:P0}）");
                 return false;
             }
         }

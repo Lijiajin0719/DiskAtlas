@@ -13,12 +13,13 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
         Infra.Paths.Init();
+        L10n.SetLanguage(AppConfig.Load(Paths.ConfigFile).UiLanguage);
+        ApplicationConfiguration.Initialize();
         CrashHandler.Install();
         Log.Init(Paths.AppLogFile);
         Log.Current.Start();
-        Log.Current.Write("INFO", $"DiskAtlas 启动，PID={Environment.ProcessId}，参数：{(args.Length > 0 ? string.Join(' ', args) : "(无)")}");
+        Log.Current.Write("INFO", (L10n.IsEnglish ? $"DiskAtlas started, PID={Environment.ProcessId}, arguments: {(args.Length > 0 ? string.Join(' ', args) : "(none)")}" : $"DiskAtlas 启动，PID={Environment.ProcessId}，参数：{(args.Length > 0 ? string.Join(' ', args) : "(无)")}"));
 
         // Dispatch headless diagnostics before elevation so they never trigger UAC.
         if (args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase) ||
@@ -38,15 +39,15 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            Log.Current.Write("FATAL", "运行期异常：" + ex);
+            Log.Current.Write("FATAL", L10n.T("运行期异常：", "Unhandled exception: ") + ex);
             CrashHandler.Write(ex, true);
             try
             {
-                Ui.ShowError(null, "DiskAtlas 发生致命错误：\n" + ex.Message);
+                Ui.ShowError(null, L10n.T("DiskAtlas 发生致命错误：\n", "DiskAtlas encountered a fatal error:\n") + ex.Message);
             }
             catch
             {
-                MessageBox.Show("DiskAtlas 发生致命错误：\n" + ex.Message, "DiskAtlas", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(L10n.T("DiskAtlas 发生致命错误：\n", "DiskAtlas encountered a fatal error:\n") + ex.Message, "DiskAtlas", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             exitCode = 1;
         }
@@ -78,11 +79,11 @@ internal static class Program
             bool relaunched = Native.Win32.TryElevateSelf(string.Join(' ', args) + " --elevated");
             if (relaunched)
             {
-                Log.Current.Write("INFO", "已请求提升权限（UAC），本进程退出，等待管理员实例启动");
+                Log.Current.Write("INFO", L10n.T("已请求提升权限（UAC），本进程退出，等待管理员实例启动", "Administrator access requested; this process is waiting for the elevated instance."));
                 Environment.Exit(0);
             }
 
-            Log.Current.Write("WARN", "用户拒绝（或系统不允许）提升权限，进入受限模式：仅索引用户目录");
+            Log.Current.Write("WARN", L10n.T("用户拒绝（或系统不允许）提升权限，进入受限模式：仅索引用户目录", "Administrator access unavailable; running in restricted mode."));
         }
 
         var instance = AcquireInstance(args);
@@ -92,26 +93,27 @@ internal static class Program
             var forwarded = BuildForwardedCommand(args);
             if (forwarded is not null && InstanceChannel.TrySend(forwarded))
             {
-                Log.Current.Write("INFO", $"已把命令转交给常驻实例：{forwarded}");
+                Log.Current.Write("INFO", (L10n.IsEnglish ? $"Forwarded command to the running instance: {forwarded}" : $"已把命令转交给常驻实例：{forwarded}"));
                 Environment.Exit(0);
             }
 
-            Log.Current.Write("WARN", "实例转交通道不可用，退回'已在运行'提示");
+            Log.Current.Write("WARN", L10n.T("实例转交通道不可用，退回'已在运行'提示", "The running instance could not receive commands."));
             Theme.SetCurrent(AppConfig.Load(Paths.ConfigFile).Theme);
-            Ui.ShowInfo(null, "DiskAtlas 已经在运行（托盘图标）。\n如需聚焦主窗口，请双击托盘图标。");
+            Ui.ShowInfo(null, L10n.T("DiskAtlas 已经在运行（托盘图标）。\n如需聚焦主窗口，请双击托盘图标。", "DiskAtlas is already running in the notification area.\nDouble-click its tray icon to open the main window."));
             Environment.Exit(0);
         }
 
         ApplyPendingDataDirSwitch();
 
         var config = AppConfig.Load(Paths.ConfigFile);
+        L10n.SetLanguage(config.UiLanguage);
         var service = new IndexService(config, Log.Current);
         var shell = new AppShell(config, service, Log.Current);
         shell.StartAsync();
 
         if (explicitElevate)
         {
-            Log.Current.Write("INFO", "管理员模式已启用：" + service.IsAdministrator);
+            Log.Current.Write("INFO", L10n.T("管理员模式已启用：", "Administrator mode: ") + service.IsAdministrator);
         }
 
         // Portable mode must not repoint the installed app's autostart entry; the Settings switch still works.
@@ -152,7 +154,7 @@ internal static class Program
         }
 
         string source = Paths.DataDir;
-        Log.Current.Write("INFO", $"应用数据目录更改：{source} → {pending.Target}（{pending.Mode}）");
+        Log.Current.Write("INFO", (L10n.IsEnglish ? $"Applying data folder change: {source} → {pending.Target} ({pending.Mode})" : $"应用数据目录更改：{source} → {pending.Target}（{pending.Mode}）"));
 
         // The log file lives in the old directory; close it so the directory can be deleted.
         Log.Current.Dispose();
@@ -161,8 +163,8 @@ internal static class Program
         try
         {
             using var form = new UI.DataDirSwitchProgressForm(
-                "正在迁移数据",
-                $"正在把数据从 {source} 迁移到 {pending.Target}，完成前请不要关闭。");
+                L10n.T("正在迁移数据", "Moving data"),
+                L10n.IsEnglish ? $"Moving data from {source} to {pending.Target}. Leave this window open until it finishes." : $"正在把数据从 {source} 迁移到 {pending.Target}，完成前请不要关闭。");
 
             form.Shown += async (_, _) =>
             {
@@ -193,7 +195,7 @@ internal static class Program
 
         if (result is { Applied: true })
         {
-            Log.Current.Write("INFO", $"数据目录已切换到 {Paths.DataDir}");
+            Log.Current.Write("INFO", (L10n.IsEnglish ? $"Data folder changed to {Paths.DataDir}" : $"数据目录已切换到 {Paths.DataDir}"));
             if (!string.IsNullOrEmpty(result.Message))
             {
                 Log.Current.Write("WARN", result.Message);
@@ -201,7 +203,7 @@ internal static class Program
         }
         else if (result is { Failed: true })
         {
-            Log.Current.Write("ERROR", $"数据目录更改未完成：{result.Message}");
+            Log.Current.Write("ERROR", (L10n.IsEnglish ? $"Could not change the data folder: {result.Message}" : $"数据目录更改未完成：{result.Message}"));
         }
     }
 

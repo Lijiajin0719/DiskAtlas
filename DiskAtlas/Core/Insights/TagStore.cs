@@ -132,7 +132,7 @@ public static class TagStore
 
             if (data.Tags.Count >= MaxTags)
             {
-                Log.Current.Warn($"标签定义已达上限 {MaxTags}，忽略新标签：{tag}");
+                Log.Current.Warn((L10n.IsEnglish ? $"Tag limit reached ({MaxTags}). Skipped: {tag}" : $"标签定义已达上限 {MaxTags}，忽略新标签：{tag}"));
                 return false;
             }
 
@@ -483,7 +483,7 @@ public static class TagStore
         catch (Exception ex)
         {
             // Tag follow failures must not break index sync.
-            Log.Current.Warn("标签路径跟随失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("标签路径跟随失败：", "Could not update tagged path: ") + ex.Message);
         }
     }
 
@@ -915,7 +915,7 @@ public static class TagStore
         }
         catch (Exception ex)
         {
-            Log.Current.Warn("保存标签失败：" + ex.Message);
+            Log.Current.Warn(L10n.T("保存标签失败：", "Could not save tags: ") + ex.Message);
         }
     }
 }

@@ -368,7 +368,7 @@ internal sealed class SuggestionLayer : Control
     }
 
     /// <summary>Asserted by tests; keep the literal stable.</summary>
-    public const string ClearHistoryLabel = "清空搜索历史";
+    public static string ClearHistoryLabel => L10n.T("清空搜索历史", "Clear search history");
 
     private static AppIcon IconOf(SuggestionKind kind) => kind switch
     {

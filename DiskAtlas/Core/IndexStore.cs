@@ -161,7 +161,7 @@ public static partial class IndexStore
             if (!magic.AsSpan().SequenceEqual(Magic))
             {
                 outcome.Corrupted = true;
-                outcome.Error = "索引文件魔数不匹配（可能已损坏）";
+                outcome.Error = L10n.T("索引文件魔数不匹配（可能已损坏）", "The index header is invalid; the file may be corrupt.");
                 return outcome;
             }
 
@@ -169,7 +169,7 @@ public static partial class IndexStore
             if (version != 2 && version != 3 && version != 4 && version != FormatVersion)
             {
                 outcome.Obsolete = true;
-                outcome.Error = $"索引文件版本 {version} 不受支持（当前版本为 {FormatVersion}）";
+                outcome.Error = (L10n.IsEnglish ? $"Index file version {version} is unsupported (expected {FormatVersion})." : $"索引文件版本 {version} 不受支持（当前版本为 {FormatVersion}）");
                 return outcome;
             }
             outcome.Version = version;
@@ -326,7 +326,7 @@ public static partial class IndexStore
                 // otherwise the rebuild loop treats bad data as valid and writes it back.
                 UnregisterLoadedVolumes(index, outcome);
                 outcome.Corrupted = true;
-                outcome.Error = "索引文件 CRC 校验失败（可能被截断或损坏）";
+                outcome.Error = L10n.T("索引文件 CRC 校验失败（可能被截断或损坏）", "Index checksum failed; the file may be incomplete or corrupt.");
                 return outcome;
             }
 
@@ -350,7 +350,7 @@ public static partial class IndexStore
             // Same as the CRC branch: truncated or failed reads may already have registered volumes.
             UnregisterLoadedVolumes(index, outcome);
             outcome.Corrupted = true;
-            outcome.Error = "读取索引失败：" + ex.Message;
+            outcome.Error = L10n.T("读取索引失败：", "Could not read the index: ") + ex.Message;
         }
         return outcome;
     }
@@ -393,7 +393,7 @@ public static partial class IndexStore
                 // Dangling DirId or length mismatch: re-resolving cannot help, rebuild the volume.
                 outcome.Corrupted = true;
                 outcome.BadVolumes.Add(letter);
-                string broken = $"{letter}: 索引数据不一致（{reason}），将重建该卷";
+                string broken = (L10n.IsEnglish ? $"{letter}: index data is inconsistent ({reason}); the volume will be rebuilt." : $"{letter}: 索引数据不一致（{reason}），将重建该卷");
                 outcome.Error = outcome.Error.Length == 0 ? broken : outcome.Error + "；" + broken;
                 return;
             }
@@ -404,15 +404,15 @@ public static partial class IndexStore
             {
                 outcome.Corrupted = true;
                 outcome.BadVolumes.Add(letter);
-                string bad = $"{letter}: 索引数据不一致（{retryReason}，不一致率 {mismatch:P0}），将重建该卷";
+                string bad = (L10n.IsEnglish ? $"{letter}: index data is inconsistent ({retryReason}, {mismatch:P0} mismatch); the volume will be rebuilt." : $"{letter}: 索引数据不一致（{retryReason}，不一致率 {mismatch:P0}），将重建该卷");
                 outcome.Error = outcome.Error.Length == 0 ? bad : outcome.Error + "；" + bad;
                 return;
             }
 
             outcome.Repaired.Add(letter);
             outcome.Error = outcome.Error.Length == 0
-                ? $"{letter}: 目录表已重建（原不一致率 {before:P0}，原因：{reason}）"
-                : outcome.Error + $"；{letter}: 目录表已重建（{reason}）";
+                ? (L10n.IsEnglish ? $"{letter}: rebuilt the folder table ({before:P0} mismatch; {reason})." : $"{letter}: 目录表已重建（原不一致率 {before:P0}，原因：{reason}）")
+                : outcome.Error + (L10n.IsEnglish ? $"; {letter}: rebuilt the folder table ({reason})." : $"；{letter}: 目录表已重建（{reason}）");
         }
 
         volume.PackDirectories();

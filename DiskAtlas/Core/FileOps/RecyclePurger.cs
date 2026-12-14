@@ -65,7 +65,7 @@ public static class RecyclePurger
             {
                 // The record is already gone from disk; skip silently.
                 result.Skipped.Add((entry.OriginalPath.Length > 0 ? entry.OriginalPath : entry.RFilePath,
-                    "回收站记录已不存在"));
+                    L10n.T("回收站记录已不存在", "This Recycle Bin entry no longer exists.")));
                 progress?.Report((done, entries.Count));
                 continue;
             }
@@ -85,7 +85,8 @@ public static class RecyclePurger
                 else if (!dataMissing)
                 {
                     // Neither file nor directory (e.g. reparse leftovers): do not guess, skip.
-                    result.Skipped.Add((entry.RFilePath, "无法判定类型，未删除"));
+                    result.Skipped.Add((entry.RFilePath, L10n.T("无法判定类型，未删除",
+                        "Could not determine the item type. Nothing was deleted.")));
                     progress?.Report((done, entries.Count));
                     continue;
                 }
@@ -107,11 +108,12 @@ public static class RecyclePurger
             }
             catch (UnauthorizedAccessException)
             {
-                result.Failed.Add((entry.RFilePath, "权限不足（可能属于其它用户的回收站）"));
+                result.Failed.Add((entry.RFilePath, L10n.T("权限不足（可能属于其它用户的回收站）",
+                    "Access denied. This may be another user’s Recycle Bin.")));
             }
             catch (IOException ex)
             {
-                result.Failed.Add((entry.RFilePath, "仍被占用或路径异常：" + ex.Message));
+                result.Failed.Add((entry.RFilePath, L10n.T("仍被占用或路径异常：", "The item is in use or its path is invalid: ") + ex.Message));
             }
             catch (Exception ex)
             {
