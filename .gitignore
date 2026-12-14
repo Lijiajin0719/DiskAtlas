@@ -1,0 +1,27 @@
+# Build output
+bin/
+obj/
+dist/
+
+# Local-only development assets (not part of the public repo)
+DiskAtlas.Tests/
+tools/
+DiskAtlas/Assets/app-icon-preview.png
+
+# Test and validation output
+TestResults/
+.qf-validation/
+.da-validation/
+__pycache__/
+
+# Local data directories (portable/working copies)
+data/
+*.daidx
+
+# 0-byte artifact created by shell redirection
+nul
+
+# IDE
+.vs/
+*.user
+*.suo

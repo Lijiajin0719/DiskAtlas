@@ -1,0 +1,261 @@
+{
+  // 阶段3·A4：清理规则可选的 PE 元数据条件（只对文件生效；每次扫描最多读取 2000 个文件的版本/签名信息，
+  // 超出后相关规则不再完整评估，扫描结果会带 MetadataNote 如实说明）：
+  //   "companyContains": ["Adobe"],            // 公司名包含任一子串（不区分大小写）
+  //   "companyEquals":   ["Microsoft Corporation"],
+  //   "productContains": ["Edge"],
+  //   "fileVersionMin":  "1.0.0.0",            // 版本下限（含）
+  //   "fileVersionMax":  "99.0.0.0",           // 版本上限（含）
+  //   "signed":          true                  // true=必须已签名 / false=必须未签名 / 缺省=不限制  "version": 1,
+  "protectedPaths": [
+    "%WINDIR%\\",
+    "%PROGRAMFILES%\\",
+    "%PROGRAMFILES(X86)%\\",
+    "%PROGRAMDATA%\\Microsoft\\",
+    "%SYSTEMDRIVE%\\$Recycle.Bin\\",
+    "%SYSTEMDRIVE%\\System Volume Information\\",
+    "%SYSTEMDRIVE%\\Recovery\\",
+    "%LOCALAPPDATA%\\DiskAtlas\\",
+    "%APPDATA%\\Microsoft\\Crypto\\Keys\\"
+  ],
+  "rules": [
+    {
+      "name": "代码依赖目录",
+      "enabled": true,
+      "category": "代码依赖目录",
+      "risk": "Medium",
+      "advice": "可由包管理器/构建工具重新生成的目录，删除后需要重新 install / build",
+      "description": "node_modules、target、obj、bin、dist、build、.git 等构建与依赖产物",
+      "isDirectory": true,
+      "extensions": [],
+      "namePatterns": [
+        "node_modules",
+        "target",
+        "obj",
+        "dist",
+        "build",
+        ".git",
+        ".svn",
+        "__pycache__",
+        ".gradle",
+        ".cache"
+      ]
+    },
+    {
+      "name": "npm / pip / NuGet 缓存",
+      "enabled": true,
+      "category": "包管理器缓存",
+      "risk": "Low",
+      "advice": "本地包缓存，删除后下次安装会重新下载",
+      "pathContains": [
+        "\\AppData\\Local\\npm-cache\\",
+        "\\AppData\\Roaming\\npm-cache\\",
+        "\\AppData\\Local\\pip\\Cache\\",
+        "\\AppData\\Local\\NuGet\\v3-cache\\",
+        "\\AppData\\Local\\Yarn\\Cache\\",
+        "\\.m2\\repository\\",
+        "\\.gradle\\caches\\"
+      ],
+      "olderThanDays": 7
+    },
+    {
+      "name": "浏览器缓存",
+      "enabled": true,
+      "category": "程序缓存",
+      "risk": "Low",
+      "advice": "浏览器缓存文件，删除后浏览器会自动重建",
+      "pathContains": [
+        "\\AppData\\Local\\Microsoft\\Windows\\INetCache\\",
+        "\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Cache\\",
+        "\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache\\",
+        "\\AppData\\Local\\Mozilla\\Firefox\\Profiles\\"
+      ]
+    },
+    {
+      "name": "Windows 更新下载缓存",
+      "enabled": true,
+      "category": "系统更新缓存",
+      "risk": "Medium",
+      "advice": "已下载的更新安装包，删除后不影响已安装更新",
+      "pathContains": [
+        "\\SoftwareDistribution\\Download\\",
+        "\\Windows\\Downloaded Program Files\\"
+      ]
+    },
+    {
+      "name": "缩略图缓存",
+      "enabled": true,
+      "category": "程序缓存",
+      "risk": "Low",
+      "advice": "资源管理器缩略图缓存，可安全删除",
+      "namePatterns": [
+        "thumbs.db",
+        "ehthumbs.db",
+        "thumbcache_*.db"
+      ]
+    },
+    {
+      "name": "临时文件",
+      "enabled": true,
+      "category": "临时文件",
+      "risk": "Low",
+      "advice": "临时文件，删除风险低",
+      "extensions": [
+        "tmp",
+        "temp",
+        "part",
+        "crdownload",
+        "download"
+      ],
+      "olderThanDays": 1
+    },
+    {
+      "name": "Office 临时文档",
+      "enabled": true,
+      "category": "临时文件",
+      "risk": "Low",
+      "advice": "Office 打开文档时产生的临时副本，关闭文档后即可删除",
+      "namePatterns": [
+        "~$*"
+      ]
+    },
+    {
+      "name": "崩溃转储",
+      "enabled": true,
+      "category": "崩溃日志",
+      "risk": "Medium",
+      "advice": "程序崩溃时生成的内存转储，通常较大且无保留价值",
+      "extensions": [
+        "dmp",
+        "hdmp",
+        "mdmp"
+      ]
+    },
+    {
+      "name": "日志文件",
+      "enabled": true,
+      "category": "日志",
+      "risk": "Low",
+      "advice": "日志文件，删除后可能影响问题排查",
+      "extensions": [
+        "log"
+      ],
+      "pathContains": [
+        "\\logs\\",
+        "\\Log\\",
+        "\\log\\"
+      ],
+      "olderThanDays": 30
+    },
+    {
+      "name": "回收站内容",
+      "enabled": true,
+      "category": "回收站",
+      "risk": "Medium",
+      "advice": "已在回收站中的文件，清空回收站可彻底释放空间",
+      "pathContains": [
+        "\\$Recycle.Bin\\"
+      ]
+    },
+    {
+      "name": "下载目录中的旧安装包",
+      "enabled": true,
+      "category": "安装包",
+      "risk": "Medium",
+      "advice": "下载目录中放置较久的安装程序/镜像，通常安装完成后即可删除",
+      "pathContains": [
+        "\\Downloads\\",
+        "\\下载\\"
+      ],
+      "extensions": [
+        "exe",
+        "msi",
+        "iso",
+        "img",
+        "dmg",
+        "apk",
+        "appx",
+        "msix"
+      ],
+      "olderThanDays": 30,
+      "minSize": 1048576
+    },
+    {
+      "name": "安装包与安装缓存",
+      "enabled": true,
+      "category": "安装包",
+      "risk": "Medium",
+      "advice": "安装程序或安装残留文件",
+      "namePatterns": [
+        "*setup*.exe",
+        "*installer*.exe",
+        "*setup*.msi",
+        "*更新包*"
+      ]
+    },
+    {
+      "name": "旧备份文件",
+      "enabled": true,
+      "category": "备份",
+      "risk": "Low",
+      "advice": "备份/旧版本文件，确认无需回滚后可删除",
+      "extensions": [
+        "bak",
+        "old",
+        "orig",
+        "wbk",
+        "backup"
+      ],
+      "olderThanDays": 90
+    },
+    {
+      "name": "旧压缩归档",
+      "enabled": true,
+      "category": "归档",
+      "risk": "Low",
+      "advice": "长时间未使用的压缩包，确认内容已解压后可删除",
+      "extensions": [
+        "zip",
+        "rar",
+        "7z",
+        "tar",
+        "gz",
+        "cab"
+      ],
+      "olderThanDays": 180
+    },
+    {
+      "name": "体积较大的历史媒体",
+      "enabled": true,
+      "category": "媒体",
+      "risk": "Safe",
+      "advice": "超过一年未修改的大文件，可考虑迁移到外部存储",
+      "extensions": [
+        "mp4",
+        "mkv",
+        "mov",
+        "avi",
+        "iso"
+      ],
+      "minSize": 1073741824,
+      "olderThanDays": 365
+    },
+    {
+      "name": "大体积可清理文档",
+      "enabled": true,
+      "category": "文档",
+      "risk": "Safe",
+      "advice": "超过两年未修改且体积较大的文件，建议归档",
+      "extensions": [
+        "pdf",
+        "docx",
+        "xlsx",
+        "pptx",
+        "txt",
+        "md"
+      ],
+      "minSize": 268435456,
+      "olderThanDays": 730
+    }
+  ]
+}
