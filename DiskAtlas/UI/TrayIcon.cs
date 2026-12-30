@@ -13,10 +13,13 @@ public sealed class TrayIcon : IDisposable
     private readonly ToolStripMenuItem _togglePause = new TintedMenuItem(L10n.T("暂停索引", "Pause indexing")) { Glyph = AppIcon.Database };
     private readonly ToolStripMenuItem _rebuild = new TintedMenuItem(L10n.T("重建索引", "Rebuild index")) { Glyph = AppIcon.Refresh };
     private readonly ToolStripMenuItem _settings = new TintedMenuItem(L10n.T("设置", "Settings")) { Glyph = AppIcon.Gear };
+    private readonly ToolStripMenuItem _cancelManagedExit = new TintedMenuItem(L10n.T("取消自动退出", "Cancel automatic exit"))
+        { Name = "CancelManagedExit", Glyph = AppIcon.Info, Visible = false };
     private readonly ToolStripMenuItem _exit = new TintedMenuItem(L10n.T("退出", "Exit")) { Glyph = AppIcon.None };
     private readonly Icon _idleIcon;
     private readonly Icon _busyIcon;
     private bool _busyState;
+    private int _managedExit;
 
     public event Action? ShowMainRequested;
     public event Action? ToggleFloatingRequested;
@@ -24,6 +27,7 @@ public sealed class TrayIcon : IDisposable
     public event Action? RebuildRequested;
     public event Action? SettingsRequested;
     public event Action? ExitRequested;
+    internal event Action? CancelManagedExitRequested;
 
     public TrayIcon(AppShell shell)
     {
@@ -34,7 +38,7 @@ public sealed class TrayIcon : IDisposable
         _menu = ThemedMenus.Apply(new ContextMenuStrip());
         _menu.Items.AddRange(new ToolStripItem[]
         {
-            _showMain, _toggleFloating, new ToolStripSeparator(), _togglePause, _rebuild, new ToolStripSeparator(), _settings, new ToolStripSeparator(), _exit,
+            _showMain, _toggleFloating, new ToolStripSeparator(), _togglePause, _rebuild, new ToolStripSeparator(), _settings, new ToolStripSeparator(), _cancelManagedExit, _exit,
         });
 
         _showMain.Click += (_, _) => ShowMainRequested?.Invoke();
@@ -43,6 +47,7 @@ public sealed class TrayIcon : IDisposable
         _rebuild.Click += (_, _) => RebuildRequested?.Invoke();
         _settings.Click += (_, _) => SettingsRequested?.Invoke();
         _exit.Click += (_, _) => ExitRequested?.Invoke();
+        _cancelManagedExit.Click += (_, _) => CancelManagedExitRequested?.Invoke();
 
         _icon = new NotifyIcon
         {
@@ -54,17 +59,30 @@ public sealed class TrayIcon : IDisposable
         _icon.MouseDoubleClick += (_, _) => ShowMainRequested?.Invoke();
     }
 
+    internal void SetManagedExit(int state)
+    {
+        _managedExit = state;
+        _cancelManagedExit.Visible = state == 1;
+        _exit.Enabled = state == 0;
+        _toggleFloating.Enabled = state == 0;
+    }
+
     public void Refresh(bool paused, bool floatingVisible, bool busy, bool restricted, long totalNodes)
     {
         _togglePause.Text = paused ? L10n.T("恢复索引", "Resume indexing") : L10n.T("暂停索引", "Pause indexing");
-        _togglePause.Enabled = !busy;
-        _rebuild.Enabled = !busy;
+        _togglePause.Enabled = !busy && _managedExit == 0;
+        _rebuild.Enabled = !busy && _managedExit == 0;
         _toggleFloating.Text = floatingVisible ? L10n.T("隐藏悬浮窗", "Hide Quick search") : L10n.T("显示悬浮窗", "Show Quick search");
 
         // NotifyIcon setters cross into Shell_NotifyIcon; assign only when the value changes.
         string text = L10n.IsEnglish
             ? $"DiskAtlas — {(busy ? "Indexing…" : "Ready")} · {totalNodes:N0} indexed{(restricted ? " (restricted)" : string.Empty)}"
             : $"DiskAtlas — {(busy ? "索引中…" : "就绪")} {totalNodes:N0} 项{(restricted ? "（受限模式）" : string.Empty)}";
+        if (_managedExit == 1)
+            text = L10n.T("DiskAtlas：当前任务完成并保存后退出", "DiskAtlas: exits when current work finishes");
+        else if (_managedExit == 2)
+            text = L10n.T("DiskAtlas：正在停止任务，随后退出", "DiskAtlas: stopping work before exit");
+        busy |= _managedExit != 0;
         if (!string.Equals(_icon.Text, text, StringComparison.Ordinal))
         {
             _icon.Text = text;

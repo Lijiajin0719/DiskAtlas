@@ -224,7 +224,7 @@ public sealed class SearchResult
 
     public string Error { get; set; } = string.Empty;
 
-    /// <summary>Set when attr: filters need v5+ attribute data the loaded index never collected.</summary>
+    /// <summary>Set when attr: filters need extended attribute data the loaded index never collected.</summary>
     public bool ExtendedAttributesUncollected { get; set; }
 
     public bool DuplicatesFilterTruncated { get; set; }
@@ -328,6 +328,8 @@ public sealed class SearchEngine
     /// <summary>Test hook: forces single-threaded scans without changing output.</summary>
     public static bool _forceSingleThread;
 
+    internal ExitWorkRegistry? ExitWork { get; set; }
+
     public SearchResult Run(Query query, int maxResults = 50_000, CancellationToken ct = default)
         => Run(query, maxResults, ct, progress: null, onPartial: null);
 
@@ -339,8 +341,15 @@ public sealed class SearchEngine
         IProgress<double>? progress,
         Action<IReadOnlyList<SearchHit>>? onPartial)
     {
+        using var work = ExitWork?.TryStart(WorkKind.Search, ct);
+        if (ExitWork != null && work == null) return new SearchResult { Query = query };
         Interlocked.Increment(ref _shared.ActiveQueries);
-        try { return RunCore(query, maxResults, ct, progress, onPartial); }
+        try { return RunCore(query, maxResults, work?.Token ?? ct, progress, onPartial); }
+        catch (Exception ex)
+        {
+            work?.Fail(ex.Message);
+            throw;
+        }
         finally { Interlocked.Decrement(ref _shared.ActiveQueries); }
     }
 
@@ -373,7 +382,7 @@ public sealed class SearchEngine
         NodeFlags blocked = BlockedFlags;
         byte blockedBits = BlockedDirBits(blocked);
 
-        // Attribute filters need v5+ data; the set is checked so mixed queries are caught too.
+        // Attribute filters need extended attribute data; the set is checked so mixed queries are caught too.
         result.ExtendedAttributesUncollected =
             !_index.ExtendedAttributesCollected &&
             query.Attributes.Any(QueryParser.IsExtendedAttribute);
@@ -2256,7 +2265,7 @@ public sealed class SearchEngine
                nameTraditional.AsSpan().Contains(keywordSimplified.AsSpan(), StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Checks attr: filters (AND); encrypted/sparse/cloud/notindexed live in Flags2 (index v5+).</summary>
+    /// <summary>Checks attr: filters (AND); encrypted/sparse/cloud/notindexed live in Flags2.</summary>
     private static bool MatchesAttributes(Query query, in FileNode node)
     {
         foreach (string attribute in query.Attributes)

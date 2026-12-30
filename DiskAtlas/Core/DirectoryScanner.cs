@@ -19,13 +19,29 @@ public sealed class DirectoryScanner
 
     public int DeniedDirectories { get; private set; }
 
+    private static readonly EnumerationOptions Options = new()
+    {
+        AttributesToSkip = 0,
+        IgnoreInaccessible = false,
+        // Most folders hold a handful of entries; a 4 KB buffer avoids allocating 64 KB per folder.
+        BufferSize = 4096,
+    };
+
+    private long _entries;
+    private long _lastReport;
+    private IProgress<ScanWork>? _work;
+
     public VolumeIndex Scan(
         IEnumerable<string> roots,
         HashSet<string> excludedDirs,
         IProgress<double>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        IProgress<ScanWork>? work = null)
     {
         DeniedDirectories = 0;
+        _entries = 0;
+        _lastReport = 0;
+        _work = work;
         var index = new VolumeIndex
         {
             Letter = _letter,
@@ -54,6 +70,7 @@ public sealed class DirectoryScanner
         index.LastFullBuildUtc = DateTime.UtcNow;
         index.LastSyncUtc = DateTime.UtcNow;
         progress?.Report(100);
+        work?.Report(new ScanWork(_entries, 0));
         return index;
     }
 
@@ -70,7 +87,7 @@ public sealed class DirectoryScanner
         {
             var entries=new FileSystemEnumerable<Entry>(directory,static (ref FileSystemEntry e) =>
                 new Entry(e.ToFullPath(),e.Attributes,e.Length,e.CreationTimeUtc.ToFileTime(),e.LastWriteTimeUtc.ToFileTime()),
-                new EnumerationOptions { AttributesToSkip=0,IgnoreInaccessible=false,BufferSize=65536 });
+                Options);
             foreach(var e in entries)
             {
                 ct.ThrowIfCancellationRequested();
@@ -83,7 +100,7 @@ public sealed class DirectoryScanner
                 string name=Path.GetFileName(e.Path);
                 if(name.Equals("System Volume Information",StringComparison.OrdinalIgnoreCase) ||
                     name.Equals("$Recycle.Bin",StringComparison.OrdinalIgnoreCase) ||
-                    excludedDirs.Contains(e.Path.ToLowerInvariant())) continue;
+                    excludedDirs.Contains(e.Path)) continue;
                 Walk(e.Path,index,excludedDirs,ct,e);
             }
         }
@@ -93,6 +110,11 @@ public sealed class DirectoryScanner
 
     private void AddEntry(string fullPath,bool isDirectory,VolumeIndex index,Entry? metadata)
     {
+        if (_work is not null && (++_entries & 1023) == 0 && _entries != _lastReport)
+        {
+            _lastReport = _entries;
+            _work.Report(new ScanWork(_entries, 0));
+        }
         uint? attributes = (uint?)metadata?.Attributes;
         // FNV-1a over full paths can collide. On collision re-hash "path#probe" until a free slot;
         // probes depend on scan order, so the same file set and enumeration order reproduce them.
@@ -193,8 +215,10 @@ public sealed class DirectoryScanner
     public static long HashPath(string path)
     {
         ulong hash = 1469598103934665603UL;
-        foreach (char c in path.ToLowerInvariant())
+        foreach (char raw in path)
         {
+            // Lowercase per character: a whole-path ToLowerInvariant copy allocated on every entry.
+            char c = raw < 128 ? (raw is >= 'A' and <= 'Z' ? (char)(raw + 32) : raw) : char.ToLowerInvariant(raw);
             hash ^= c;
             hash *= 1099511628211UL;
         }

@@ -360,9 +360,10 @@ public sealed class SidebarNav : Panel
 
     private readonly (string Key, string Label, AppIcon Icon)[] Pages =
     {
-        ("search",L10n.T("文件检索", "File search"),AppIcon.Search), ("recent",L10n.T("近期文件", "Recent files"),AppIcon.Clock),
-        ("duplicates",L10n.T("重复候选", "Duplicates"),AppIcon.Copy), ("cleanup",L10n.T("清理建议", "Cleanup"),AppIcon.Broom),
-        ("stats",L10n.T("分类统计", "Statistics"),AppIcon.Chart), ("insight",L10n.T("搜索洞察", "Insights"),AppIcon.Target),
+        ("search",L10n.T("文件检索", "File search"),AppIcon.Search), ("fulltext",L10n.T("全文搜索", "Full-text search"),AppIcon.TextSearch),
+        ("recent",L10n.T("近期文件", "Recent files"),AppIcon.Clock), ("duplicates",L10n.T("重复候选", "Duplicates"),AppIcon.Copy),
+        ("cleanup",L10n.T("清理建议", "Cleanup"),AppIcon.Broom), ("stats",L10n.T("分类统计", "Statistics"),AppIcon.Chart),
+        ("insight",L10n.T("搜索洞察", "Insights"),AppIcon.Target),
         ("agents",L10n.T("AI 空间", "AI Space"),AppIcon.AgentStorage), ("background",L10n.T("后台管理", "Background Manager"),AppIcon.BackgroundApps),
         ("settings",L10n.T("设置", "Settings"),AppIcon.Gear), ("log",L10n.T("运行日志", "Activity log"),AppIcon.Doc)
     };
@@ -866,6 +867,9 @@ public sealed class FluentSearchBox : Panel
 {
     private readonly AppShell _shell;
     private readonly NativeSearchEdit _inner = new();
+    private Control? _prefix;
+    internal bool FullTextHero { get; init; }
+    private bool ShowHint => FullTextHero && _prefix == null && Width >= Scaled(230);
     private bool _isFocused;
     private Rectangle _clearRect;
     private Rectangle _pillRect;
@@ -993,6 +997,29 @@ public sealed class FluentSearchBox : Panel
         set => _inner.Text = value;
     }
 
+    internal void SetPrefix(Control control)
+    {
+        _prefix = control;
+        Controls.Add(control);
+        LayoutInner();
+        Invalidate();
+    }
+
+    internal void RefreshPrefixLayout()
+    {
+        LayoutInner();
+        Invalidate();
+    }
+
+    internal Color PrefixBackdrop => _inner.BackColor;
+    internal string InputAccessibleName { set => _inner.AccessibleName = value; }
+
+    public string PlaceholderText
+    {
+        get => _inner.PlaceholderText;
+        set { _inner.PlaceholderText = value ?? string.Empty; Invalidate(); }
+    }
+
     /// <summary>Programmatic focus; does not expand history. Use FocusInputFromUser for user semantics.</summary>
     public void FocusInput()
     {
@@ -1040,7 +1067,7 @@ public sealed class FluentSearchBox : Panel
     {
         BackColor = _shell.Theme.Surface;
         _inner.Font = _shell.Theme.FontBody;
-        _inner.BackColor = NightFieldChrome.EditorFill(this,_shell.Theme);
+        _inner.BackColor = FullTextHero ? _shell.Theme.Surface : NightFieldChrome.EditorFill(this,_shell.Theme);
         _inner.ForeColor = NightFieldChrome.EditorInk(this,_shell.Theme);
         LayoutInner();
         Invalidate();
@@ -1081,11 +1108,13 @@ public sealed class FluentSearchBox : Panel
         if (inside && !_hovering)
         {
             _hovering = true;
+            if (FullTextHero) Invalidate();
             InputHovered?.Invoke();
         }
         else if (!inside)
         {
             _hovering = false;
+            if (FullTextHero) Invalidate();
         }
     }
 
@@ -1112,6 +1141,7 @@ public sealed class FluentSearchBox : Panel
         if (!PointerInsideBox)
         {
             _hovering = false;
+            if (FullTextHero) Invalidate();
         }
     }
 
@@ -1127,6 +1157,18 @@ public sealed class FluentSearchBox : Panel
         int rightMargin = Scaled(10);
         int gap = Scaled(4);
         int clearSize = Scaled(24);
+        if (_prefix is { } prefix)
+        {
+            const int inset = 8;
+            int boxHeight = Math.Min(Height, Scaled(32));
+            int prefixWidth = Math.Min(prefix.GetPreferredSize(Size.Empty).Width, Math.Max(Scaled(56), Width - Scaled(108)));
+            prefix.SetBounds(Scaled(inset), (Height - boxHeight) / 2, prefixWidth, boxHeight);
+            left = prefix.Right + Scaled(12);
+            _clearRect = new Rectangle(Width - rightMargin - clearSize, (Height - clearSize) / 2, clearSize, clearSize);
+            int editorHeight = Math.Max(Scaled(16), Math.Min(Height - Scaled(10), _inner.PreferredHeight + Scaled(2)));
+            _inner.SetBounds(left, (Height - editorHeight) / 2, Math.Max(Scaled(40), _clearRect.Left - gap - left), editorHeight);
+            return;
+        }
 
         // Pill width is measured from "Ctrl K"; a fixed 44px clips the tail at 150%.
         int pillHeight = Math.Max(Scaled(21), theme.FontMicro.Height + Scaled(4));
@@ -1140,7 +1182,7 @@ public sealed class FluentSearchBox : Panel
         // The clear button sits left of the pill and moves to the far right once the pill fades.
         int clearShownLeft = _pillRect.Left - gap - clearSize;
         int clearHiddenLeft = Width - rightMargin - clearSize;
-        int clearLeft = (int)Math.Round(clearShownLeft + (clearHiddenLeft - clearShownLeft) * (1 - _pillAmount));
+        int clearLeft = ShowHint ? clearShownLeft : (int)Math.Round(clearShownLeft + (clearHiddenLeft - clearShownLeft) * (1 - _pillAmount));
         _clearRect = new Rectangle(
             Math.Min(clearLeft, clearHiddenLeft),
             (Height - clearSize) / 2,
@@ -1163,22 +1205,39 @@ public sealed class FluentSearchBox : Panel
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
         float scale = Math.Max(1f, ScaleFactor);
-        NightFieldChrome.Editor(g,this,theme,_focusAmount);
-        // Magnifier follows the accent on focus and scales with DPI.
-        float iconX = Scaled(15);
-        int iconY = (Height - Scaled(16)) / 2;
-        using (var pen = new Pen(Theme.Blend(theme.TextMuted, theme.Primary, _focusAmount), 1.8f * Math.Min(scale, 1.6f))
-               {
-                   StartCap = LineCap.Round,
-                   EndCap = LineCap.Round,
-               })
+        if (FullTextHero && Width > 4 && Height > 4)
         {
-            g.DrawEllipse(pen, iconX, iconY, 10.5f * scale, 10.5f * scale);
-            g.DrawLine(pen, iconX + 8.6f * scale, iconY + 8.6f * scale,
-                iconX + 13f * scale, iconY + 13f * scale);
+            using var shape = Theme.CreateRoundedPath(new Rectangle(0,0,Width - 2,Height - 2), Scaled(11));
+            using var fill = new SolidBrush(theme.Surface);
+            using var edge = new Pen(Theme.Blend(theme.BorderStrong,theme.Primary,_focusAmount),Math.Max(1,scale));
+            g.FillPath(fill,shape);
+            g.DrawPath(edge,shape);
+        }
+        else NightFieldChrome.Editor(g,this,theme,_focusAmount);
+        // Magnifier follows the accent on focus and scales with DPI.
+        if (_prefix is { } prefix)
+        {
+            using var divider = new Pen(theme.Border);
+            int x = prefix.Right + Scaled(5);
+            g.DrawLine(divider, x, prefix.Top + Scaled(1), x, prefix.Bottom - Scaled(1));
+        }
+        else
+        {
+            float iconX = Scaled(15);
+            int iconY = (Height - Scaled(16)) / 2;
+            using (var pen = new Pen(FullTextHero ? theme.Primary : Theme.Blend(theme.TextMuted, theme.Primary, _focusAmount), 1.8f * Math.Min(scale, 1.6f))
+                   {
+                       StartCap = LineCap.Round,
+                       EndCap = LineCap.Round,
+                   })
+            {
+                g.DrawEllipse(pen, iconX, iconY, 10.5f * scale, 10.5f * scale);
+                g.DrawLine(pen, iconX + 8.6f * scale, iconY + 8.6f * scale,
+                    iconX + 13f * scale, iconY + 13f * scale);
+            }
         }
 
-        if (_inner.Text.Length > 0)
+        if (_inner.Text.Length > 0 && (!ShowHint || _hovering || _clearHover))
         {
             if (_clearHover)
             {
@@ -1198,8 +1257,8 @@ public sealed class FluentSearchBox : Panel
             g.DrawLine(xPen, xRect.Right, xRect.Top, xRect.Left, xRect.Bottom);
         }
 
-        int alpha = (int)(255 * Math.Clamp(_pillAmount, 0, 1));
-        if (alpha > 8)
+        int alpha = ShowHint ? 255 : (int)(255 * Math.Clamp(_pillAmount, 0, 1));
+        if (_prefix is null && alpha > 8)
         {
             int pillRadius = Scaled(5);
             using (var brush = new SolidBrush(Theme.Alpha(theme.SecondarySurface, alpha)))
@@ -1238,6 +1297,11 @@ public sealed class ThemedComboBox : ComboBox
     private bool _dropped;
     private bool _fitting;
     private int _minWidth = 60;
+
+    internal string Caption { get; set; } = "";
+    internal bool ExtensionChoices { get; init; }
+    internal string DropDownActionText { get; set; } = "";
+    internal Action? DropDownAction { get; set; }
 
     public bool AutoFit { get; set; } = true;
 
@@ -1380,17 +1444,29 @@ public sealed class ThemedComboBox : ComboBox
     private NightSelectionPopup? _popup;
     private void OpenSelection(){
         if(!Enabled||Disposing||IsDisposed||_dropped||Items.Count==0)return;
-        SyncPopupMetrics();_popup??=new NightSelectionPopup(this);
-        _dropped=true;
-        try{base.OnDropDown(EventArgs.Empty);_popup.Open();AccessibilityNotifyClients(AccessibleEvents.StateChange,-1);}
-        catch{_dropped=false;_popup.Dismiss();throw;}
+        _popup ??= new NightSelectionPopup(this);
+        _dropped = true;
+        try
+        {
+            base.OnDropDown(EventArgs.Empty);
+            SyncPopupMetrics();
+            _popup.Open();
+            AccessibilityNotifyClients(AccessibleEvents.StateChange, -1);
+        }
+        catch { _dropped = false; _popup.Dismiss(); throw; }
         Invalidate(); Update();
     }
     internal void FinishSelection(int index){
         if(!_dropped)return;
         _dropped=false;_popup?.Dismiss();
-        if(index>=0&&index<Items.Count){SelectedIndex=index;OnSelectionChangeCommitted(EventArgs.Empty);}
+        if (index >= 0 && index < Items.Count)
+        {
+            SelectedIndex = index;
+            OnSelectionChangeCommitted(EventArgs.Empty);
+        }
         AccessibilityNotifyClients(AccessibleEvents.StateChange,-1);base.OnDropDownClosed(EventArgs.Empty);Invalidate();
+        if (index == Items.Count && DropDownAction is { } action && IsHandleCreated)
+            BeginInvoke((Action)(() => { if (!IsDisposed && !Disposing) action(); }));
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys keys){
         if(_dropped && _popup!=null){if(_popup.Navigate(keys))return true;}
@@ -1406,7 +1482,12 @@ public sealed class ThemedComboBox : ComboBox
             if(_dropped && _popup!=null && _popup.Navigate(key)){m.Result=0;return;}
             if(!_dropped&&(key==Keys.F4||key==(Keys.Alt|Keys.Down)||key==Keys.Space)){OpenSelection();m.Result=0;return;}}
         if(_dropped && m.Msg==0x102 && _popup!=null){char ch=(char)(int)m.WParam;if(!char.IsControl(ch))_popup.TypeAhead(ch);m.Result=0;return;}
-        if(_dropped && m.Msg==0x20a && _popup!=null){_popup.Navigate((short)((long)m.WParam>>16)>0?Keys.Up:Keys.Down);m.Result=0;return;}
+        if (_dropped && m.Msg == 0x020A && _popup != null)
+        {
+            _popup.ScrollWheel((short)(m.WParam.ToInt64() >> 16));
+            m.Result = 0;
+            return;
+        }
         base.WndProc(ref m);
     }
     protected override void OnVisibleChanged(EventArgs e){if(!Visible)FinishSelection(-1);base.OnVisibleChanged(e);}
@@ -1420,7 +1501,8 @@ public sealed class ThemedComboBox : ComboBox
     protected override void OnPaint(PaintEventArgs e)
     {
         NightFieldChrome.Field(e.Graphics,this,Focused||_dropped,_hover,open:_dropped,keyboardFocus:Focused&&ShowFocusCues);
-        NightFieldChrome.Label(e.Graphics,this,SelectedItem==null?string.Empty:GetItemText(SelectedItem)??string.Empty,false);
+        string text = SelectedItem == null ? "" : GetItemText(SelectedItem) ?? "";
+        NightFieldChrome.Label(e.Graphics, this, Caption.Length == 0 ? text : $"{Caption}  {text}", false);
     }
     private int _commandHeight;
     internal void SetCommandHeight(int height)
@@ -1439,6 +1521,8 @@ public sealed class ThemedComboBox : ComboBox
         if (ItemHeight!=target) ItemHeight=target;
         if (_commandHeight>0) SetCommandHeight(_commandHeight);
         int widest=Items.Count==0?0:Items.Cast<object>().Max(x=>TextMetrics.Width(GetItemText(x)??string.Empty,Font,noPadding:false));
+        if (DropDownAction != null)
+            widest = Math.Max(widest, TextMetrics.Width(DropDownActionText, Font));
         int wanted=Math.Max(Width,widest+NightFieldChrome.D(this,52));
         if(IsHandleCreated)wanted=Math.Min(wanted,Screen.FromControl(this).WorkingArea.Width);
         if (wanted>0&&DropDownWidth!=wanted) DropDownWidth=wanted;
@@ -1650,9 +1734,16 @@ public sealed class ThemedCheckBox : CheckBox
 }
 
 /// <summary>Themed ListBox: no native border, painted rounded outline, row height follows the font.</summary>
-public sealed class ThemedListBox : ListBox
+public sealed class ThemedListBox : LiveListBox
 {
     internal Func<int, DialogStyle.ListRow?>? DialogRow { get; set; }
+    internal bool SettingsRows { get; private set; }
+    internal void UseSettingsRows()
+    {
+        SettingsRows = true;
+        DrawMode = DrawMode.OwnerDrawFixed;
+        ApplyTheme();
+    }
     private bool _hover;
 
     public ThemedListBox()
@@ -1673,10 +1764,16 @@ public sealed class ThemedListBox : ListBox
     public void ApplyTheme()
     {
         Font = Theme.Current.FontBody;
-        ItemHeight = Ui.MeasureHeight(Theme.Current.FontBody) + 8;
-        BackColor = Theme.Current.Surface;
-        ForeColor = Theme.Current.TextPrimary;
+        ItemHeight = Ui.MeasureHeight(Font) + LogicalToDeviceUnits(SettingsRows ? 12 : 8);
+        BackColor = SystemInformation.HighContrast && SettingsRows ? SystemColors.Window : Theme.Current.Surface;
+        ForeColor = SystemInformation.HighContrast && SettingsRows ? SystemColors.WindowText : Theme.Current.TextPrimary;
         Invalidate();
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        if (SettingsRows) ApplyTheme();
     }
 
     protected override void OnDrawItem(DrawItemEventArgs e)
@@ -1686,14 +1783,41 @@ public sealed class ThemedListBox : ListBox
             return;
         }
 
-        if (DialogRow?.Invoke(e.Index) is { } row)
+        if (DialogRow?.Invoke(e.Index) is { } describedRow)
         {
-            DialogStyle.DrawRow(this, e, row);
+            DialogStyle.DrawRow(this, e, describedRow);
             return;
         }
 
         var theme = Theme.Current;
         bool selected = (e.State & DrawItemState.Selected) != 0;
+        if (SettingsRows)
+        {
+            bool contrast = SystemInformation.HighContrast;
+            using (var surface = new SolidBrush(BackColor)) e.Graphics.FillRectangle(surface, e.Bounds);
+            var row = Rectangle.Inflate(e.Bounds, -LogicalToDeviceUnits(2), -LogicalToDeviceUnits(2));
+            if (row.Width <= 1 || row.Height <= 1) return;
+            if (selected)
+            {
+                using var fill = new SolidBrush(contrast ? SystemColors.Highlight : theme.PrimarySubtle);
+                var state = e.Graphics.Save();
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                Theme.FillRoundedRectangle(e.Graphics, fill, row, LogicalToDeviceUnits(6));
+                e.Graphics.Restore(state);
+            }
+            var content = Rectangle.Inflate(row, -LogicalToDeviceUnits(9), 0);
+            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, content,
+                selected ? (contrast ? SystemColors.HighlightText : theme.Primary) : ForeColor,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            if (Focused && ShowFocusCues && (e.State & DrawItemState.Focus) != 0)
+            {
+                using var stroke = new Pen(contrast ? SystemColors.WindowText : theme.BorderFocus);
+                Theme.DrawRoundedRectangle(e.Graphics, stroke,
+                    new Rectangle(row.X, row.Y, row.Width-1, row.Height-1), LogicalToDeviceUnits(6));
+            }
+            return;
+        }
         using (var brush = new SolidBrush(selected ? theme.PrimarySubtle : theme.Surface))
         {
             e.Graphics.FillRectangle(brush, e.Bounds);

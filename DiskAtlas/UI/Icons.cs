@@ -39,6 +39,7 @@ public enum AppIcon
     Save,
     AgentStorage,
     BackgroundApps,
+    TextSearch,
 }
 
 /// <summary>Draws icons on a 24x24 design grid, scaled into the target rectangle.</summary>
@@ -100,6 +101,17 @@ public static class Icons
                 case AppIcon.Search:
                     g.DrawEllipse(pen, 4.5f, 4.5f, 10f, 10f);
                     g.DrawLine(pen, 12.8f, 12.8f, 17.5f, 17.5f);
+                    break;
+                case AppIcon.TextSearch:
+                    g.DrawLines(pen, [
+                        new PointF(15.5f, 8f), new PointF(15.5f, 6.7f), new PointF(12f, 3.2f),
+                        new PointF(4.6f, 3.2f), new PointF(4.6f, 20.2f), new PointF(11.2f, 20.2f)
+                    ]);
+                    g.DrawLines(pen, [new PointF(12f, 3.2f), new PointF(12f, 6.7f), new PointF(15.5f, 6.7f)]);
+                    g.DrawLine(pen, 7.5f, 9.7f, 11.4f, 9.7f);
+                    g.DrawLine(pen, 7.5f, 13f, 9.4f, 13f);
+                    g.DrawEllipse(pen, 12.1f, 11f, 7f, 7f);
+                    g.DrawLine(pen, 18.2f, 17.1f, 21.3f, 20.2f);
                     break;
                 case AppIcon.Clock:
                     g.DrawEllipse(pen, 4f, 4f, 16f, 16f);

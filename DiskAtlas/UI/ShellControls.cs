@@ -389,7 +389,8 @@ public sealed class AppStatusBar : Control
         string description = $"{DisplayStatus} · {IndexCount}";
         if(_pageSource is {} page&&!string.IsNullOrWhiteSpace(page.Text))description+=" · "+page.FullText;
         if(Restricted)description+=L10n.T(" · 受限模式", " · Restricted mode");
-        description+=$" · {_memoryDetails} · {ShortcutHint}";
+        description += $"\n{_memoryDetails}";
+        if (!string.IsNullOrEmpty(ShortcutHint)) description += $"\n{ShortcutHint}";
         if(AccessibleDescription!=description){AccessibleDescription=description;_tips.SetToolTip(this,description);}
         Invalidate();
     }
@@ -435,15 +436,21 @@ public sealed class AppStatusBar : Control
         _memoryTimer.Start();
     }
 
+    internal static (string Text, string Details) DescribeMemory(ProcessMemorySnapshot sample)
+    {
+        static string Format(long? bytes) => bytes is > 0 ? $"{bytes.Value / 1_048_576d:N1} MiB" : "—";
+        string total = L10n.T("工作集 ", "Working set ") + Format(sample.WorkingSetBytes);
+        long? resident = sample.PrivateWorkingSetBytes <= sample.WorkingSetBytes ? sample.PrivateWorkingSetBytes : null;
+        string details = L10n.T("当前进程 PID ", "Current process PID ") + Environment.ProcessId + " · " + total
+            + L10n.T("（含共享页）", " (includes shared pages)") + "\n"
+            + L10n.T("专用工作集 ", "Private working set ") + Format(resident)
+            + L10n.T(" · 专用提交量 ", " · Private commit ") + Format(sample.PrivateCommitBytes);
+        return (total, details);
+    }
+
     private void RefreshWorkingSet()
     {
-        var sample = _readMemory();
-        static string Format(long bytes) => $"{bytes / 1_048_576d:N1} MiB";
-        string total = sample.WorkingSetBytes > 0 ? L10n.T("工作集 ", "Working set ") + Format(sample.WorkingSetBytes) : L10n.T("工作集 —", "Working set —");
-        string text = sample.PrivateWorkingSetBytes is long privateBytes ? L10n.T("专用内存 ", "Private ") + Format(privateBytes) : total;
-        string details = sample.PrivateWorkingSetBytes.HasValue
-            ? text + L10n.T("（专用工作集） · ", " (private working set) · ") + total + L10n.T("（含共享页）", " (includes shared pages)")
-            : total + L10n.T("（进程当前驻留内存，含共享页）", " (resident memory, including shared pages)");
+        var (text, details) = DescribeMemory(_readMemory());
         if (WorkingSetText == text && _memoryDetails == details) return;
         WorkingSetText = text;
         _memoryDetails = details;

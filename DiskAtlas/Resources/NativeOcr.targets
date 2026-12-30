@@ -1,0 +1,26 @@
+<Project>
+  <!-- Optional native worker. A host without these build references keeps the original OCR. -->
+  <PropertyGroup Condition="'$(OS)'=='Windows_NT'">
+    <QfOcrFramework>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</QfOcrFramework>
+    <QfOcrContract Condition="'$(QfOcrContract)' == ''">$(MSBuildProgramFiles32)\Windows Kits\10\UnionMetadata\10.0.19041.0\Windows.winmd</QfOcrContract>
+    <QfOcrFacade Condition="'$(QfOcrFacade)' == ''">$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1\Facades\System.Runtime.dll</QfOcrFacade>
+    <QfOcrEnabled Condition="Exists('$(QfOcrContract)') And Exists('$(QfOcrFacade)') And Exists('$(QfOcrFramework)\System.Runtime.WindowsRuntime.dll') And Exists('$(QfOcrFramework)\System.Web.Extensions.dll')">true</QfOcrEnabled>
+    <QfOcrIntermediate>$(BaseIntermediateOutputPath)ocr-native\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)</QfOcrIntermediate>
+    <QfOcrAssembly>$(QfOcrIntermediate)\NativeOcr.exe</QfOcrAssembly>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(QfOcrEnabled)'=='true'">
+    <EmbeddedResource Include="$(QfOcrAssembly)" LogicalName="DiskAtlas.Resources.NativeOcr.exe" />
+    <None Include="$(QfOcrAssembly)" Link="DiskAtlas.OcrWorker.exe" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <QfOcrReference Include="$(QfOcrContract);$(QfOcrFacade);$(QfOcrFramework)\mscorlib.dll;$(QfOcrFramework)\System.dll;$(QfOcrFramework)\System.Core.dll;$(QfOcrFramework)\System.Runtime.WindowsRuntime.dll;$(QfOcrFramework)\System.Web.Extensions.dll" />
+  </ItemGroup>
+  <Target Name="CompileQfNativeOcr" BeforeTargets="PrepareForBuild" Condition="'$(QfOcrEnabled)'=='true'"
+          Inputs="$(MSBuildThisFileDirectory)NativeOcr.cs.txt;$(MSBuildThisFileDirectory)NativeOcr.manifest;$(MSBuildThisFileFullPath);@(QfOcrReference)" Outputs="$(QfOcrAssembly)">
+    <MakeDir Directories="$(QfOcrIntermediate)" />
+    <Csc Sources="$(MSBuildThisFileDirectory)NativeOcr.cs.txt" References="@(QfOcrReference)" NoStandardLib="true" NoConfig="true"
+         Win32Manifest="$(MSBuildThisFileDirectory)NativeOcr.manifest"
+         TargetType="Exe" Optimize="true" Deterministic="true" UseSharedCompilation="false"
+         PathMap="$(MSBuildProjectDirectory)=/_/DiskAtlas" OutputAssembly="$(QfOcrAssembly)" />
+    <ItemGroup><FileWrites Include="$(QfOcrAssembly)" /></ItemGroup>
+  </Target>
+</Project>

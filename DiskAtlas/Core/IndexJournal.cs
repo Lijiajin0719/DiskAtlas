@@ -49,7 +49,12 @@ public static partial class IndexStore
                 }
                 writer.Flush();
                 var body=bytes.GetBuffer().AsSpan(0,(int)bytes.Length);
-                using var file=new FileStream(snapshot+".delta",FileMode.Append,FileAccess.Write,FileShare.Read);
+                string journalPath = snapshot + ".delta";
+                var journal = new FileInfo(journalPath);
+                long written = body.Length + 8L;
+                if ((journal.Exists ? journal.Length : 0) + written > MaxBatchBytes) return false;
+                DiskAtlas.Infra.IndexDiskSpace.Require(journalPath, written);
+                using var file=new FileStream(journalPath,FileMode.Append,FileAccess.Write,FileShare.Read);
                 using var output=new BinaryWriter(file,Encoding.UTF8,true);
                 output.Write(body.Length);
                 output.Write(body);
@@ -65,7 +70,10 @@ public static partial class IndexStore
         }
     }
 
-    private static bool ReplayChanges(IndexEngine index,string path)
+    private static bool ReplayChanges(IndexEngine index,string path) =>
+        FilenameIndexMaintenance.ReplayChanges(index, path, ReplayChangesCore);
+
+    private static bool ReplayChangesCore(IndexEngine index,string path)
     {
         if (!File.Exists(path+".delta")) return true;
         try

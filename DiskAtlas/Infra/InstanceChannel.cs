@@ -45,9 +45,18 @@ public static class InstanceChannel
     private static CancellationTokenSource? _cts;
     private static Action<InstanceCommand>? _handler;
     private static string? _pipeNameOverride;
+    private static string _profileSuffix = "";
 
     public static string PipeName =>
-        _pipeNameOverride ?? PipeNamePrefix + SanitizeUserToken(Environment.UserName);
+        _pipeNameOverride ?? PipeNamePrefix + SanitizeUserToken(Environment.UserName) + _profileSuffix;
+
+    internal static string ConfigurePortableProfile(string? directory)
+    {
+        if (directory is null) return _profileSuffix = "";
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)).ToUpperInvariant();
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(path)));
+        return _profileSuffix = "-" + hash[..16];
+    }
 
     private static string SanitizeUserToken(string user)
     {

@@ -240,11 +240,12 @@ public sealed class BufferedGrid : DataGridView
     }
 
     internal bool JoinedHeader { get; init; }
+    internal bool ClipRoundedCorners { get; init; } = true;
     internal bool CompactEmpty { get; init; }
 
     private void ClipCorners()
     {
-        if (!IsHandleCreated || ClientSize.Width < 2 || ClientSize.Height < 2) return;
+        if (!ClipRoundedCorners || !IsHandleCreated || ClientSize.Width < 2 || ClientSize.Height < 2) return;
 
         // Clip the HWND, not just the cells: both scrollbars are native children.
         int radius = LogicalToDeviceUnits(Theme.RadiusCard);
@@ -480,6 +481,29 @@ public static class Ui
     /// <summary>Max rows handed to one grid. Instanced rows are what grows the heap, so the table
     /// shows a prefix while totals, export and select-all still use the full set.</summary>
     public const int MaxDisplayRows = 20_000;
+
+    // A custom message pump may not install a WinForms synchronization context.
+    internal static Task OnOwnerThreadAsync(Control owner, int owningThread, Action action)
+    {
+        if (owner.IsDisposed || owner.Disposing) return Task.CompletedTask;
+        if (Environment.CurrentManagedThreadId == owningThread)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+        if (!owner.IsHandleCreated) return Task.CompletedTask;
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            owner.BeginInvoke((Action)(() =>
+            {
+                try { if (!owner.IsDisposed && !owner.Disposing) action(); finished.TrySetResult(); }
+                catch (Exception ex) { finished.TrySetException(ex); }
+            }));
+        }
+        catch (InvalidOperationException) { finished.TrySetResult(); }
+        return finished.Task;
+    }
 
     // Icon(Stream) keeps reading the stream, so this field must stay alive or the icon blanks after GC.
     private static MemoryStream? _iconStream;

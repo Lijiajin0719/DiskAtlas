@@ -1,0 +1,715 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using Windows.Data.Pdf;
+using Windows.Globalization;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+using Windows.Storage;
+using Windows.Storage.Streams;
+using Windows.UI;
+
+internal static class NativeOcr {
+    private static OcrEngine first, second;
+    private static bool cjk;
+    private static uint maxDim;
+    private const int MaxFrames=96, MaxText=750000;
+    private static readonly Regex cjkPattern=new Regex(@"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]");
+    private static readonly Regex latin=new Regex("[A-Za-z]",RegexOptions.IgnoreCase);
+    private static readonly Regex splitNoise=new Regex(@"[A-Za-z]{2,}\s+"+"["+@"\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff"+@"]\s+[A-Za-z]{2,}",RegexOptions.IgnoreCase);
+    private static readonly Regex three=new Regex("[A-Za-z]{3,}",RegexOptions.IgnoreCase);
+    private static readonly Regex two=new Regex("[A-Za-z]{2}",RegexOptions.IgnoreCase);
+    private sealed class Box { internal double X,Y,R,B; internal string Text; internal OcrWord[] Words; }
+    private static bool IsCjk(string s) { return Regex.IsMatch(s,"^(zh|ja|ko)(-|$)",RegexOptions.IgnoreCase); }
+    private static bool IsEnglish(string s) { return Regex.IsMatch(s,"^en(-|$)",RegexOptions.IgnoreCase); }
+    private static T Wait<T>(Windows.Foundation.IAsyncOperation<T> op) { return op.AsTask().GetAwaiter().GetResult(); }
+    private static void Wait(Windows.Foundation.IAsyncAction op) { op.AsTask().GetAwaiter().GetResult(); }
+    private static void Close(object item) { try { var x=item as IDisposable;if(x!=null)x.Dispose(); } catch {} }
+    private static double Ms(long dt) {return dt*1000.0/Stopwatch.Frequency;}
+    private static long decodeTime,recognitionTime,mergeTime,rasterTime;
+    private static double cold;
+    private static bool pairLanguages;
+    private static long pairedPages;
+    private static StreamReader controlInput;
+    private static StreamWriter controlOutput;
+    private sealed class PairProtocolError : Exception {}
+    private static bool AskPair() {
+        controlOutput.WriteLine("@@PAIR?@@");
+        var pending=controlInput.ReadLineAsync();
+        if(!pending.Wait(2000))throw new PairProtocolError();
+        var answer=pending.GetAwaiter().GetResult();
+        if(answer=="@@PAIR-GRANT@@")return true;
+        if(answer=="@@PAIR-DENY@@")return false;
+        throw new PairProtocolError();
+    }
+    private static void Start() {
+        first=OcrEngine.TryCreateFromUserProfileLanguages();
+        if(first==null)return;
+        maxDim=Math.Min(2300u,OcrEngine.MaxImageDimension);
+        var tag=first.RecognizerLanguage.LanguageTag;
+        cjk=IsCjk(tag);
+        if(cjk || IsEnglish(tag)){
+            try{
+                foreach(Language lang in OcrEngine.AvailableRecognizerLanguages){
+                    if(cjk ? !IsEnglish(lang.LanguageTag) : !IsCjk(lang.LanguageTag))continue;
+                    second=OcrEngine.TryCreateFromLanguage(lang);
+                    if(second!=null)break;
+                }
+            } catch {}
+        }
+    }
+    private static List<Box> Boxes(OcrResult result) {
+        var output=new List<Box>();
+        if(result==null)return output;
+        foreach(var line in result.Lines) {
+            if(String.IsNullOrWhiteSpace(line.Text)) continue;
+            double x=double.PositiveInfinity,y=x,r=0,b=0;
+            foreach(var word in line.Words) {
+                var bounds=word.BoundingRect;
+                x=Math.Min(x,bounds.X); y=Math.Min(y,bounds.Y);
+                r=Math.Max(r,bounds.X+bounds.Width); b=Math.Max(b,bounds.Y+bounds.Height);
+            }
+            if(r>x && b>y) output.Add(new Box{X=x,Y=y,R=r,B=b,Text=line.Text,Words=focus==null?null:line.Words.ToArray()});
+        }
+        return output;
+    }
+    private static string Single(OcrResult result) { if(focus!=null)lines=Boxes(result);return result==null ? "" : String.Join("\n",result.Lines.Select(x=>x.Text)); }
+    private static string Merge(OcrResult one,OcrResult twoResult) {
+        var a=Boxes(one);var b=Boxes(twoResult);
+        var used=new bool[b.Count];
+        var output=new List<Box>();
+        foreach(var p in a){
+            var related=new List<Box>();
+            for(int i=0;i<b.Count;i++){
+                if(used[i])continue;
+                var q=b[i];
+                var w=Math.Min(p.R,q.R)-Math.Max(p.X,q.X);
+                var h=Math.Min(p.B,q.B)-Math.Max(p.Y,q.Y);
+                if(w>=0.2*Math.Min(p.R-p.X,q.R-q.X) && h>=0.45*Math.Min(p.B-p.Y,q.B-q.Y)) {
+                    used[i]=true;related.Add(q);
+                }
+            }
+            var alt=String.Join(" ",related.OrderBy(x=>x.X).Select(x=>x.Text));
+            var text=p.Text;
+            if(cjk&&latin.IsMatch(alt)){
+                int han=cjkPattern.Matches(text).Count;
+                bool isolated=false;
+                if(han==1&&splitNoise.IsMatch(text))
+                    foreach(Match word in three.Matches(text))
+                        if(Regex.IsMatch(alt,@"\b"+Regex.Escape(word.Value)+@"\b",RegexOptions.IgnoreCase)){isolated=true;break;}
+                if(han==0||isolated)text=alt;
+            }
+            if(!cjk&&cjkPattern.Matches(alt).Count>=2&&!three.IsMatch(text))text=alt;
+            output.Add(new Box{X=p.X,Y=p.Y,Text=text,Words=focus==null?null:
+                Object.ReferenceEquals(text,alt)?related.OrderBy(x=>x.X).SelectMany(x=>x.Words).ToArray():p.Words});
+        }
+        for(int i=0;i<b.Count;i++){
+            if(used[i])continue;
+            var q=b[i];
+            if((cjk&&two.IsMatch(q.Text))||(!cjk&&cjkPattern.Matches(q.Text).Count>=2)||a.Count==0)output.Add(q);
+        }
+        var ordered=output.OrderBy(x=>x.Y).ThenBy(x=>x.X);
+        if(focus!=null)lines=ordered.ToList();
+        return String.Join("\n",ordered.Select(x=>x.Text));
+    }
+    private static string Language(SoftwareBitmap bitmap) {
+        if(pairLanguages && second!=null && AskPair()){
+            SoftwareBitmap duplicate=null;
+            try {
+                try {duplicate=SoftwareBitmap.Copy(bitmap);}catch {}
+                if(duplicate!=null)return ParallelLanguage(bitmap,duplicate);
+            } finally {
+                Close(duplicate);controlOutput.WriteLine("@@PAIR-DONE@@");
+            }
+        }
+        return SerialLanguage(bitmap);
+    }
+    private static string ParallelLanguage(SoftwareBitmap bitmap, SoftwareBitmap duplicate) {
+        long t=Stopwatch.GetTimestamp();
+        var primary=first.RecognizeAsync(bitmap);
+        Windows.Foundation.IAsyncOperation<OcrResult> alternate=null;
+        try{alternate=second.RecognizeAsync(duplicate);}catch{}
+        try {
+            var a=Wait(primary);
+            if(alternate==null){recognitionTime+=Stopwatch.GetTimestamp()-t;incomplete=second!=null;return Single(a);}
+            OcrResult b;
+            try {b=Wait(alternate);}
+            catch {recognitionTime+=Stopwatch.GetTimestamp()-t;incomplete=second!=null;return Single(a);}
+            recognitionTime+=Stopwatch.GetTimestamp()-t;t=Stopwatch.GetTimestamp();pairedPages++;
+            try{return Merge(a,b);}finally{mergeTime+=Stopwatch.GetTimestamp()-t;}
+        }catch{
+            // Never release the copied bitmap while the other recognizer is still reading it.
+            if(alternate!=null){try{alternate.Cancel();}catch{}try{Wait(alternate);}catch{}}
+            throw;
+        }
+    }
+    private static string SerialLanguage(SoftwareBitmap bitmap) {
+        long t=Stopwatch.GetTimestamp();
+        var a=Wait(first.RecognizeAsync(bitmap));
+        
+        if(second==null) { recognitionTime+=Stopwatch.GetTimestamp()-t;incomplete=second!=null;return Single(a); }
+        OcrResult b;
+        try { b=Wait(second.RecognizeAsync(bitmap));  } 
+        catch { recognitionTime+=Stopwatch.GetTimestamp()-t;incomplete=second!=null;return Single(a); }
+        recognitionTime+=Stopwatch.GetTimestamp()-t;t=Stopwatch.GetTimestamp();
+        try {return Merge(a,b);} finally {mergeTime+=Stopwatch.GetTimestamp()-t;}
+    }
+    private static int Pick(byte[] p) {
+        long light=0,alpha=0;bool transparent=false;
+        for(int i=0;i<p.Length;i+=4){
+            int a=p[i+3];if(a<255)transparent=true;
+            light+=p[i]*19+p[i+1]*183+p[i+2]*54;alpha+=a;
+        }
+        if(!transparent)return -1;return light>alpha*160?0:255;
+    }
+    private static void Composite(byte[] p,int background) {
+        for(int i=0;i<p.Length;i+=4){
+            int a=p[i+3];if(a==255)continue;
+            if(background!=0){int d=255-a;p[i]=(byte)(p[i]+d);p[i+1]=(byte)(p[i+1]+d);p[i+2]=(byte)(p[i+2]+d);}
+            p[i+3]=255;
+        }
+    }
+    private sealed class Seen {
+        internal int Width,Size,Bytes,Background;
+        internal byte[] Pixels;
+        internal int[] Runs;
+        internal string Text;
+    }
+    private const int RawLimit=2097152, CacheLimit=8388608;
+    private static readonly Queue<Seen> recent=new Queue<Seen>();
+    private static int held;
+    private static bool incomplete;
+    private static int[] runs, stripe;
+    [ComImport, Guid("5B0D3235-4DBA-4D44-865E-8F1D0E4FD04D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ByteAccess { void GetBuffer(out IntPtr data,out uint capacity); }
+    private static int Scan(SoftwareBitmap bitmap,bool opaque,int fill,out int background) {
+        background=-1;
+        int size=bitmap.PixelWidth*bitmap.PixelHeight;
+        using(var buffer=bitmap.LockBuffer(fill<0?BitmapBufferAccessMode.Read:BitmapBufferAccessMode.ReadWrite))
+        using(var view=buffer.CreateReference()){
+            var plane=buffer.GetPlaneDescription(0);
+            var access=view as ByteAccess;
+            if(access==null || plane.StartIndex<0 || plane.Stride!=bitmap.PixelWidth*4)return -1;
+            IntPtr ptr;uint capacity;
+            access.GetBuffer(out ptr,out capacity);
+            if(ptr==IntPtr.Zero || (long)plane.StartIndex+size*4>capacity)return -1;
+            if(runs==null){runs=new int[262144];stripe=new int[16384];}
+            int n=0,last=0;
+            long light=0,alpha=0;
+            for(int pos=0;pos<size;pos+=stripe.Length){
+                int take=Math.Min(stripe.Length,size-pos);
+                var start=IntPtr.Add(ptr,plane.StartIndex+pos*4);
+                Marshal.Copy(start,stripe,0,take);
+                if(fill>=0){
+                    for(int i=0;i<take;i++){
+                        int c=stripe[i],d=fill==0?0:255-(int)((uint)c>>24);
+                        // Premultiplied channels never exceed alpha, so addition cannot carry into the next channel.
+                        stripe[i]=(c+d*0x010101)|unchecked((int)0xff000000);
+                    }
+                    Marshal.Copy(stripe,0,start,take);
+                    continue;
+                }
+                for(int i=0;i<take;i++){
+                    int color=stripe[i];
+                    if(!opaque){
+                        alpha+=(uint)color>>24;
+                        light+=(color&255)*19+((color>>8)&255)*183+((color>>16)&255)*54;
+                    }
+                    if(n<0 || (n!=0 && last==color))continue;
+                    if(n==runs.Length){if(opaque)return 0;n=-1;continue;}
+                    runs[n++]=pos+i;runs[n++]=last=color;
+                }
+            }
+            if(!opaque && alpha<size*255L)background=light>alpha*160?0:255;
+            return Math.Max(n,0);
+        }
+    }
+    private static int TryScan(SoftwareBitmap bitmap,bool opaque,int fill,out int background) {
+        try {return Scan(bitmap,opaque,fill,out background);}
+        catch(COMException){}
+        catch(NotSupportedException){}
+        background=-1;return -1;
+    }
+    private static string OnBackground(SoftwareBitmap bitmap,int background) {
+        if(background<0)return Language(bitmap);
+        using(var copy=SoftwareBitmap.Copy(bitmap)){
+            if(TryScan(copy,true,background,out _)<0){
+                var p=new byte[bitmap.PixelWidth*bitmap.PixelHeight*4];
+                bitmap.CopyToBuffer(p.AsBuffer());Composite(p,background);copy.CopyFromBuffer(p.AsBuffer());
+            }
+            return Language(copy);
+        }
+    }
+    private static string Recognize(SoftwareBitmap bitmap,byte[] p,int count=0,int background=-1) {
+        int size=bitmap.PixelWidth*bitmap.PixelHeight*4,width=bitmap.PixelWidth;
+        int bytes=p!=null?size:count*4;
+        if(focus==null)foreach(var row in recent){
+            if(row.Width!=width || size!=row.Size || bytes!=row.Bytes || row.Background!=background)continue;
+            int i=0;
+            if(count!=0){
+                while(i<count && runs[i]==row.Runs[i])i++;
+                if(i==count)return row.Text;
+            } else {
+                while(i<size && p[i]==row.Pixels[i])i++;
+                if(i==size)return row.Text;
+            }
+        }
+        incomplete=false;
+        var text=OnBackground(bitmap,background);
+        if(background>=0 && String.IsNullOrWhiteSpace(text))text=OnBackground(bitmap,255-background);
+        if(focus==null && !incomplete && (p!=null || count>0) && text.Length<=16384){
+            while(held+bytes>CacheLimit || recent.Count>=16)held-=recent.Dequeue().Bytes;
+            var entry=new Seen{Width=width,Size=size,Bytes=bytes,Text=text,Background=background};
+            if(count==0)entry.Pixels=p;
+            else {entry.Runs=new int[count];Array.Copy(runs,entry.Runs,count);}
+            recent.Enqueue(entry);held+=bytes;
+        }
+        return text;
+    }
+    private static string CompositeText(SoftwareBitmap bitmap,bool opaque) {
+        int len=bitmap.PixelWidth*bitmap.PixelHeight*4;
+        if(len>RawLimit){
+            int count=TryScan(bitmap,opaque,-1,out int background);
+            if(count>=0)return Recognize(bitmap,null,count,background);
+            if(opaque)return Language(bitmap);
+        }
+        var p=new byte[len];
+        bitmap.CopyToBuffer(p.AsBuffer());
+        return Recognize(bitmap,len<=RawLimit?p:null,0,opaque?-1:Pick(p));
+    }
+    private static SoftwareBitmap Decode(IBitmapFrame frame) {
+        var width=frame.PixelWidth;var height=frame.PixelHeight;var longest=Math.Max(width,height);
+        if(longest==0)return null;
+        var reader=(IBitmapFrameWithSoftwareBitmap)frame;
+        long t=Stopwatch.GetTimestamp();
+        SoftwareBitmap bitmap;
+        if(longest>maxDim){
+            double f=(double)maxDim/longest;
+            var transform=new BitmapTransform{
+                ScaledWidth=(uint)Math.Max(1,Math.Round(width*f)),
+                ScaledHeight=(uint)Math.Max(1,Math.Round(height*f)),
+                InterpolationMode=BitmapInterpolationMode.Fant
+            };
+            bitmap=Wait(reader.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied,transform,ExifOrientationMode.IgnoreExifOrientation,ColorManagementMode.DoNotColorManage));
+        } else bitmap=Wait(reader.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied));
+        decodeTime+=Stopwatch.GetTimestamp()-t;
+        return bitmap;
+    }
+    private static string RecognizeFrame(IBitmapFrame frame,bool photographic) {
+        uint width=frame.PixelWidth,height=frame.PixelHeight;
+        uint longest=Math.Max(width,height),shortest=Math.Min(width,height);
+        if(longest==0)return "";
+        bool ultraAspect=longest>maxDim && longest/(double)Math.Max(1u,shortest)>=2.0;
+        bool ultraRes=shortest>maxDim;
+        if(!ultraAspect && !ultraRes){
+            using(var bitmap=Decode(frame))
+                return bitmap==null?"":CompositeText(bitmap,photographic);
+        }
+        // Adaptive lossless WIC Fant scaling + overlapping tiling:
+        // Decodes once into a bounded scaled BGRA8 buffer (<= 128 MiB) when possible to avoid redundant
+        // PNG/JPEG decompression across tiles, falling back to WIC BitmapBounds crop for larger planes.
+        try {
+            uint tileMax=maxDim;
+            uint overlap=Math.Max(120u,tileMax/10);
+            uint step=Math.Max(1u,tileMax-overlap);
+            bool tallStrip=height>=width*2;
+            bool wideStrip=width>=height*2;
+            int maxCols=wideStrip?8:(tallStrip?1:2);
+            int maxRows=tallStrip?8:(wideStrip?1:2);
+            double maxScaledW=tileMax+(double)(maxCols-1)*step;
+            double maxScaledH=tileMax+(double)(maxRows-1)*step;
+            double scale=Math.Min(1.0,Math.Min(maxScaledW/width,maxScaledH/height));
+            // Keep document-width strips in a single column so horizontal lines are never split mid-word.
+            if(tallStrip && width*scale>tileMax && width*scale<=tileMax*1.35)
+                scale=Math.Min(scale,(double)tileMax/width);
+            if(wideStrip && height*scale>tileMax && height*scale<=tileMax*1.35)
+                scale=Math.Min(scale,(double)tileMax/height);
+            uint scaledW=(uint)Math.Max(1,Math.Round(width*scale));
+            uint scaledH=(uint)Math.Max(1,Math.Round(height*scale));
+            var xs=TileStarts(scaledW,tileMax,step);
+            var ys=TileStarts(scaledH,tileMax,step);
+            if(xs.Count==1 && ys.Count==1){
+                using(var bitmap=Decode(frame))
+                    return bitmap==null?"":CompositeText(bitmap,photographic);
+            }
+            var reader=(IBitmapFrameWithSoftwareBitmap)frame;
+            SoftwareBitmap fullScaled=null;
+            long fullBytes=(long)scaledW*scaledH*4L;
+            if(fullBytes>0 && fullBytes<=128L*1024*1024){
+                long td=Stopwatch.GetTimestamp();
+                var fullTx=new BitmapTransform{
+                    ScaledWidth=scaledW,
+                    ScaledHeight=scaledH,
+                    InterpolationMode=BitmapInterpolationMode.Fant
+                };
+                try{
+                    fullScaled=Wait(reader.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied,fullTx,ExifOrientationMode.IgnoreExifOrientation,ColorManagementMode.DoNotColorManage));
+                }catch{fullScaled=null;}
+                decodeTime+=Stopwatch.GetTimestamp()-td;
+            }
+            try{
+                var outLines=new List<string>();
+                var prevRow=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                byte[] tileBuf=null;
+                for(int r=0;r<ys.Count;r++){
+                    var curRow=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var prevCol=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    uint ty=ys[r],th=Math.Min(tileMax,scaledH-ty);
+                    for(int c=0;c<xs.Count;c++){
+                        uint tx=xs[c],tw=Math.Min(tileMax,scaledW-tx);
+                        SoftwareBitmap tile=fullScaled!=null?CropTile(fullScaled,(int)tx,(int)ty,(int)tw,(int)th,ref tileBuf):null;
+                        if(tile==null){
+                            var transform=new BitmapTransform{
+                                ScaledWidth=scaledW,
+                                ScaledHeight=scaledH,
+                                InterpolationMode=BitmapInterpolationMode.Fant,
+                                Bounds=new BitmapBounds{X=tx,Y=ty,Width=tw,Height=th}
+                            };
+                            long td=Stopwatch.GetTimestamp();
+                            tile=Wait(reader.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied,transform,ExifOrientationMode.IgnoreExifOrientation,ColorManagementMode.DoNotColorManage));
+                            decodeTime+=Stopwatch.GetTimestamp()-td;
+                        }
+                        string chunk;
+                        using(tile){chunk=tile==null?"":CompositeText(tile,photographic);}
+                        var curCol=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        if(!String.IsNullOrWhiteSpace(chunk)){
+                            foreach(var rawLine in chunk.Split('\n')){
+                                var trimmed=rawLine.Trim();
+                                if(trimmed.Length==0)continue;
+                                var norm=Compact(trimmed);
+                                curRow.Add(norm);
+                                curCol.Add(norm);
+                                if((r>0 && prevRow.Contains(norm)) || (c>0 && prevCol.Contains(norm)))continue;
+                                outLines.Add(trimmed);
+                            }
+                        }
+                        prevCol=curCol;
+                        if(outLines.Count>=12000)break;
+                    }
+                    prevRow=curRow;
+                    if(outLines.Count>=12000)break;
+                }
+                return String.Join("\n",outLines);
+            } finally {Close(fullScaled);}
+        } catch(Exception ex) when(!(ex is PairProtocolError)) {
+            // Safe fallback to single-frame Fant downscale if a codec rejects cropped decode.
+            using(var bitmap=Decode(frame))
+                return bitmap==null?"":CompositeText(bitmap,photographic);
+        }
+    }
+    private static SoftwareBitmap CropTile(SoftwareBitmap src,int x,int y,int w,int h,ref byte[] buf) {
+        try{
+            int need=w*h*4;
+            if(buf==null || buf.Length<need)buf=new byte[need];
+            using(var b=src.LockBuffer(BitmapBufferAccessMode.Read))
+            using(var v=b.CreateReference()){
+                var plane=b.GetPlaneDescription(0);
+                var access=v as ByteAccess;
+                if(access==null || plane.StartIndex<0 || plane.Stride<src.PixelWidth*4)return null;
+                IntPtr ptr;uint cap;
+                access.GetBuffer(out ptr,out cap);
+                if(ptr==IntPtr.Zero)return null;
+                int rowBytes=w*4;
+                for(int row=0;row<h;row++){
+                    long srcOff=(long)plane.StartIndex+(long)(y+row)*plane.Stride+(long)x*4L;
+                    if(srcOff<0 || srcOff+rowBytes>cap)return null;
+                    Marshal.Copy(IntPtr.Add(ptr,(int)srcOff),buf,row*rowBytes,rowBytes);
+                }
+            }
+            return SoftwareBitmap.CreateCopyFromBuffer(buf.AsBuffer(0,need),BitmapPixelFormat.Bgra8,w,h,BitmapAlphaMode.Premultiplied);
+        }catch{return null;}
+    }
+    private static List<uint> TileStarts(uint total,uint tileMax,uint step) {
+        var list=new List<uint>();
+        if(total<=tileMax){list.Add(0);return list;}
+        uint pos=0;
+        while(pos+tileMax<total){
+            list.Add(pos);
+            pos+=step;
+        }
+        uint last=total>tileMax?total-tileMax:0;
+        if(list.Count==0 || list[list.Count-1]!=last)list.Add(last);
+        return list;
+    }
+    [DllImport("kernel32.dll",EntryPoint="CreateFileW",CharSet=CharSet.Unicode,SetLastError=true)]
+    private static extern SafeFileHandle OpenPinned(string path,uint access,uint share,IntPtr security,uint mode,uint flags,IntPtr template);
+    [DllImport("kernel32.dll",EntryPoint="GetFinalPathNameByHandleW",CharSet=CharSet.Unicode,SetLastError=true)]
+    private static extern uint FinalPinned(SafeFileHandle h,StringBuilder name,uint count,uint flags);
+    private const string PinnedPrefix=@"\\?\Volume{";
+    private sealed class PinnedInput : IDisposable {
+        internal readonly FileStream File;
+        internal readonly IRandomAccessStream Stream;
+        internal PinnedInput(string path) {
+            Guid volume;
+            const int guidLength=36;
+            if(path.Length<PinnedPrefix.Length+guidLength+3 ||
+               !Guid.TryParseExact(path.Substring(PinnedPrefix.Length,guidLength),"D",out volume) ||
+               path.Substring(PinnedPrefix.Length+guidLength,2)!=@"}\")
+                throw new IOException("The pinned OCR input is not a canonical volume path.");
+            SafeFileHandle h=OpenPinned(path,0x80000000,7,IntPtr.Zero,3,0x08200000,IntPtr.Zero);
+            if(h.IsInvalid){h.Dispose();throw new IOException("The pinned OCR file could not be opened.");}
+            try {
+                var actual=new StringBuilder(Math.Max(1024,path.Length+64));
+                uint n=FinalPinned(h,actual,(uint)actual.Capacity,1);
+                if(n==0||n>=actual.Capacity||!string.Equals(actual.ToString(),path,StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("The pinned OCR file resolved outside its verified origin.");
+                File=new FileStream(h,FileAccess.Read);
+                try {Stream=File.AsRandomAccessStream();}
+                catch {File.Dispose();throw;}
+            } catch {h.Dispose();throw;}
+        }
+        public void Dispose(){Close(Stream);Close(File);}
+    }
+
+    private static bool prefetch;
+    private static int prefetched;
+    private sealed class Raster : IDisposable {
+        private PdfPage page;
+        private readonly InMemoryRandomAccessStream stream;
+        private Windows.Foundation.IAsyncAction pending;
+        internal Raster(PdfDocument pdf,int n,InMemoryRandomAccessStream buffer) {
+            try {
+                stream=buffer;
+                stream.Seek(0);
+                stream.Size=0;
+                page=pdf.GetPage((uint)(n-1));
+                var shape=page.Size;
+                var f=maxDim/Math.Max(shape.Width,shape.Height);
+                var opts=new PdfPageRenderOptions {
+                    BackgroundColor=Colors.White, DestinationWidth=(uint)Math.Max(1,Math.Floor(shape.Width*f)),
+                    DestinationHeight=(uint)Math.Max(1,Math.Floor(shape.Height*f))
+                };
+                // Older compatibility contexts can change the rendered pixels when using BMP.
+                if(Environment.OSVersion.Version.Major>=10)opts.BitmapEncoderId=BitmapEncoder.BmpEncoderId;
+                pending=page.RenderToStreamAsync(stream,opts);
+            } catch {Dispose();throw;}
+        }
+        internal BitmapDecoder Decoder() {
+            long t=Stopwatch.GetTimestamp();
+            try {Wait(pending);} finally {pending=null;}
+            rasterTime+=Stopwatch.GetTimestamp()-t;
+            stream.Seek(0);
+            return Wait(BitmapDecoder.CreateAsync(stream));
+        }
+        public void Dispose() {
+            if(pending!=null){try{pending.Cancel();}catch{}try{Wait(pending);}catch{}}
+            Close(page);
+        }
+    }
+    // Preview requests use a dedicated short-lived process. Never persist a page raster in the index.
+    private static string focus;
+    private static List<Box> lines;
+    private static string anchor;
+    private static int column,repeat,total;
+    private static string Compact(string s){return String.Concat(s.Where(ch=>!Char.IsWhiteSpace(ch)));}
+    private static bool Preview(SoftwareBitmap bitmap,int page) {
+        if(focus==null || bitmap==null)return false;
+        // Match the same merged line used by the index. Never count hits in a raw language pass.
+        Box hit=new Box();
+        if(focus.Length!=0){
+            if(lines==null||total<1||repeat<0||repeat>=total)return false;
+            var candidates=lines.Where(x=>Compact(x.Text)==anchor).ToList();
+            int offset=column;
+            if(candidates.Count!=total || repeat>=candidates.Count){
+                // A shortened excerpt has no context. Accept only a unique occurrence on this page.
+                if(anchor!=focus || total!=1 || lines==null)return false;
+                candidates=lines.Where(x=>Compact(x.Text).Contains(focus)).ToList();
+                if(candidates.Count!=1)return false;
+                string only=Compact(candidates[0].Text);
+                offset=only.IndexOf(focus,StringComparison.Ordinal);
+                if(offset!=only.LastIndexOf(focus,StringComparison.Ordinal))return false;
+            }
+            var row=candidates[repeat];
+            var words=new List<OcrWord>();var text=new StringBuilder();
+            foreach(var word in row.Words){
+                string part=Compact(word.Text);text.Append(part);
+                for(int i=0;i<part.Length;i++)words.Add(word);
+            }
+            if(text.ToString()!=Compact(row.Text)||offset<0||offset+focus.Length>words.Count||
+               text.ToString(offset,focus.Length)!=focus)return false;
+            hit.X=hit.Y=double.MaxValue;
+            for(int j=offset;j<offset+focus.Length;j++){
+                var b=words[j].BoundingRect;
+                hit.X=Math.Min(hit.X,b.X);hit.Y=Math.Min(hit.Y,b.Y);
+                hit.R=Math.Max(hit.R,b.X+b.Width);hit.B=Math.Max(hit.B,b.Y+b.Height);
+            }
+        }
+        lines=null;
+        using(var stream=new InMemoryRandomAccessStream()){
+            var encoder=Wait(BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId,stream));
+            encoder.SetSoftwareBitmap(bitmap);Wait(encoder.FlushAsync());stream.Seek(0);
+            using(var reader=new DataReader(stream)){
+                var data=new byte[checked((int)stream.Size)];
+                Wait(reader.LoadAsync((uint)data.Length));reader.ReadBytes(data);
+                controlOutput.WriteLine("@@FOCUS@@"+new JavaScriptSerializer().Serialize(new {Page=page,X=hit.X,Y=hit.Y,R=hit.R,B=hit.B}));
+                controlOutput.WriteLine(Convert.ToBase64String(data));
+            }
+        }
+        return true;
+    }
+    private static void Read(string path,string kind,int[] pages,Action<int,string> onPage) {
+        long t=Stopwatch.GetTimestamp();
+        using(var pinned=path.StartsWith(PinnedPrefix,StringComparison.OrdinalIgnoreCase)?new PinnedInput(path):null) {
+        var file=pinned==null?Wait(StorageFile.GetFileFromPathAsync(path)):null;
+        decodeTime+=Stopwatch.GetTimestamp()-t;
+        int bodyCount=0;
+        if(kind=="pdf"){
+            var pdf=pinned==null?Wait(PdfDocument.LoadFromFileAsync(file)):Wait(PdfDocument.LoadFromStreamAsync(pinned.Stream));
+            try {
+                if(pages==null||pages.Length==0){
+                    if(pdf.PageCount==0)return;
+                    pages=Enumerable.Range(1,Math.Min((int)pdf.PageCount,MaxFrames)).ToArray();
+                }
+                // A completed decode owns its bitmap; only the next render needs the stream.
+                using var buffer=new InMemoryRandomAccessStream();
+                Raster next=null;
+                int limit=Math.Min(MaxFrames,pages.Length);
+                try {
+                    for(int i=0;i<limit;i++){
+                        int n=pages[i];
+                        if(n<1||n>pdf.PageCount)continue;
+                        SoftwareBitmap bitmap;
+                        using(var current=next??new Raster(pdf,n,buffer)){
+                            next=null;
+                            bitmap=Decode(current.Decoder());
+                        }
+                        using(bitmap){
+                            Exception error=null;
+                            if(prefetch && i+1<limit && pages[i+1]>=1 && pages[i+1]<=pdf.PageCount){
+                                try{next=new Raster(pdf,pages[i+1],buffer);prefetched++;}
+                                catch(Exception e){error=e;}
+                            }
+                            var text=bitmap==null||focus==""?"":CompositeText(bitmap,true);
+                            if(Preview(bitmap,n))return;
+                            onPage(n,text); bodyCount+=text.Length; if(bodyCount>=MaxText)break;
+                            if(error!=null)throw error;
+                        }
+                    }
+                } finally {Close(next);}
+            } finally {Close(pdf);}
+            return;
+        }
+        IRandomAccessStream image=null;
+        try{
+            image=pinned==null?Wait(file.OpenAsync(FileAccessMode.Read)):pinned.Stream;var decoder=Wait(BitmapDecoder.CreateAsync(image));
+            string suffix=Path.GetExtension(path).ToLowerInvariant();bool photographic=suffix==".jpg"||suffix==".jpeg";
+            int totalFrames=(int)decoder.FrameCount;
+            List<int> indices=new List<int>();
+            if(kind=="tiff"){
+                int limit=Math.Min(totalFrames,MaxFrames);
+                for(int i=0;i<limit;i++)indices.Add(i);
+            } else if(suffix==".gif" && totalFrames>1 && focus==null){
+                // Sample up to 6 evenly spaced keyframes for animated GIFs without OOM.
+                int sample=Math.Min(totalFrames,6);
+                for(int k=0;k<sample;k++){
+                    int idx=sample==1?0:(int)Math.Round(k*(totalFrames-1.0)/(sample-1));
+                    if(indices.Count==0 || indices[indices.Count-1]!=idx)indices.Add(idx);
+                }
+            } else {
+                indices.Add(0);
+            }
+            if(suffix==".gif" && indices.Count>1 && focus==null){
+                var gifLines=new List<string>();
+                var seenGifLines=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach(int i in indices){
+                    IBitmapFrame frame=i==0?(IBitmapFrame)decoder:Wait(decoder.GetFrameAsync((uint)i));
+                    string text=RecognizeFrame(frame,false);
+                    if(!String.IsNullOrWhiteSpace(text)){
+                        foreach(var rawLine in text.Split('\n')){
+                            var trimmed=rawLine.Trim();
+                            if(trimmed.Length==0)continue;
+                            if(seenGifLines.Add(Compact(trimmed)))gifLines.Add(trimmed);
+                        }
+                    }
+                    if(gifLines.Count>=12000)break;
+                }
+                string merged=String.Join("\n",gifLines);
+                onPage(1,merged);
+                bodyCount+=merged.Length;
+            } else {
+                foreach(int i in indices){
+                    IBitmapFrame frame=i==0?(IBitmapFrame)decoder:Wait(decoder.GetFrameAsync((uint)i));
+                    string text;
+                    if(focus!=null && pages!=null && pages.Length>0 && !pages.Contains(i+1))continue;
+                    if(focus!=null){
+                        using(var bitmap=Decode(frame)){
+                            text=bitmap==null||focus==""?"":CompositeText(bitmap,photographic);
+                            if(Preview(bitmap,i+1))return;
+                        }
+                        onPage(i+1,text);
+                    } else {
+                        text=RecognizeFrame(frame,photographic);
+                        onPage(i+1,text);
+                    }
+                    bodyCount+=text.Length;if(bodyCount>=MaxText)break;
+                }
+            }
+        } finally {if(pinned==null)Close(image);}
+        }
+    }
+    private static string Issue(Exception e,bool raster) {
+        while(e!=null){
+            switch(unchecked((uint)e.HResult)){
+            case 0x8007000E:case 0x80070027:case 0x80070070:case 0x800705AD:case 0x80070718:return "@@RESOURCE@@";
+            case 0x88982F07:case 0x88982F0B:case 0x88982F46:case 0x88982F50:case 0x88982F51:case 0x88982F52:
+            case 0x88982F60:case 0x88982F61:case 0x88982F62:case 0x88982F63:case 0x88982F70:case 0x88982F72:
+            case 0x88982F80:case 0x88982F8F:case 0x88982F95:case 0x88982F96:
+                if(raster)return "@@INVALID@@";break;
+            }
+            e=e.InnerException;
+        }
+        return "@@ERR@@";
+    }
+    public static int Main() {
+        var sw=Stopwatch.StartNew();var utf8=new UTF8Encoding(false);
+        using(var output=new StreamWriter(Console.OpenStandardOutput(),utf8,1024){AutoFlush=true})
+        using(var input=new StreamReader(Console.OpenStandardInput(),utf8,false)){
+            try{Start();}catch(Exception ex){Console.Error.WriteLine(ex.GetType().Name);return 12;}
+            if(first==null){output.WriteLine("NO_OCR_ENGINE");return 1;}
+            cold=sw.Elapsed.TotalMilliseconds;
+            var json=new JavaScriptSerializer{MaxJsonLength=16*1024*1024};
+            controlInput=input;controlOutput=output;
+            output.WriteLine("@@READY@@");string line;
+            bool time=Environment.GetEnvironmentVariable("QF_OCR_LAB_TIMERS")=="1";
+            while((line=input.ReadLine())!=null){
+                if(line.Length==0)continue;
+                string kind=null;long t=Stopwatch.GetTimestamp();decodeTime=recognitionTime=mergeTime=rasterTime=pairedPages=0;pairLanguages=false;
+                try{
+                    var r=(IDictionary<string,object>)json.DeserializeObject(line);
+                    kind=(string)r["Kind"];int[] pages=null;object p;
+                    focus=r.TryGetValue("Focus",out p)?Compact((string)p):null;
+                    lines=null;
+                    anchor=r.TryGetValue("Anchor",out p)?(string)p:focus;
+                    column=r.TryGetValue("Column",out p)?Convert.ToInt32(p):0;
+                    repeat=r.TryGetValue("Repeat",out p)?Convert.ToInt32(p):0;
+                    total=r.TryGetValue("Total",out p)?Convert.ToInt32(p):1;
+                    prefetched=0;
+                    prefetch=kind=="pdf" && r.TryGetValue("Prefetch",out p) && p is bool && (bool)p;
+                    pairLanguages=(kind=="pdf"||kind=="tiff") && r.TryGetValue("PairLanguages",out p) && p is bool && (bool)p;
+                    if(r.TryGetValue("Pages",out p)&&p is IEnumerable&&!(p is string))
+                        pages=((IEnumerable)p).Cast<object>().Where(x=>x!=null).Select(x=>Convert.ToInt32(x)).ToArray();
+                    Read((string)r["Path"],kind,pages,(n,s)=>{if(focus==null)output.WriteLine(json.Serialize(new {Number=n,Text=s}));});
+                    output.WriteLine("@@END@@");
+                } catch(PairProtocolError) {
+                    return 13;
+                } catch(Exception ex){
+                    output.WriteLine(Issue(ex,kind!=null&&kind!="pdf"));
+                }
+                if(time)Console.Error.WriteLine(json.Serialize(new Dictionary<string,object>{
+                    {"stage","native"},{"total",Ms(Stopwatch.GetTimestamp()-t)},{"decode",Ms(decodeTime)},
+                    {"recognition",Ms(recognitionTime)},{"merge",Ms(mergeTime)},{"raster",Ms(rasterTime)},
+                    {"pairedPages",pairedPages},{"cold",cold},{"engines",second==null?1:2},{"prefetched",prefetched}}));
+            }
+        }
+        return 0;
+    }
+}

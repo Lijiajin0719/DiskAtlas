@@ -1,4 +1,4 @@
-﻿using System.Drawing.Drawing2D;
+using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using DiskAtlas.Core;
 using DiskAtlas.Core.Search;
@@ -889,7 +889,7 @@ public sealed class FloatingBall : Form
 
 /// <summary>Floating command panel. Every metric derives from DeviceDpi/96; never set Form.Opacity:
 /// WinForms then adds WS_EX_LAYERED permanently and unpainted areas turn transparent.</summary>
-public sealed class FloatingCommandPanel : Form, IWheelScrollHost
+public sealed partial class FloatingCommandPanel : Form, IWheelScrollHost
 {
     // 96 DPI base sizes; multiplied by S = DeviceDpi / 96.
     private const int BaseWidth = 460;
@@ -967,7 +967,8 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
 
         PopupChrome.Attach(this, () => PopupChrome.Desk(Theme.Current));
 
-        _searchBox = new FluentSearchBox(shell);
+        _searchBox = new FluentSearchBox(shell) { TabIndex = 0 };
+        InitSearchMode();
         _searchBox.SearchTextChanged += (_, _) =>
         {
             CancelSearch();
@@ -988,6 +989,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         {
             if (!Visible && !Disposing && !IsDisposed && !RecreatingHandle)
             {
+                _modeMenu?.Close();
                 CancelSearch();
                 ClearResults();
                 SetStatus(L10n.T("就绪", "Ready"));
@@ -998,7 +1000,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         _outsideProbe.Tick += (_, _) =>
         {
             _outsideProbe.Stop();
-            if (Visible && Form.ActiveForm is null)
+            if (Visible && Form.ActiveForm is null && _modeMenu?.Visible != true)
             {
                 Hide();
             }
@@ -1026,7 +1028,8 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         _openMainBtn.Click += (_, _) =>
         {
             Hide();
-            _shell.ShowSearch(L10n.T("快捷检索", "Quick search"), _searchBox.TextValue);
+            if (_contentMode) _shell.ShowFullTextSearch(_searchBox.TextValue);
+            else _shell.ShowSearch(L10n.T("快捷检索", "Quick search"), _searchBox.TextValue);
         };
         _bottomBar.Controls.Add(_openMainBtn);
 
@@ -1040,7 +1043,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
 
         KeyDown += (_, e) =>
         {
-            if (e.KeyCode == Keys.Escape)
+            if (e.KeyCode == Keys.Escape && _modeMenu?.Visible != true)
             {
                 Hide();
                 e.Handled = true;
@@ -1154,6 +1157,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         Font = theme.FontBody;
 
         _searchBox.ApplyTheme();
+        RefreshModeChrome();
         _list.ApplyTheme();
         _detail.ApplyTheme();
         _bottomBar.ApplyTheme();
@@ -1179,7 +1183,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
-        if (!Visible || RecreatingHandle)
+        if (!Visible || RecreatingHandle || _modeMenu?.Visible == true)
         {
             return;
         }
@@ -1432,6 +1436,11 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
 
     internal void NotifyIndexChanged()
     {
+        if (_contentMode)
+        {
+            RefreshContentIfWaiting();
+            return;
+        }
         if (!Visible || Disposing || IsDisposed || _requestedIndex is not { } previous) return;
         if (!_latestFiles && !_waitingForIndex && (previous.Ready || !_shell.Service.IndexLoaded)) return;
         if (previous == CaptureIndex()) return;
@@ -1449,6 +1458,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         _requestedIndex = null;
         _refreshPending = false;
         _waitingForIndex = false;
+        _waitingForContent = false;
         var previous = _searchCts;
         _searchCts = null;
         lock (_workerGate)
@@ -1522,6 +1532,11 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         CancelSearch();
         if (!Visible || IsDisposed || Disposing) return;
         _shell.Service.Touch();
+        if (_contentMode)
+        {
+            RunContentSearch(queryText);
+            return;
+        }
         var index = CaptureIndex();
         _requestedIndex = index;
         bool latest = _latestFiles = string.IsNullOrWhiteSpace(queryText);
@@ -1623,7 +1638,12 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
 
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyCode == Keys.Down)
+        if (e.Alt && e.KeyCode == Keys.Down)
+        {
+            ShowModeMenu();
+            e.SuppressKeyPress = true;
+        }
+        else if (e.KeyCode == Keys.Down)
         {
             _list.Focus();
             _list.MoveSelection(1);
@@ -1882,6 +1902,7 @@ public sealed class FloatingCommandPanel : Form, IWheelScrollHost
         {
             CancelSearch();
             _debounceTimer.Dispose();
+            DisposeSearchMode();
             UnsubscribeMainActivated();
         }
 
@@ -2101,7 +2122,7 @@ public sealed class FloatingBottomBar : Panel
 /// heights vary with the 1-2 line name; the wheel moves a target offset with a 15 ms OutCubic tween.</summary>
 public sealed class FloatingResultList : Control, IWheelScrollTarget
 {
-    private const int BaseRowPad = 10;       // Row top/bottom padding
+    private int RowPad => Px(_snippets is null ? 10 : 7);
     private const int BaseIconSize = 20;
     private const int BaseIconX = 12;
     private const int BaseNameX = 44;
@@ -2121,6 +2142,7 @@ public sealed class FloatingResultList : Control, IWheelScrollTarget
     }
 
     private readonly List<SearchHit> _hits = new();
+    private IReadOnlyList<FloatingTextSnippet>? _snippets;
     private RowLayout[] _rows = Array.Empty<RowLayout>();
     private int _contentHeight;
     private bool _layoutValid;
@@ -2212,8 +2234,11 @@ public sealed class FloatingResultList : Control, IWheelScrollTarget
         Invalidate();
     }
 
-    public void SetHits(List<SearchHit> hits)
+    public void SetHits(List<SearchHit> hits) => SetHits(hits, null);
+
+    internal void SetHits(List<SearchHit> hits, IReadOnlyList<FloatingTextSnippet>? snippets)
     {
+        _snippets = snippets;
         _placeholder = null;
         _hits.Clear();
         _hits.AddRange(hits);
@@ -2274,7 +2299,7 @@ public sealed class FloatingResultList : Control, IWheelScrollTarget
             int nameLines = row.LineCount;
             row.Top = top;
             // Row height = 10 + name lines * line height + 2 + meta line + 10.
-            row.Height = Px(BaseRowPad) + nameLines * _nameLineHeight + Px(2) + _metaLineHeight + Px(BaseRowPad);
+            row.Height = RowPad + nameLines * _nameLineHeight + Px(2) + _metaLineHeight + RowPad;
             top += row.Height;
         }
 
@@ -2611,7 +2636,7 @@ public sealed class FloatingResultList : Control, IWheelScrollTarget
         int nameX = rect.X + Px(BaseNameX);
         int nameWidth = Math.Max(10, rect.Right - Px(BaseNameRightPad) - nameX);
         int lineHeight = _nameLineHeight;
-        int textTop = rect.Y + Px(BaseRowPad);
+        int textTop = rect.Y + RowPad;
         var nameColor = selected ? theme.Primary : theme.TextPrimary;
 
         DrawNameLine(g, row.Line1, nameColor, nameX, textTop, nameWidth, lineHeight, false);
@@ -2621,14 +2646,21 @@ public sealed class FloatingResultList : Control, IWheelScrollTarget
                 row.Truncated);
         }
 
-        string meta = hit.Node.IsDirectory
-            ? Ui.FormatFileTime(hit.Node.Modified)
-            : $"{Ui.FormatFileTime(hit.Node.Modified)} · {Ui.FormatSize(hit.Node.Size)}";
         int metaTop = textTop + row.LineCount * lineHeight + Px(2);
-        TextRenderer.DrawText(g, meta, theme.FontCaption,
-            new Rectangle(nameX, metaTop, nameWidth, _metaLineHeight), theme.TextMuted,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        var metaBounds = new Rectangle(nameX, metaTop, nameWidth, _metaLineHeight);
+        if (_snippets is { } snippets && !string.IsNullOrWhiteSpace(snippets[index].Text))
+        {
+            snippets[index].Paint(g, theme, metaBounds);
+        }
+        else
+        {
+            string meta = hit.Node.IsDirectory
+                ? Ui.FormatFileTime(hit.Node.Modified)
+                : $"{Ui.FormatFileTime(hit.Node.Modified)} · {Ui.FormatSize(hit.Node.Size)}";
+            TextRenderer.DrawText(g, meta, theme.FontCaption, metaBounds, theme.TextMuted,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
     }
 
     private static void DrawNameLine(Graphics g, string text, Color color, int x, int y,

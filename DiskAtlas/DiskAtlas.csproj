@@ -8,7 +8,8 @@
     <Nullable>enable</Nullable>
     <AssemblyName>DiskAtlas</AssemblyName>
     <RootNamespace>DiskAtlas</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.3.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>DiskAtlas</Product>
     <Company>DiskAtlas</Company>
@@ -40,6 +41,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Resources\win_ocr.ps1">
+      <LogicalName>DiskAtlas.Resources.win_ocr.ps1</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Resources\rules.default.json">
       <LogicalName>DiskAtlas.Resources.rules.default.json</LogicalName>
     </EmbeddedResource>
@@ -53,8 +60,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="DiskAtlas.Tests" />
-    <InternalsVisibleTo Include="DiskAtlas.UtilitiesSmoke" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DiskAtlas.Tests" />
+  </ItemGroup>
+
+  <Import Project="Resources\NativeOcr.targets" />
 
 </Project>

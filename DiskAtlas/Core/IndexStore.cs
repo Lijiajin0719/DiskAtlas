@@ -14,12 +14,12 @@ namespace DiskAtlas.Core;
 public static partial class IndexStore
 {
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("DAINDEX1");
-    // v5 adds one attribute byte per node (47-byte records); v2-v4 still load, with Flags2 left at 0 (= not collected).
+    // Extended records add one attribute byte per node (47 bytes); older snapshots still load with Flags2 left at 0 (= not collected).
     // v3 directory tables may miss whole ancestor levels, so v3 loads force a path re-resolve.
     private const int FormatVersion = 5;
 
-    /// <summary>Node record size in v5; v3/v4 use 46 bytes and v2 uses 42.</summary>
-    private const int NodeRecordV5 = 47;
+    /// <summary>Current node record size (47 bytes); earlier formats used 46 or 42 bytes.</summary>
+    private const int NodeRecordWithAttrs = 47;
     private const int NodeRecordV3 = 46;
 
     /// <summary>Current index file format version.</summary>
@@ -44,12 +44,14 @@ public static partial class IndexStore
     private static void SaveCore(IndexEngine index, string path, CancellationToken ct)
     {
         string temp = path + ".tmp";
+        var existing = new FileInfo(path);
+        DiskAtlas.Infra.IndexDiskSpace.Require(path, existing.Exists ? existing.Length : 0);
         try
         {
             var letters = index.Letters;
-            Span<byte> buffer = stackalloc byte[NodeRecordV5];
+            Span<byte> buffer = stackalloc byte[NodeRecordWithAttrs];
             using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 1);
-            var writer = new CrcWriter(stream);
+            var writer = new CrcWriter(stream, bytes => DiskAtlas.Infra.IndexDiskSpace.Require(path, bytes));
             writer.Write(Magic);
             writer.WriteInt32(FormatVersion);
             writer.WriteInt32(letters.Count);
@@ -81,7 +83,16 @@ public static partial class IndexStore
             throw;
         }
 
-        File.Move(temp, path, overwrite: true);
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
     }
 
     /// <summary>Writes one volume; the caller must already hold <see cref="VolumeIndex.MutationGate"/>.</summary>
@@ -174,7 +185,7 @@ public static partial class IndexStore
             }
             outcome.Version = version;
             outcome.NeedsUpgrade = version < FormatVersion;
-            // Pre-v5 files carry no Flags2 bits; search must say "not collected", never "absent".
+            // Legacy snapshots carry no Flags2 bits; search must treat them as "not collected", never "absent".
             index.LoadedIndexFormatVersion = version;
 
             int volumeCount = reader.ReadInt32();
@@ -202,7 +213,7 @@ public static partial class IndexStore
                 volume.LastSyncUtc = new DateTime(reader.ReadInt64(), DateTimeKind.Utc);
                 if (version >= 5)
                 {
-                    // v5 volume header carries one extra byte (attribute schema); older files leave it 0.
+                    // Current volume headers carry one extra byte (attribute schema); older snapshots leave it 0.
                     reader.ReadExactly(schema, 0, 1);
                     volume.AttributeSchema = schema[0];
                 }
@@ -220,8 +231,8 @@ public static partial class IndexStore
                     int nodeCount = reader.ReadInt32();
                     if ((uint)nodeCount > stream.Length/42) throw new InvalidDataException();
                     volume.Nodes = new List<FileNode>(nodeCount);
-                    // v5 records are 47 bytes (extra Flags2); v3/v4 are 46.
-                    int recordSize = version >= 5 ? NodeRecordV5 : NodeRecordV3;
+                    // Current records are 47 bytes (with Flags2); legacy records are 46 bytes.
+                    int recordSize = version >= 5 ? NodeRecordWithAttrs : NodeRecordV3;
 
                     CollectionsMarshal.SetCount(volume.Nodes, nodeCount);
                     reader.ReadNodes(CollectionsMarshal.AsSpan(volume.Nodes), recordSize);
@@ -477,18 +488,32 @@ public static partial class IndexStore
         private uint _crc = 0xFFFFFFFFu;
         private readonly byte[] _buffer = new byte[1 << 20];
         private int _used;
+        private long _nextSpaceProbe;
+        private readonly Action<long> _checkSpace;
+
+        private void WriteChecked(ReadOnlySpan<byte> data)
+        {
+            if (_stream.Position >= _nextSpaceProbe || data.Length > 4 * 1024 * 1024)
+            {
+                _checkSpace(Math.Max(data.Length, 4 * 1024 * 1024));
+                _nextSpaceProbe = _stream.Position + 4 * 1024 * 1024;
+            }
+            _stream.Write(data);
+        }
+
         private void Drain()
         {
             var data = _buffer.AsSpan(0,_used);
             _crc = UpdateCrc(_crc,data);
-            _stream.Write(data);
+            WriteChecked(data);
             _used=0;
         }
 
 
-        public CrcWriter(Stream stream)
+        public CrcWriter(Stream stream, Action<long> checkSpace)
         {
             _stream = stream;
+            _checkSpace = checkSpace;
         }
 
         public uint Crc => ~UpdateCrc(_crc,_buffer.AsSpan(0,_used));
@@ -499,7 +524,7 @@ public static partial class IndexStore
             if (data.Length>_buffer.Length)
             {
                 _crc=UpdateCrc(_crc,data);
-                _stream.Write(data);
+                WriteChecked(data);
                 return;
             }
             data.CopyTo(_buffer.AsSpan(_used));
@@ -561,7 +586,7 @@ public static partial class IndexStore
         public void Flush() { Drain(); _stream.Flush(); }
     }
 
-    // Preserve the v2-v5 IEEE CRC while processing eight bytes per iteration.
+    // Preserve the standard IEEE CRC while processing eight bytes per iteration.
     private static readonly uint[] Slices = MakeSlices();
     private static uint[] MakeSlices()
     {
@@ -686,7 +711,7 @@ public static partial class IndexStore
                     node.DirId = BinaryPrimitives.ReadInt32LittleEndian(record[40..]);
                     node.VolumeIndex = record[44];
                     node.Flags = (NodeFlags)record[45];
-                    node.Flags2 = size == NodeRecordV5 ? (NodeFlags2)record[46] : NodeFlags2.None;
+                    node.Flags2 = size == NodeRecordWithAttrs ? (NodeFlags2)record[46] : NodeFlags2.None;
                     batch = batch[size..];
                 }
                 nodes = nodes[count..];

@@ -92,14 +92,14 @@ public sealed class Theme
     public const int RowHeightDefault = 34;
     public const int HeaderHeight = 34;
 
-    public Font FontMicro { get; set; } = new("Microsoft YaHei UI", 8f);
-    public Font FontCaption { get; set; } = new("Microsoft YaHei UI", 8.5f);
-    public Font FontBody { get; set; } = new("Microsoft YaHei UI", 9.5f);
-    public Font FontBodyMedium { get; set; } = new("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
-    public Font FontSubtitle { get; set; } = new("Microsoft YaHei UI", 11f, FontStyle.Bold);
-    public Font FontTitle { get; set; } = new("Microsoft YaHei UI", 13.5f, FontStyle.Bold);
-    public Font FontDisplay { get; set; } = new("Microsoft YaHei UI", 16.5f, FontStyle.Bold);
-    public Font FontCode { get; set; } = new("Consolas", 9f);
+    public Font FontMicro { get; set; } = CreateFont("Microsoft YaHei UI", 8f);
+    public Font FontCaption { get; set; } = CreateFont("Microsoft YaHei UI", 8.5f);
+    public Font FontBody { get; set; } = CreateFont("Microsoft YaHei UI", 9.5f);
+    public Font FontBodyMedium { get; set; } = CreateFont("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
+    public Font FontSubtitle { get; set; } = CreateFont("Microsoft YaHei UI", 11f, FontStyle.Bold);
+    public Font FontTitle { get; set; } = CreateFont("Microsoft YaHei UI", 13.5f, FontStyle.Bold);
+    public Font FontDisplay { get; set; } = CreateFont("Microsoft YaHei UI", 16.5f, FontStyle.Bold);
+    public Font FontCode { get; set; } = CreateFont("Consolas", 9f);
 
     public Font Font { get => FontBody; set => FontBody = value; }
 
@@ -148,7 +148,96 @@ public sealed class Theme
 
     /// <summary>Creates a font at the current scale, for sizes outside the token ramp.</summary>
     public static Font MakeFont(string family, float points, FontStyle style = FontStyle.Regular)
-        => new(family, points * FontScale, style);
+        => CreateFont(family, points * FontScale, style);
+
+    private static bool _fontRetryExhausted;
+
+    /// <summary>
+    /// GDI+ font creation can fail transiently when the session is short of desktop heap or commit,
+    /// so retry briefly, then fall back through other installed families and the stock GDI font.
+    /// </summary>
+    public static Font CreateFont(string family, float points, FontStyle style = FontStyle.Regular)
+    {
+        Exception? failure = null;
+        int attempts = _fontRetryExhausted ? 1 : 4;
+        for (int attempt = 0; attempt < attempts; attempt++)
+        {
+            if (TryCreateFont(family, points, style, out failure) is { } preferred)
+            {
+                return preferred;
+            }
+
+            if (attempt + 1 < attempts)
+            {
+                Thread.Sleep(100 * (attempt + 1));
+            }
+        }
+
+        foreach (string fallback in family.Equals("Consolas", StringComparison.OrdinalIgnoreCase)
+                     ? new[] { "Courier New", "Microsoft YaHei UI", "Segoe UI" }
+                     : new[] { "Microsoft YaHei", "Segoe UI", "Arial" })
+        {
+            if (TryCreateFont(fallback, points, style, out _) is { } available)
+            {
+                return available;
+            }
+        }
+
+        try
+        {
+            Font system = SystemFonts.MessageBoxFont;
+            if (system is not null)
+            {
+                var familyFromSystem = system.FontFamily;
+                FontStyle resolved = familyFromSystem.IsStyleAvailable(style) ? style : FontStyle.Regular;
+                return new Font(familyFromSystem, points, resolved);
+            }
+        }
+        catch (Exception ex) when (ex is ExternalException or ArgumentException)
+        {
+        }
+
+        try
+        {
+            IntPtr stock = GetStockObject(17); // DEFAULT_GUI_FONT
+            if (stock != IntPtr.Zero)
+            {
+                using var nativeFont = Font.FromHfont(stock);
+                return new Font(nativeFont.FontFamily, points, style);
+            }
+        }
+        catch (Exception ex) when (ex is ExternalException or ArgumentException)
+        {
+        }
+
+        try
+        {
+            using var generic = FontFamily.GenericSansSerif;
+            return new Font(generic, points, style);
+        }
+        catch (Exception ex) when (ex is ExternalException or ArgumentException)
+        {
+            _fontRetryExhausted = true;
+            throw failure ?? ex;
+        }
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr GetStockObject(int index);
+
+    private static Font? TryCreateFont(string family, float points, FontStyle style, out Exception? failure)
+    {
+        try
+        {
+            failure = null;
+            return new Font(family, points, style);
+        }
+        catch (Exception ex) when (ex is ExternalException or ArgumentException)
+        {
+            failure = ex;
+            return null;
+        }
+    }
 
     private readonly Dictionary<float,Font[]> _fontSets = new();
 
@@ -181,7 +270,7 @@ public sealed class Theme
     }
 
     private static Font Rescale(Font font, float ratio)
-        => new(font.FontFamily, font.SizeInPoints * ratio, font.Style);
+        => CreateFont(font.Name, font.SizeInPoints * ratio, font.Style);
 
     public bool IsDark => Name.Equals("Dark", StringComparison.OrdinalIgnoreCase);
 

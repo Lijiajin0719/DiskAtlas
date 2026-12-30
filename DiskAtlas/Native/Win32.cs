@@ -370,7 +370,7 @@ internal static class Win32
     public static extern uint GetDpiForWindow(IntPtr hwnd);
 
     /// <summary>Relaunches the process elevated; false when the user cancels UAC.</summary>
-    public static bool TryElevateSelf(string arguments)
+    public static bool TryElevateSelf(IReadOnlyList<string> arguments)
     {
         try
         {
@@ -381,12 +381,15 @@ internal static class Win32
             }
             var psi = new System.Diagnostics.ProcessStartInfo(exe)
             {
-                Arguments = arguments,
                 UseShellExecute = true,
                 Verb = "runas",
                 WorkingDirectory = AppContext.BaseDirectory,
             };
-            var proc = System.Diagnostics.Process.Start(psi);
+            foreach (string argument in arguments)
+            {
+                psi.ArgumentList.Add(argument);
+            }
+            using var proc = System.Diagnostics.Process.Start(psi);
             return proc is not null;
         }
         catch (Win32Exception ex) when ((uint)ex.NativeErrorCode == 1223u)

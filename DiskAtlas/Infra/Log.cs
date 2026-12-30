@@ -236,13 +236,17 @@ public sealed class SingleInstance : IDisposable
         {
             instance._owned = true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            instance._owned = true;
+            Log.Current.Warn("Could not acquire the single-instance guard: " + ex.Message);
         }
 
-        _instance = instance;
-        return instance._owned ? instance : null;
+        if (!instance._owned)
+        {
+            instance.Dispose();
+            return null;
+        }
+        return _instance = instance;
     }
 
     public static void Release()
@@ -258,26 +262,14 @@ public sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        if (!_owned)
-        {
-            return;
-        }
-
+        bool owned = _owned;
         _owned = false;
         var mutex = _mutex;
         _mutex = null;
-        if (mutex is null)
-        {
-            return;
-        }
-
-        try
-        {
-            mutex.ReleaseMutex();
-        }
-        catch
-        {
-        }
+        if (mutex is null) return;
+        if (owned)
+            try { mutex.ReleaseMutex(); }
+            catch (ApplicationException) { }
         mutex.Dispose();
     }
 }

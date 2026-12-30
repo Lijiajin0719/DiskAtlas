@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using DiskAtlas.Core.Content;
+
 namespace DiskAtlas.Infra;
 
 /// <summary>Resolves the data directory: %LOCALAPPDATA%\DiskAtlas by default, exe\data in portable mode.</summary>
@@ -33,6 +35,12 @@ public static class Paths
     public static string? FallbackReason => _fallback?.Invoke();
 
     public static string IndexFile => Path.Combine(_dataDir, "index.daidx");
+
+    /// <summary>Full-text content index (merged with the file index by volume+FRN).</summary>
+    public static string ContentIndexFile => Path.Combine(_dataDir, "content.daidx");
+
+    /// <summary>Bookmarks and view history for full-text search.</summary>
+    public static string ContentLibraryFile => Path.Combine(_dataDir, "content-library.json");
 
     public static string MetaFile => Path.Combine(_dataDir, "volumes.json");
 
@@ -323,6 +331,40 @@ public sealed class AppConfig
 
     public bool ChineseSearchAssist { get; set; } = true;
 
+    /// <summary>Enable the full-text content index used by the Full-text Search page.</summary>
+    public bool ContentIndexEnabled { get; set; } = true;
+
+    /// <summary>Automatically keep the content index in sync with the file index.</summary>
+    public bool ContentIndexAutoSync { get; set; } = true;
+
+    /// <summary>Run OCR on image files and scanned PDFs locally.</summary>
+    public bool ContentOcrEnabled { get; set; } = true;
+
+    private bool _legacyContentAll;
+    private ContentIndexTypeMode? _contentMode;
+    private string[] _contentCustomTypes = Array.Empty<string>();
+
+    public bool ContentIndexAllExtensions
+    {
+        get => ContentIndexTypeMode == ContentIndexTypeMode.All;
+        set => _legacyContentAll = value;
+    }
+
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
+    public ContentIndexTypeMode ContentIndexTypeMode
+    {
+        get => _contentMode ?? (_legacyContentAll ? ContentIndexTypeMode.All : ContentIndexTypeMode.Default);
+        set => _contentMode = Enum.IsDefined(value) ? value : ContentIndexTypeMode.Default;
+    }
+
+    public string[] ContentIndexCustomExtensions
+    {
+        get => (string[])_contentCustomTypes.Clone();
+        set => _contentCustomTypes = ContentIndexService.NormalizeExtensions(value);
+    }
+
+    public bool ContentIndexScopePending { get; set; }
+
     public bool RowColoring { get; set; }
 
     public int MaxMftRecords { get; set; } = 4_000_000;
@@ -368,6 +410,10 @@ public sealed class AppConfig
     public DateTime RecentCustomTo { get; set; } = DateTime.Now;
 
     public int PreviewPanelWidth { get; set; } = 320;
+    public int FullTextPreviewWidth { get; set; } = 420;
+    /// <summary>Height of the in-document find area in logical pixels; 0 uses the default layout.</summary>
+    public int FullTextFindHeight { get; set; }
+    public bool FullTextColumnFiltersVisible { get; set; } = true;
 
     /// <summary>Expanded rail width in 96-dpi logical pixels, independent of collapse state.</summary>
     public int NavigationWidth { get; set; } = 178;
@@ -433,12 +479,21 @@ public sealed class AppConfig
             ShowHiddenFiles = ShowHiddenFiles,
             ShowSystemFiles = ShowSystemFiles,
             ChineseSearchAssist = ChineseSearchAssist,
+            ContentIndexEnabled = ContentIndexEnabled,
+            ContentIndexAutoSync = ContentIndexAutoSync,
+            ContentOcrEnabled = ContentOcrEnabled,
+            ContentIndexTypeMode = ContentIndexTypeMode,
+            ContentIndexCustomExtensions = ContentIndexCustomExtensions,
+            ContentIndexScopePending = ContentIndexScopePending,
             MaxMftRecords = MaxMftRecords,
             EnableUsnSync = EnableUsnSync,
             SyncIntervalMs = SyncIntervalMs,
             RecentRefreshMs = RecentRefreshMs,
             RecentAutoRefresh = RecentAutoRefresh,
             PreviewPanelWidth = PreviewPanelWidth,
+            FullTextPreviewWidth = FullTextPreviewWidth,
+            FullTextFindHeight = FullTextFindHeight,
+            FullTextColumnFiltersVisible = FullTextColumnFiltersVisible,
             NavigationWidth = NavigationWidth, NavigationCollapsed = NavigationCollapsed,
             DuplicateMinSize = DuplicateMinSize,
             RecentRange = RecentRange,
@@ -647,12 +702,21 @@ public sealed class AppConfig
         ShowHiddenFiles = other.ShowHiddenFiles;
         ShowSystemFiles = other.ShowSystemFiles;
         ChineseSearchAssist = other.ChineseSearchAssist;
+        ContentIndexEnabled = other.ContentIndexEnabled;
+        ContentIndexAutoSync = other.ContentIndexAutoSync;
+        ContentOcrEnabled = other.ContentOcrEnabled;
+        ContentIndexTypeMode = other.ContentIndexTypeMode;
+        ContentIndexCustomExtensions = other.ContentIndexCustomExtensions;
+        ContentIndexScopePending = other.ContentIndexScopePending;
         MaxMftRecords = other.MaxMftRecords;
         EnableUsnSync = other.EnableUsnSync;
         SyncIntervalMs = other.SyncIntervalMs;
         RecentRefreshMs = other.RecentRefreshMs;
         RecentAutoRefresh = other.RecentAutoRefresh;
         PreviewPanelWidth = other.PreviewPanelWidth;
+        FullTextPreviewWidth = other.FullTextPreviewWidth;
+        FullTextFindHeight = other.FullTextFindHeight;
+        FullTextColumnFiltersVisible = other.FullTextColumnFiltersVisible;
         NavigationWidth = other.NavigationWidth; NavigationCollapsed = other.NavigationCollapsed;
         DuplicateMinSize = other.DuplicateMinSize;
         RecentRange = other.RecentRange;

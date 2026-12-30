@@ -26,6 +26,7 @@ internal sealed partial class SearchBenchDialog
     private FluentButton _compare = null!, _browseA = null!, _browseB = null!, _pin = null!, _clear = null!;
     private FluentButton _copyA = null!, _copyB = null!, _collect = null!, _fromMain = null!;
     private FluentButton[] _modes = [], _filters = [];
+    private readonly int _comparisonUiThread = Environment.CurrentManagedThreadId;
     private CancellationTokenSource? _scan;
     private FolderComparisonResult? _result;
     private IReadOnlyList<FolderComparisonRow> _rows = [], _view = [];
@@ -189,38 +190,37 @@ internal sealed partial class SearchBenchDialog
         _scan = pending;
         _result = null;
         SelectMode(Mode.Folders);
+        FolderComparisonResult? result = null;
+        Exception? failure = null;
         try
         {
-            var result = await FolderComparison.CompareAsync(_a.Text, _b.Text, pending.Token);
+            result = await FolderComparison.CompareAsync(_a.Text, _b.Text, pending.Token);
             pending.Token.ThrowIfCancellationRequested();
-            _result = result;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
             or NotSupportedException or System.Security.SecurityException)
         {
-            if (!IsDisposed && !Disposing)
-            {
-                _scan = null;
-                SelectMode(Mode.Folders);
-                SetStatus(ex.Message, true);
-                _grid.EmptyTitle = L10n.T("未能完成对照", "Could not compare folders");
-                _grid.EmptySubtitle = L10n.T("检查两个目录后再试。", "Check both folders and try again.");
-                _grid.Invalidate();
-            }
-            return;
+            failure = ex;
         }
         finally
         {
-            if (_scan == pending)
+            await Ui.OnOwnerThreadAsync(this, _comparisonUiThread, () =>
             {
+                if (_scan != pending) return;
                 _scan = null;
-                if (!IsDisposed && !Disposing)
+                if (!pending.IsCancellationRequested) _result = result;
+                SelectMode(Mode.Folders);
+                if (failure != null)
                 {
-                    SelectMode(Mode.Folders);
-                    if (pending.IsCancellationRequested) SetStatus(L10n.T("已取消对照，未改动文件。", "Comparison canceled. No files changed."));
+                    SetStatus(failure.Message, true);
+                    _grid.EmptyTitle = L10n.T("未能完成对照", "Could not compare folders");
+                    _grid.EmptySubtitle = L10n.T("检查两个目录后再试。", "Check both folders and try again.");
+                    _grid.Invalidate();
                 }
-            }
+                else if (pending.IsCancellationRequested)
+                    SetStatus(L10n.T("已取消对照，未改动文件。", "Comparison canceled. No files changed."));
+            });
         }
     }
 
@@ -232,7 +232,12 @@ internal sealed partial class SearchBenchDialog
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _scan?.Cancel();
+        if (disposing)
+        {
+            var pending = _scan;
+            _scan = null;
+            pending?.Cancel();
+        }
         base.Dispose(disposing);
     }
 

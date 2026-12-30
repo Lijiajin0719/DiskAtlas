@@ -419,14 +419,15 @@ public sealed class NtfsReader
     public long ReadRecords(
         MftRecordVisitor visitor,
         IProgress<double>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IProgress<ScanWork>? work = null)
     {
         int recordSize = _geo.MftRecordSize;
         long total = _geo.MftRecordCount;
         long records = 0;
         if (total > MaxRecords) throw new IOException(L10n.T("MFT 超过直读容量，需要 USN 枚举。", "The MFT is too large for a direct read. Use USN enumeration."));
         if (_geo.ClusterSize < recordSize)
-            return ReadSpanningRecords(visitor, progress, ct);
+            return ReadSpanningRecords(visitor, progress, ct, work);
         int batch = Math.Clamp((2*1024*1024)/recordSize,1,8192);
         var buffers = new[] { new byte[batch*recordSize], new byte[batch*recordSize] };
         int slot=0;
@@ -468,7 +469,7 @@ public sealed class NtfsReader
                     records+=take;
                     offset+=take;
                     double pct=records*100d/total;
-                    if(pct-lastReport>=0.5) { progress?.Report(pct); lastReport=pct; }
+                    if(pct-lastReport>=0.5) { progress?.Report(pct); work?.Report(new ScanWork(records, total)); lastReport=pct; }
                 }
             }
         }
@@ -476,13 +477,14 @@ public sealed class NtfsReader
         ct.ThrowIfCancellationRequested();
         if(records<total) throw new IOException(L10n.T("MFT 片段不完整", "Incomplete MFT fragment."));
         progress?.Report(100);
+        work?.Report(new ScanWork(total, total));
         return records;
     }
 
     // Small-cluster NTFS volumes can place the two halves of one FILE record
     // in different physical runs. Never round a partial record up to a cluster
     // or read beyond the current extent. The common aligned path stays pipelined.
-    private long ReadSpanningRecords(MftRecordVisitor visitor, IProgress<double>? progress, CancellationToken ct)
+    private long ReadSpanningRecords(MftRecordVisitor visitor, IProgress<double>? progress, CancellationToken ct, IProgress<ScanWork>? work = null)
     {
         ct.ThrowIfCancellationRequested();
         int size = _geo.MftRecordSize;
@@ -530,12 +532,13 @@ public sealed class NtfsReader
                 offset += take;
                 remaining -= take;
                 double pct = scanned * 100d / _geo.MftRecordCount;
-                if (pct < 100 && pct - lastReport >= 0.5) { progress?.Report(pct); lastReport = pct; }
+                if (pct < 100 && pct - lastReport >= 0.5) { progress?.Report(pct); work?.Report(new ScanWork(scanned, _geo.MftRecordCount)); lastReport = pct; }
             }
         }
         ct.ThrowIfCancellationRequested();
         if (remaining != 0 || filled != 0) throw new IOException(L10n.T("MFT 片段不完整", "Incomplete MFT fragment."));
         progress?.Report(100);
+        work?.Report(new ScanWork(_geo.MftRecordCount, _geo.MftRecordCount));
         return scanned;
     }
 

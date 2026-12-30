@@ -43,7 +43,7 @@ public sealed class IndexEngine
 
     /// <summary>
     /// Index file format version this index was loaded from (0 = built this run).
-    /// Pre-v5 files carry no extended-attribute byte, so zero flags there mean "not collected", not "none".
+    /// Legacy snapshots carry no extended-attribute byte, so zero flags there mean "not collected", not "none".
     /// </summary>
     public int LoadedIndexFormatVersion { get; set; }
 
@@ -850,6 +850,7 @@ public sealed class IndexEngine
             }
         }
         }
+        FilenameIndexMaintenance.FinishBatch(this, letter);
         // Paths stay current: SetPathFromParent maintains DirId in O(1), so no re-resolve pass is needed.
         return false;
     }
@@ -1125,19 +1126,7 @@ public sealed class IndexEngine
 
     private static void MoveSubtree(VolumeIndex vol, int id, string next)
     {
-        string old=vol.Directories[id];
-        if (old.Length == 0 || old == next) return;
-        var dirs = vol.Directories.ToList();
-        dirs[id]=next;
-        string prefix = old + "\\";
-        for(int i=0;i<dirs.Count;i++)
-        {
-            if (dirs[i].StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
-                dirs[i] = next + dirs[i][old.Length..];
-        }
-        vol.Directories = dirs;
-        vol.InvalidateDirectories();
-        vol.PackDirectories();
+        FilenameIndexMaintenance.MoveSubtree(vol, id, next);
     }
 
     private static void SetPathFromParent(VolumeIndex vol, int index, string name,bool moveDirectory=false)

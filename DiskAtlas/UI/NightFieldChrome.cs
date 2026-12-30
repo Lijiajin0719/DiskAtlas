@@ -97,8 +97,15 @@ internal static class InstantPopup
 internal sealed class NightSelectionPopup : Form,IMessageFilter
 {
     private readonly ThemedComboBox _field;
-    private sealed class ChoiceList : ListBox {
+    private sealed class ChoiceList : LiveListBox {
         internal ThemedComboBox? Field;
+        private int _hot = -1;
+        internal void SetHot(int index)
+        {
+            if (index == _hot) return;
+            _hot = index;
+            Invalidate();
+        }
         internal ChoiceList(){
             BorderStyle=BorderStyle.None;IntegralHeight=false;DrawMode=DrawMode.OwnerDrawFixed;TabStop=false;
             SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint,true);
@@ -108,7 +115,7 @@ internal sealed class NightSelectionPopup : Form,IMessageFilter
             if(Field==null||Items.Count==0)return;
             for(int i=Math.Max(0,TopIndex);i<Items.Count;i++){
                 var r=GetItemRectangle(i);if(r.Top>=ClientSize.Height)break;if(r.Bottom<=0)continue;
-                NightFieldChrome.Option(e.Graphics,r,Field.DeviceDpi,i==SelectedIndex,i==Field.SelectedIndex,
+                NightFieldChrome.Option(e.Graphics,r,Field.DeviceDpi,i==(_hot<0?SelectedIndex:_hot),i==Field.SelectedIndex,
                     Enabled,GetItemText(Items[i])??"",Field.Font);
             }
         }
@@ -122,10 +129,11 @@ internal sealed class NightSelectionPopup : Form,IMessageFilter
                 else{Capture=true;if(row>=0)SelectedIndex=row;}
                 m.Result=0;return;
             }
-            base.WndProc(ref m);if(m.Msg==0x115||m.Msg==0x20a)Invalidate();
+            if (m.Msg is 0x0115 or 0x020A) SetHot(-1);
+            base.WndProc(ref m);
         }
     }
-    private readonly ChoiceList _list = new();
+    private readonly ChoiceList _list = new() { OwnWheel = true };
     private bool _filter;
     private Form? _ownerWindow;
     private string _prefix="";private long _lastTyped;
@@ -136,7 +144,8 @@ internal sealed class NightSelectionPopup : Form,IMessageFilter
         MaximizeBox=MinimizeBox=false;DoubleBuffered=true;AccessibleRole=AccessibleRole.List;AccessibleName=L10n.T("下拉选项", "Drop-down options");
         _list.Dock=DockStyle.Fill;Controls.Add(_list);
         _list.Field=field;
-        _list.MouseMove+=(_,e)=>{int n=_list.IndexFromPoint(e.Location);if(n>=0&&n!=Highlight)_list.SelectedIndex=n;};
+        _list.MouseMove += (_,e) => _list.SetHot(_list.IndexFromPoint(e.Location));
+        _list.MouseLeave += (_,_) => _list.SetHot(-1);
         _list.KeyDown+=(_,e)=>{if(Navigate(e.KeyData)){e.Handled=true;e.SuppressKeyPress=true;}};
         _list.KeyPress+=(_,e)=>{if(!char.IsControl(e.KeyChar)){TypeAhead(e.KeyChar);e.Handled=true;}};
         PopupChrome.Attach(this,()=>PopupChrome.Menu(Theme.Current));
@@ -156,7 +165,10 @@ internal sealed class NightSelectionPopup : Form,IMessageFilter
     private int D(int n)=>Math.Max(1,_field.LogicalToDeviceUnits(n));
     internal void Open(){
         var t=Theme.Current;_list.BeginUpdate();try{
-            _list.Items.Clear();foreach(object item in _field.Items)_list.Items.Add(_field.GetItemText(item)??"");
+            _list.Items.Clear();
+            _list.Items.AddRange(_field.Items.Cast<object>().Select(item => (object)(_field.GetItemText(item) ?? "")).ToArray());
+            if (_field.DropDownAction != null) _list.Items.Add(_field.DropDownActionText);
+            _list.SetHot(-1);
             _list.BackColor=BackColor=NightFieldChrome.PopupFace(t);_list.ForeColor=t.TextPrimary;
             AccessibleName=(_field.AccessibleName??L10n.T("选项", "Options"))+L10n.T("下拉列表", " drop-down list");_list.AccessibleName=AccessibleName;
             _list.Font=_field.Font;
@@ -192,22 +204,51 @@ internal sealed class NightSelectionPopup : Form,IMessageFilter
         }
         return false;
     }
+    internal bool ScrollWheel(int delta)
+    {
+        if (!Visible) return false;
+        _list.SetHot(-1);
+        return _list.HandleWheel(delta);
+    }
+
     internal bool Navigate(Keys key){
         switch(key){
             case Keys.Escape:case Keys.F4:case Keys.Alt|Keys.Up:_field.FinishSelection(-1);return true;
             case Keys.Enter:case Keys.Space:_field.FinishSelection(Highlight);return true;
             case Keys.Tab:case Keys.Shift|Keys.Tab:_field.FinishSelection(-1);return false;
         }
-        int n=_list.Items.Count;if(n==0)return false;
-        int next=key switch{Keys.Down=>Highlight+1,Keys.Up=>Highlight-1,Keys.Home=>0,Keys.End=>n-1,
-            Keys.PageDown=>Highlight+Math.Max(1,_list.ClientSize.Height/_list.ItemHeight-1),
-            Keys.PageUp=>Highlight-Math.Max(1,_list.ClientSize.Height/_list.ItemHeight-1),_=>int.MinValue};
-        if(next==int.MinValue)return false;_list.SelectedIndex=Math.Clamp(next,0,n-1);return true;
+        int n = _list.Items.Count;
+        if (n == 0) return false;
+        int top = _list.TopIndex, bottom = Math.Min(n-1, top+_list.VisibleRows-1);
+        bool visibleSelection = Highlight >= top && Highlight <= bottom;
+        int next = key switch
+        {
+            Keys.Down => visibleSelection ? Highlight+1 : top,
+            Keys.Up => visibleSelection ? Highlight-1 : bottom,
+            Keys.Home => 0, Keys.End => n-1,
+            Keys.PageDown => (visibleSelection ? Highlight : top) + Math.Max(1,_list.VisibleRows-1),
+            Keys.PageUp => (visibleSelection ? Highlight : bottom) - Math.Max(1,_list.VisibleRows-1),
+            _ => int.MinValue
+        };
+        if (next == int.MinValue) return false;
+        HighlightItem(Math.Clamp(next,0,n-1));
+        return true;
     }
     internal void TypeAhead(char value){
         long now=Environment.TickCount64;_prefix=now-_lastTyped<750?_prefix+value:value.ToString();_lastTyped=now;
-        int n=_list.FindString(_prefix);if(n<0){_prefix=value.ToString();n=_list.FindString(_prefix,Highlight);}
-        if(n>=0)_list.SelectedIndex=n;
+        int Find(string text, int start) => _field.ExtensionChoices
+            ? Math.Max(_list.FindString(text,start), _list.FindString("."+text,start))
+            : _list.FindString(text,start);
+        int n=Find(_prefix,-1);if(n<0){_prefix=value.ToString();n=Find(_prefix,Highlight);}
+        if(n>=0)HighlightItem(n);
+    }
+    private void HighlightItem(int index)
+    {
+        _list.SetHot(-1);
+        _list.SelectedIndex = index;
+        int top = _list.TopIndex;
+        if (index < top) _list.ScrollTo(index);
+        else if (index >= top+_list.VisibleRows) _list.ScrollTo(index-_list.VisibleRows+1);
     }
     protected override void Dispose(bool disposing){if(disposing)Dismiss();base.Dispose(disposing);}
 }

@@ -10,8 +10,32 @@ internal static class Program
 {
     private const string MutexName = @"Local\DiskAtlas-SingleInstance";
 
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int StartupError(IntPtr owner, string text, string caption, uint type);
+
     [STAThread]
     private static int Main(string[] args)
+    {
+        try
+        {
+            return Run(args);
+        }
+        catch (Exception ex)
+        {
+            try { Log.Current.Write("FATAL", "Startup failed: " + ex); }
+            catch { }
+            try
+            {
+                StartupError(IntPtr.Zero,
+                    L10n.T("DiskAtlas 未能启动：\n", "DiskAtlas could not start:\n") + ex.GetBaseException().Message,
+                    "DiskAtlas", 0x00000010);
+            }
+            catch { }
+            return 1;
+        }
+    }
+
+    private static int Run(string[] args)
     {
         Infra.Paths.Init();
         L10n.SetLanguage(AppConfig.Load(Paths.ConfigFile).UiLanguage);
@@ -35,6 +59,15 @@ internal static class Program
         var shell = StartApplication(args);
         try
         {
+            var main = shell.Main;
+            if (main is { IsHandleCreated: true })
+                main.BeginInvoke((Action)(() =>
+                {
+                    Log.Current.Info("UI ready; background index startup scheduled.");
+                    shell.StartAsync();
+                }));
+            else
+                shell.StartAsync();
             Application.Run(shell);
         }
         catch (Exception ex)
@@ -76,7 +109,7 @@ internal static class Program
 
         if (!isAdmin && !skipElevate)
         {
-            bool relaunched = Native.Win32.TryElevateSelf(string.Join(' ', args) + " --elevated");
+            bool relaunched = Native.Win32.TryElevateSelf([.. args, "--elevated"]);
             if (relaunched)
             {
                 Log.Current.Write("INFO", L10n.T("已请求提升权限（UAC），本进程退出，等待管理员实例启动", "Administrator access requested; this process is waiting for the elevated instance."));
@@ -86,16 +119,20 @@ internal static class Program
             Log.Current.Write("WARN", L10n.T("用户拒绝（或系统不允许）提升权限，进入受限模式：仅索引用户目录", "Administrator access unavailable; running in restricted mode."));
         }
 
-        var instance = AcquireInstance(args);
+        string suffix = InstanceChannel.ConfigurePortableProfile(Paths.Portable ? Paths.DataDir : null);
+        var instance = AcquireInstance(MutexName + suffix, args);
         if (instance is null)
         {
-            // Second instance: forward the command to the running one and exit silently.
+            // Allow the first instance a short time to register its tray and command pipe.
             var forwarded = BuildForwardedCommand(args);
-            if (forwarded is not null && InstanceChannel.TrySend(forwarded))
-            {
-                Log.Current.Write("INFO", (L10n.IsEnglish ? $"Forwarded command to the running instance: {forwarded}" : $"已把命令转交给常驻实例：{forwarded}"));
-                Environment.Exit(0);
-            }
+            if (forwarded is not null)
+                for (int attempt = 0; attempt < 5; attempt++)
+                    if (InstanceChannel.TrySend(forwarded))
+                    {
+                        Log.Current.Write("INFO", (L10n.IsEnglish ? $"Forwarded command to the running instance: {forwarded}" : $"已将命令转交给驻留实例：{forwarded}"));
+                        Log.Current.Flush();
+                        Environment.Exit(0);
+                    }
 
             Log.Current.Write("WARN", L10n.T("实例转交通道不可用，退回'已在运行'提示", "The running instance could not receive commands."));
             Theme.SetCurrent(AppConfig.Load(Paths.ConfigFile).Theme);
@@ -107,9 +144,8 @@ internal static class Program
 
         var config = AppConfig.Load(Paths.ConfigFile);
         L10n.SetLanguage(config.UiLanguage);
-        var service = new IndexService(config, Log.Current);
+        var service = new IndexService(config, Log.Current, deferContentOpening: true);
         var shell = new AppShell(config, service, Log.Current);
-        shell.StartAsync();
 
         if (explicitElevate)
         {
@@ -119,15 +155,16 @@ internal static class Program
         // Portable mode must not repoint the installed app's autostart entry; the Settings switch still works.
         if (!Paths.Portable)
         {
-            AutoStart.Set(config.AutoStart);
+            bool autoStart = config.AutoStart;
+            _ = Task.Run(() => AutoStart.Set(autoStart));
         }
         return shell;
     }
 
     /// <summary>On relaunch, waits for the old process to release the mutex instead of forwarding a command.</summary>
-    private static SingleInstance? AcquireInstance(string[] args)
+    private static SingleInstance? AcquireInstance(string mutexName, string[] args)
     {
-        var instance = SingleInstance.TryAcquire(MutexName);
+        var instance = SingleInstance.TryAcquire(mutexName);
         if (instance is not null || !args.Any(a => a.Equals(AppRestart.RelaunchArgument, StringComparison.OrdinalIgnoreCase)))
         {
             return instance;
@@ -136,7 +173,7 @@ internal static class Program
         for (int attempt = 0; attempt < 120 && instance is null; attempt++)
         {
             Thread.Sleep(250);
-            instance = SingleInstance.TryAcquire(MutexName);
+            instance = SingleInstance.TryAcquire(mutexName);
         }
 
         return instance;

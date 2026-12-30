@@ -262,7 +262,8 @@ public sealed class VolumeManager
         VolumeInfo vol,
         IProgress<double>? progress,
         CancellationToken ct,
-        ICollection<string>? excludedDirectories = null)
+        ICollection<string>? excludedDirectories = null,
+        IProgress<ScanWork>? work = null)
     {
         using var journal = UsnJournal.TryOpen(vol.Root, writeAccess: false);
         if (!journal.IsOpen)
@@ -299,7 +300,7 @@ public sealed class VolumeManager
             JournalId = vol.JournalId,
             NextUsn = 0,
 
-            // Both full-build paths store 32-bit attributes, so this volume's schema is v5; incremental sync never changes it.
+            // Both full-build paths store 32-bit attributes with the extended schema; incremental sync never changes it.
             AttributeSchema = 5,
         };
 
@@ -316,7 +317,8 @@ public sealed class VolumeManager
                 scanned = reader.ReadRecords(
                     visitor: (ref MftRecord record) => AddMftRecord(index, ref record),
                     progress: progress,
-                    ct: ct);
+                    ct: ct,
+                    work: work);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -358,7 +360,7 @@ public sealed class VolumeManager
             Infra.Log.Current.Warn((L10n.IsEnglish ? $"{vol.Root}: no valid MFT records ({scanned} scanned); using USN enumeration" : $"{vol.Root} MFT 直读未得到有效记录（扫描 {scanned} 条），降级为 USN 枚举"));
         }
 
-        return BuildFromUsnEnum(journal, vol, index, progress, ct, excludedDirectories);
+        return BuildFromUsnEnum(journal, vol, index, progress, ct, excludedDirectories, work);
     }
 
     /// <summary>Skips real NTFS metadata only; other root $ directories ($Recycle.Bin, $WinREAgent) are real and must stay.</summary>
@@ -450,7 +452,8 @@ public sealed class VolumeManager
         VolumeIndex index,
         IProgress<double>? progress,
         CancellationToken ct,
-        ICollection<string>? excludedDirectories = null)
+        ICollection<string>? excludedDirectories = null,
+        IProgress<ScanWork>? work = null)
     {
         var buffer = new byte[512 * 1024];
         long startFrn = 0;
@@ -515,6 +518,7 @@ public sealed class VolumeManager
 
             }
 
+            work?.Report(new ScanWork(index.Nodes.Count, 0));
             if (nextFrn <= startFrn) return null;
             startFrn = nextFrn;
         }
@@ -539,7 +543,7 @@ public sealed class VolumeManager
         return index;
     }
 
-    public SyncResult Sync(VolumeInfo vol)
+    public SyncResult Sync(VolumeInfo vol, IProgress<ScanWork>? work = null)
     {
         var result = new SyncResult();
         // Cached handle; the cache owns it, so no using here — InvalidateJournalCache evicts it.
@@ -599,6 +603,8 @@ public sealed class VolumeManager
         var buffer = new byte[256 * 1024];
         var all = new List<UsnRecord>(4096);
         long pointer = vol.NextUsn;
+        long startPointer = pointer;
+        long totalBytes = Math.Max(0, data.NextUsn - pointer);
         bool truncated = true;
         // 96 blocks is about 24 MB per tick; the old 64 fell far behind and 256 pushed private memory to 3 GB.
         const int MaxBlocksPerSync = 96;
@@ -630,6 +636,11 @@ public sealed class VolumeManager
             if (nextPointer > pointer)
             {
                 pointer = nextPointer;
+            }
+
+            if (work is not null && totalBytes > 0)
+            {
+                work.Report(new ScanWork(all.Count, 0, Math.Clamp(pointer - startPointer, 0, totalBytes), totalBytes));
             }
 
             if (pointer >= data.NextUsn)
@@ -687,6 +698,10 @@ public sealed class VolumeManager
                 }))
                 {
                     _engine.ApplyUsnBatch(vol.Letter,all);
+                    if (work is not null && totalBytes > 0)
+                    {
+                        work.Report(new ScanWork(all.Count, 0, totalBytes, totalBytes));
+                    }
                     vol.NextUsn=pointer;
                     result.UpToDate=true;
                     return result;
@@ -740,10 +755,11 @@ public sealed class VolumeManager
         IEnumerable<string> roots,
         HashSet<string> excludedDirs,
         IProgress<double>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        IProgress<ScanWork>? work = null)
     {
         var scanner = new DirectoryScanner(letter, rootLabel);
-        var index = scanner.Scan(roots, excludedDirs, progress, ct);
+        var index = scanner.Scan(roots, excludedDirs, progress, ct, work);
         return ct.IsCancellationRequested ? null : index;
     }
 

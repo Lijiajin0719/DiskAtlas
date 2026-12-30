@@ -4,13 +4,12 @@ using DiskAtlas.Infra;
 
 namespace DiskAtlas.UI;
 
-public sealed class AppShell : ApplicationContext
+public sealed partial class AppShell : ApplicationContext
 {
     internal SearchActivity Searches { get; } = new();
     private readonly Log _log;
     private ProgressWindow? _progress;
     private readonly WheelScrollBridge _wheelBridge = new();
-    private CancellationTokenSource? _rebuildCts;
     private CancellationTokenSource? _initialCts;
     private bool _floatingCreationTried;
     private bool _welcomePending;
@@ -49,7 +48,9 @@ public sealed class AppShell : ApplicationContext
         Tray.TogglePauseRequested += () => TogglePause();
         Tray.RebuildRequested += () => Rebuild();
         Tray.SettingsRequested += () => { ShowMain(); Main?.ShowPage("settings"); };
-        Tray.ExitRequested += () => RaiseExit();
+        Tray.ExitRequested += RaiseExit;
+        Service.ManagedRebuildChanged += () => PostToUi(RefreshTray);
+        Tray.CancelManagedExitRequested += ShowMain;
 
         Main = new MainForm(this);
         Main.FormClosed += (_, _) => ExitThread();
@@ -95,7 +96,7 @@ public sealed class AppShell : ApplicationContext
             // Subscription failure is non-fatal; cumulative hits still show in the Insights page.
         }
 
-        Tray.Refresh(Service.Paused, false, Service.IsBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
+        Tray.Refresh(Service.Paused, false, TrayBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
 
         try
         {
@@ -203,13 +204,14 @@ public sealed class AppShell : ApplicationContext
     /// <summary>Volume discovery, index load and MFT build run on the thread pool; a million-entry load on the UI thread froze startup for seconds.</summary>
     public void StartAsync()
     {
+        Service.Content.StartExistingIndexWarmup(_log);
         Service.PhaseChanged += (phase, status) =>
         {
             PostToUi(() =>
             {
                 Main?.UpdateStatus(status, phase);
                 UpdateProgressWindow(phase, status);
-                Tray.Refresh(Service.Paused, Floating?.Visible == true, Service.IsBusy,
+                Tray.Refresh(Service.Paused, Floating?.Visible == true, TrayBusy,
                     Service.RestrictedMode, Service.Engine.TotalNodes);
             });
             PhaseChangedForTray?.Invoke(phase, status);
@@ -223,11 +225,12 @@ public sealed class AppShell : ApplicationContext
 
         _initialCts = new CancellationTokenSource();
         _progressBackgrounded = false;
+        var initialization = Service.InitializeAsync(null, _initialCts.Token);
         _ = Task.Run(async () =>
         {
             try
             {
-                await Service.InitializeAsync(null, _initialCts.Token).ConfigureAwait(false);
+                await initialization.ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -241,7 +244,7 @@ public sealed class AppShell : ApplicationContext
                     _progressBackgrounded = false;
                     Main?.UpdateStatus(Service.Status, Service.Phase);
                     Main?.OnIndexingCompleted();
-                    Tray.Refresh(Service.Paused, Floating?.Visible == true, Service.IsBusy,
+                    Tray.Refresh(Service.Paused, Floating?.Visible == true, TrayBusy,
                         Service.RestrictedMode, Service.Engine.TotalNodes);
                 });
 
@@ -320,17 +323,19 @@ public sealed class AppShell : ApplicationContext
     private void UpdateProgressWindow(IndexPhase phase, string status)
     {
         if (Main is not { IsDisposed: false, Disposing: false, IsHandleCreated: true }) return;
-        if (_welcomePending || !ShouldAutoShowProgress(phase, Service.IndexLoaded, _progressBackgrounded))
+        if (_welcomePending || _exitPlan != null || !ShouldAutoShowProgress(phase, Service.IndexLoaded, _progressBackgrounded))
         {
             ReleaseProgress();
             return;
         }
 
         var window = GetProgressWindow();
+        string activity = IndexActivityFormat.Describe(phase, Service.Activity);
+        string hint = L10n.IsEnglish
+            ? $"{Service.Engine.TotalNodes:N0} indexed · Cancel or run in the background"
+            : $"已索引 {Service.Engine.TotalNodes:N0} 项 · 可取消或转到后台";
         window.Update(status, Service.ProgressIndeterminate ? double.NaN : Service.Progress * 100.0,
-            L10n.IsEnglish
-                ? $"{Service.Engine.TotalNodes:N0} indexed · Cancel or run in the background"
-                : $"已索引 {Service.Engine.TotalNodes:N0} 项 · 可取消或转到后台");
+            activity.Length > 0 ? activity + " · " + hint : hint);
         if (!window.Visible) window.Show();
     }
 
@@ -341,7 +346,7 @@ public sealed class AppShell : ApplicationContext
         {
             _log.Info(L10n.T("用户取消索引构建", "Index build canceled by the user."));
             _initialCts?.Cancel();
-            _rebuildCts?.Cancel();
+            Service.ActiveRebuild?.Cancel();
         }
         catch
         {
@@ -459,6 +464,7 @@ public sealed class AppShell : ApplicationContext
 
     public void ShowMain()
     {
+        CancelScheduledExit();
         if (Main is null)
         {
             return;
@@ -533,7 +539,7 @@ public sealed class AppShell : ApplicationContext
             }
             bool changed = Config.FloatingWindowEnabled != actual;
             Config.FloatingWindowEnabled = actual;
-            Tray.Refresh(Service.Paused, actual, Service.IsBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
+            Tray.Refresh(Service.Paused, actual, TrayBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
             FloatingEnabledChanged?.Invoke(actual);
             if (changed) SaveConfig();
         }
@@ -553,43 +559,39 @@ public sealed class AppShell : ApplicationContext
     public void TogglePause()
     {
         Service.Paused = !Service.Paused;
-        Tray.Refresh(Service.Paused, Floating?.Visible == true, Service.IsBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
+        Tray.Refresh(Service.Paused, Floating?.Visible == true, TrayBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
         Tray.ShowBalloon("DiskAtlas", Service.Paused ? L10n.T("索引已暂停", "Indexing paused") : L10n.T("索引已恢复", "Indexing resumed"));
     }
 
-    public void Rebuild()
+    public void Rebuild() => Rebuild(showProgress: true);
+
+    internal void Rebuild(bool showProgress)
     {
-        _rebuildCts?.Cancel();
-        _rebuildCts = new CancellationTokenSource();
-        // Each rebuild is a new session, so auto-showing the progress window is allowed again.
-        _progressBackgrounded = false;
-        if (!_welcomePending)
+        var job = Service.BeginRebuild(RebuildKind.Files);
+        if (job == null) return;
+        _progressBackgrounded = !showProgress;
+        if (showProgress && !_welcomePending)
         {
             var window = GetProgressWindow();
             window.Update(L10n.T("正在重建索引…", "Rebuilding the index…"), double.NaN, L10n.T("准备中", "Getting ready"));
             if (!window.Visible) window.Show();
         }
-        _ = Task.Run(async () =>
+        _ = ObserveFileRebuild(job);
+    }
+
+    private async Task ObserveFileRebuild(RebuildOperation job)
+    {
+        var result = await job.Completion.ConfigureAwait(false);
+        PostToUi(() =>
         {
-            try
+            if (_closing || _exitPlan != null) return;
+            if (Service.ActiveRebuild == null)
             {
-                await Service.RebuildAsync(_rebuildCts.Token);
-                Main?.BeginInvoke(() =>
-                {
-                    ReleaseProgress();
-                    _progressBackgrounded = false;
-                    Tray.ShowBalloon("DiskAtlas", L10n.T("索引重建完成：", "Index rebuilt: ") + Service.Status);
-                });
+                ReleaseProgress();
+                _progressBackgrounded = false;
             }
-            catch (Exception ex)
-            {
-                Main?.BeginInvoke(() =>
-                {
-                    ReleaseProgress();
-                    _progressBackgrounded = false;
-                    Ui.ShowError(Main, L10n.T("重建失败：", "Index rebuild failed: ") + ex.Message);
-                });
-            }
+            Tray.ShowBalloon("DiskAtlas", result.Detail);
+            RefreshTray();
         });
     }
 
@@ -624,9 +626,19 @@ public sealed class AppShell : ApplicationContext
         Main?.ShowSearch(title, query);
     }
 
+    internal void ShowFullTextSearch(string query)
+    {
+        ShowMain();
+        Main?.ShowFullTextSearch(query);
+    }
+
     public void ReplaceConfig(AppConfig config)
     {
         Config.ApplyFrom(config);
+        Service.Content.OcrEnabled = Config.ContentOcrEnabled;
+        Service.ApplyContentTypeScope(Config.ContentIndexTypeMode, Config.ContentIndexCustomExtensions);
+        Config.ContentIndexScopePending = Service.Content.TypeScopePending;
+        Main?.RefreshFullTextTypeChoices();
         ApplyIgnoreList();
         ApplyVisibilitySettings();
         ApplyTheme();
@@ -711,34 +723,6 @@ public sealed class AppShell : ApplicationContext
 
         File.WriteAllLines(file, lines);
         return file;
-    }
-
-    public void RaiseExit()
-    {
-        try
-        {
-            try { Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; } catch { }
-            try { Application.RemoveMessageFilter(_wheelBridge); } catch { }
-
-            // Unregister the hotkey and stop the single-instance channel before the main window handle dies.
-            try { UnregisterGlobalHotkey(); } catch { }
-            try { InstanceChannel.Stop(); } catch { }
-
-            ReleaseProgress();
-            Tray.Dispose();
-            Floating?.Dispose();
-            Main?.ForceExit();
-            Config.Save(Paths.ConfigFile);
-            Service.StopSyncTimer();
-            Service.SaveIndex();
-        }
-        catch
-        {
-        }
-        finally
-        {
-            Environment.Exit(0);
-        }
     }
 
     /// <summary>Directory-watch hit: coalesces per subscription for 60 s and posts to the UI thread; hits can arrive on the USN sync thread.</summary>
@@ -885,6 +869,7 @@ public sealed class AppShell : ApplicationContext
     /// <summary>Hotkey command: shows the floating command palette on the cursor's monitor, falling back to the main window.</summary>
     public void ShowCommandPanel()
     {
+        CancelScheduledExit();
         try
         {
             if (Config.FloatingWindowEnabled)
@@ -923,9 +908,11 @@ public sealed class AppShell : ApplicationContext
         }
     }
 
+    private bool TrayBusy => Service.IsBusy || Service.ActiveRebuild != null;
+
     public void RefreshTray()
     {
-        Tray.Refresh(Service.Paused, Floating?.Visible == true, Service.IsBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
+        Tray.Refresh(Service.Paused, Floating?.Visible == true, TrayBusy, Service.RestrictedMode, Service.Engine.TotalNodes);
     }
 
     public void NotifyError(string title, string detail)

@@ -46,7 +46,8 @@ public sealed class WheelScrollBridge : IMessageFilter
 
         // The message targets the focused window, which may not be under the cursor; hit-test first.
         var receiver = Control.FromChildHandle(m.HWnd) ?? Control.FromHandle(m.HWnd);
-        var atCursor = HitTest(Cursor.Position);
+        long point = m.LParam.ToInt64();
+        var atCursor = HitTest(new Point((short)point, (short)(point >> 16)));
 
         if (TryRouteToHost(atCursor, delta) || TryRouteToHost(receiver, delta))
         {
@@ -54,6 +55,21 @@ public sealed class WheelScrollBridge : IMessageFilter
         }
 
         if (atCursor is AgentNavList agentList && !ReferenceEquals(receiver, agentList) && agentList.HandleWheel(delta))
+        {
+            Interlocked.Increment(ref Redirected);
+            return true;
+        }
+
+        if (atCursor is LiveListBox list && !ReferenceEquals(receiver,list) && list.HandleWheel(delta))
+        {
+            Interlocked.Increment(ref Redirected);
+            return true;
+        }
+
+        // A document preview is read-only and often doesn't own focus (the result
+        // grid or find field does). Route wheel over its visible body/scrollbar to it.
+        var document = atCursor as FullTextPreviewView ?? atCursor?.Parent as FullTextPreviewView;
+        if (document is not null && !ReferenceEquals(receiver, document) && document.HandleWheel(delta))
         {
             Interlocked.Increment(ref Redirected);
             return true;

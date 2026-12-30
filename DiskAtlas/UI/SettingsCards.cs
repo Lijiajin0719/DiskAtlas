@@ -956,6 +956,7 @@ public sealed class SettingsListFrame : Panel
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         _list = list;
+        _list.UseSettingsRows();
         _list.Dock = DockStyle.None;
         Controls.Add(_list);
         BackColor = Theme.Current.Surface;
@@ -984,9 +985,9 @@ public sealed class SettingsListFrame : Panel
 
         int inset = _border + _inset;
         int listWidth = Math.Max(1, Width - inset * 2);
-        _list.SetBounds(inset, _border, listWidth, Math.Max(1, _list.Height));
+        _list.SetBounds(inset, inset, listWidth, Math.Max(1, _list.Height));
 
-        int height = Math.Max(1, _list.Height + _border * 2 + SettingsScale.Px(_scale, 2));
+        int height = Math.Max(1, _list.Height + inset * 2);
         if (Height != height)
         {
             Height = height;

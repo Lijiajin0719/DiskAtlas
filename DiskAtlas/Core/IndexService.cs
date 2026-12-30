@@ -1,5 +1,8 @@
+using System.Diagnostics;
+using System.Runtime;
 using Infra = DiskAtlas.Infra;
 using DiskAtlas.Infra;
+using DiskAtlas.Core.Content;
 using DiskAtlas.Core.Search;
 using DiskAtlas.Core.Stats;
 using DiskAtlas.Core.Rules;
@@ -20,7 +23,7 @@ public enum IndexPhase
 }
 
 /// <summary>Volume discovery, full/incremental builds, degraded scan mode, persistence and scheduled USN sync.</summary>
-public sealed class IndexService : IDisposable
+public sealed partial class IndexService : IDisposable
 {
     private readonly AppConfig _config;
     private readonly Log _log;
@@ -29,22 +32,54 @@ public sealed class IndexService : IDisposable
     private readonly SemaphoreSlim _buildLock = new(1, 1);
     private bool _disposed;
 
-    public IndexService(AppConfig config, Log log)
+    public IndexService(AppConfig config, Log log) : this(config, log, false) { }
+
+    internal IndexService(AppConfig config, Log log, bool deferContentOpening)
     {
         _config = config;
         _log = log;
         var probe = new WinFileProbe();
         Engine = new IndexEngine { Probe = probe };
         Volumes = new VolumeManager(Engine, probe, Math.Max(10_000, config.MaxMftRecords));
-        Search = new SearchEngine(Engine) { ChineseAssistEnabled = config.ChineseSearchAssist };
+        Search = new SearchEngine(Engine) { ChineseAssistEnabled = config.ChineseSearchAssist, ExitWork = ExitWork };
         Stats = new StatsEngine(Engine);
         Operations = new OperationLog();
         Rules = new RuleEngine(RuleEngine.Default());
         Duplicates = new DuplicateFinder(Engine);
+        Content = new ContentIndexService(null, deferContentOpening)
+        {
+            OcrEnabled = config.ContentOcrEnabled,
+            ExitWork = ExitWork,
+            YieldToFileIndex = () => IsBusy || Phase is IndexPhase.Building or IndexPhase.Rebuilding or IndexPhase.DegradedScanning
+        };
+        Content.ApplyTypeScope(config.ContentIndexTypeMode, config.ContentIndexCustomExtensions, config.ContentIndexScopePending);
+        Content.TypeScopeCommitted += () =>
+        {
+            if (!Content.TypeScopePending && _config.ContentIndexScopePending)
+            {
+                _config.ContentIndexScopePending = false;
+                if (!string.IsNullOrEmpty(Paths.DataDir))
+                    _config.Save(Paths.ConfigFile);
+            }
+        };
         IsAdministrator = Infra.CrashHandler.IsAdministrator();
     }
 
+    public bool ApplyContentTypeScope(ContentIndexTypeMode mode, IEnumerable<string>? extensions)
+    {
+        if (!Enum.IsDefined(mode)) mode = ContentIndexTypeMode.Default;
+        string[] normalized = ContentIndexService.NormalizeExtensions(extensions);
+        return Content.ApplyTypeScope(mode, normalized, pending: true, saveChoice: () =>
+        {
+            _config.ContentIndexTypeMode = mode;
+            _config.ContentIndexCustomExtensions = normalized;
+            _config.ContentIndexScopePending = true;
+        });
+    }
+
     public IndexEngine Engine { get; }
+
+    public DiskAtlas.Core.Content.ContentIndexService Content { get; }
 
     public VolumeManager Volumes { get; }
 
@@ -93,6 +128,9 @@ public sealed class IndexService : IDisposable
 
     public string Status { get; private set; } = string.Empty;
 
+    /// <summary>Live numbers (items, rate, time left) for the running build, scan or sync.</summary>
+    public IndexActivity Activity { get; private set; } = IndexActivity.None;
+
     public bool IndexLoaded { get; private set; }
 
     public event Action? Changed;
@@ -112,7 +150,79 @@ public sealed class IndexService : IDisposable
         }
         // Every phase change clears the indeterminate state; otherwise cancel or failure leaves the UI "scanning".
         ProgressIndeterminate = false;
+        ResetActivity(active: phase is IndexPhase.Building or IndexPhase.Rebuilding or
+            IndexPhase.DegradedScanning or IndexPhase.Syncing);
         PhaseChanged?.Invoke(phase, status);
+    }
+
+    private readonly object _activityGate = new();
+    private readonly System.Diagnostics.Stopwatch _activityWatch = new();
+    private long _activityDone, _activityTotal, _activityBytesDone, _activityBytesTotal;
+    private long _activityNotifyTicks = long.MinValue;
+    private bool _activityActive;
+
+    private void ResetActivity(bool active)
+    {
+        lock (_activityGate)
+        {
+            _activityDone = _activityTotal = _activityBytesDone = _activityBytesTotal = 0;
+            Activity = IndexActivity.None;
+            _activityActive = active;
+            _activityWatch.Restart();
+            _activityNotifyTicks = long.MinValue;
+        }
+    }
+
+    /// <summary>Records bulk progress from worker threads and notifies the UI at most ~5 times/s.</summary>
+    internal void ReportActivity(ScanWork work)
+    {
+        long now = Environment.TickCount64;
+        lock (_activityGate)
+        {
+            if (!_activityActive)
+            {
+                return;
+            }
+
+            _activityDone = work.Done;
+            _activityTotal = work.Total;
+            if (work.BytesTotal > 0)
+            {
+                _activityBytesDone = work.BytesDone;
+                _activityBytesTotal = work.BytesTotal;
+            }
+
+            double seconds = _activityWatch.Elapsed.TotalSeconds;
+            double rate = seconds > 0.05 ? _activityDone / seconds : 0;
+            TimeSpan? remaining = null;
+            if (_activityTotal > 0 && rate > 0 && _activityDone < _activityTotal)
+            {
+                remaining = TimeSpan.FromSeconds((_activityTotal - _activityDone) / rate);
+            }
+            else if (_activityBytesTotal > 0 && _activityBytesDone < _activityBytesTotal)
+            {
+                double byteRate = _activityBytesDone / Math.Max(0.05, seconds);
+                if (byteRate > 0)
+                {
+                    remaining = TimeSpan.FromSeconds((_activityBytesTotal - _activityBytesDone) / byteRate);
+                }
+            }
+
+            Activity = new IndexActivity(_activityDone, _activityTotal, rate, remaining, _activityBytesDone, _activityBytesTotal);
+        }
+
+        if (now - Interlocked.Read(ref _activityNotifyTicks) < 200)
+        {
+            return;
+        }
+
+        Interlocked.Exchange(ref _activityNotifyTicks, now);
+        PhaseChanged?.Invoke(Phase, Status);
+    }
+
+    private sealed class DirectProgress<T>(Action<T> handler) : IProgress<T>
+    {
+        public void Report(T value) => handler(value);
     }
 
     /// <summary>
@@ -135,10 +245,17 @@ public sealed class IndexService : IDisposable
     }
 
     /// <summary>Loads the index from disk, otherwise builds it.</summary>
-    public async Task InitializeAsync(IProgress<double>? progress, CancellationToken external)
+    public Task InitializeAsync(IProgress<double>? progress, CancellationToken external)
     {
-        await _buildLock.WaitAsync(external).ConfigureAwait(false);
-        _buildCts = CancellationTokenSource.CreateLinkedTokenSource(external);
+        var work = ExitWork.TryStart(WorkKind.FileIndex, external);
+        return work == null ? Task.CompletedTask : Task.Run(() => InitializeCoreAsync(progress, work));
+    }
+
+    private async Task InitializeCoreAsync(IProgress<double>? progress, ExitWorkRegistry.WorkLease work)
+    {
+        using var admitted = work;
+        await _buildLock.WaitAsync(work.Token).ConfigureAwait(false);
+        _buildCts = CancellationTokenSource.CreateLinkedTokenSource(work.Token);
         var ct = _buildCts.Token;
 
         try
@@ -262,7 +379,7 @@ public sealed class IndexService : IDisposable
                         L10n.T("目前只能索引用户目录和手动添加的目录，全盘文件暂时搜不到。\n", "Only user folders and manually added folders are indexed in this mode.\n") +
                         L10n.T("以管理员身份重新运行，即可启用全盘 MFT/USN 索引。", "Restart as administrator to enable full-drive MFT/USN indexing."));
                     _log.Warn(L10n.T("受限模式：只扫描用户目录", "Restricted mode: scanning user folders only"));
-                    await BuildRestrictedAsync(progress, ct).ConfigureAwait(false);
+                    await BuildRestrictedAsync(progress, ct, observed: work).ConfigureAwait(false);
                     indexChanged = true;
                 }
             }
@@ -270,27 +387,26 @@ public sealed class IndexService : IDisposable
             {
                 if (needsBuild.Count > 0)
                 {
-                    await BuildAsync(needsBuild, progress, ct).ConfigureAwait(false);
+                    await BuildAsync(needsBuild, progress, ct, observed: work).ConfigureAwait(false);
                     indexChanged = true;
                 }
 
                 if (_config.IncludeDirectories.Count > 0)
                 {
-                    await BuildRestrictedAsync(progress, ct).ConfigureAwait(false);
+                    await BuildRestrictedAsync(progress, ct, observed: work).ConfigureAwait(false);
                     indexChanged = true;
                 }
             }
 
-            PublishInitialIndexReady();
-            // Save only when the index changed or the stored file was missing, corrupt or obsolete.
+            ct.ThrowIfCancellationRequested();
             if (indexChanged || loaded.Corrupted || loaded.Obsolete || loaded.Missing || loaded.NeedsUpgrade || loaded.NeedsCheckpoint)
             {
-                SaveIndex();
+                SaveSnapshot(ct);
+                if (Engine.TotalNodes >= 1_000_000)
+                    ReclaimScanScratch("filename snapshot", _log, compact: true);
             }
-
-            // Keep hot index pages resident. Let the runtime reclaim query garbage
-            // without forcing a compacting collection or paging out the UI.
-            TrimMemory();
+            StartupMemory("filename ready", _log);
+            PublishInitialIndexReady(work);
             StartIdleTrimmer();
 
             // Insight hooks never block startup: WatchService binds the index for event path resolution;
@@ -307,10 +423,13 @@ public sealed class IndexService : IDisposable
         }
         catch (OperationCanceledException)
         {
+            work.Fail(L10n.T("文件索引已取消。", "The file index was canceled."));
             SetPhase(IndexPhase.Idle, L10n.T("索引构建已取消", "Index build cancelled"));
         }
         catch (Exception ex)
         {
+            work.Fail(ex.Message);
+            Volumes.NeedsCheckpoint = true;
             _log.Error((L10n.IsEnglish ? $"Index initialization failed: {ex}" : $"初始化索引失败：{ex}"));
             SetPhase(IndexPhase.Idle, L10n.T("索引初始化失败：", "Index initialization failed: ") + ex.Message);
             Problem?.Invoke(L10n.T("索引初始化失败", "Index initialization failed"), ex.Message);
@@ -326,12 +445,45 @@ public sealed class IndexService : IDisposable
         StartSyncTimer();
     }
 
-    internal void PublishInitialIndexReady()
+    internal void PublishInitialIndexReady(ExitWorkRegistry.WorkLease? parent = null)
     {
+        ContentIndexService.BindFileIndex(this, _config, _buildLock);
         IndexLoaded = true;
         SetPhase(IndexPhase.Idle, ReadyStatus());
         PublishProgress(100);
         Changed?.Invoke();
+        TriggerContentAutoSync(parent);
+    }
+
+    internal static void StartupMemory(string phase, Log log)
+    {
+        using var process = Process.GetCurrentProcess();
+        var gc = GC.GetGCMemoryInfo();
+        log.Info($"Memory phase={phase}; workset={process.WorkingSet64}; private={process.PrivateMemorySize64}; gcUsed={GC.GetTotalMemory(false)}; gcCommitted={gc.TotalCommittedBytes}; gcFragmented={gc.FragmentedBytes}.");
+    }
+
+    private static void ReclaimScanScratch(string phase, Log log, bool compact = false)
+    {
+        if (IndexMemoryPressure.Read().Free >= 3L * 1024 * 1024 * 1024)
+        {
+            StartupMemory(phase, log);
+            return;
+        }
+        StartupMemory(phase + " before reclaim", log);
+        if (compact) GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compact);
+        StartupMemory(phase + " after reclaim", log);
+    }
+
+    internal void TriggerContentAutoSync(ExitWorkRegistry.WorkLease? parent = null)
+    {
+        if (_disposed || (ExitDrain && parent == null) || ActiveRebuild != null || !_config.ContentIndexEnabled || !_config.ContentIndexAutoSync) return;
+        bool headless = Environment.GetEnvironmentVariable("QUICKFIND_UI_HEADLESS") == "1";
+        if (headless && Environment.GetEnvironmentVariable("QUICKFIND_CONTENT_TEST_AUTOSYNC") != "1") return;
+        if ((!headless && !IndexLoaded) || Phase != IndexPhase.Idle || Engine.TotalNodes == 0) return;
+        _ = Content.AutoSyncAsync(Engine, Search, parent)
+            .ContinueWith(t => _log.Warn(t.Exception!.GetBaseException().Message),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
     /// <summary>Status text only; counts, volumes and mode are displayed on the right side.</summary>
@@ -352,15 +504,32 @@ public sealed class IndexService : IDisposable
         return true;
     }
 
-    private async Task BuildAsync(List<VolumeInfo> volumes, IProgress<double>? progress, CancellationToken ct)
+    private async Task BuildAsync(List<VolumeInfo> volumes, IProgress<double>? progress, CancellationToken ct,
+        bool requireComplete = false, ExitWorkRegistry.WorkLease? observed = null)
     {
         SetPhase(IndexPhase.Building, (L10n.IsEnglish ? $"Indexing {volumes.Count} volumes from USN/MFT…" : $"正在从 USN/MFT 构建 {volumes.Count} 个卷的索引…"));
         PublishProgress(0);
         double baseProgress = 15;
         double slice = 75.0 / volumes.Count;
+        long previousDone = 0;
+        long previousTotal = 0;
+        long volumeDone = 0;
+        long volumeTotal = 0;
+
+        // Cumulative numbers across volumes: finished volumes plus the one being read.
+        void ReportWork(ScanWork work)
+        {
+            volumeDone = work.Done;
+            volumeTotal = work.Total;
+            ReportActivity(new ScanWork(previousDone + work.Done, work.Total > 0 ? previousTotal + work.Total : 0));
+        }
 
         for (int i = 0; i < volumes.Count; i++)
         {
+            previousDone += volumeDone;
+            previousTotal += volumeTotal;
+            volumeDone = 0;
+            volumeTotal = 0;
             var volume = volumes[i];
             if (ct.IsCancellationRequested)
             {
@@ -378,7 +547,8 @@ public sealed class IndexService : IDisposable
                     });
                     // Directory scan totals are unknown up front; report indeterminate instead of a frozen 0%.
                     PublishIndeterminate();
-                    var built = Volumes.BuildScan(volume.Letter, volume.Root, new[] { volume.Root }, ExcludedSet(), progressAdapter, ct);
+                    var built = Volumes.BuildScan(volume.Letter, volume.Root, new[] { volume.Root }, ExcludedSet(), progressAdapter, ct,
+                        new DirectProgress<ScanWork>(ReportWork));
                     if (built is not null)
                     {
                         Engine.ReplaceVolume(volume.Letter, built);
@@ -389,6 +559,13 @@ public sealed class IndexService : IDisposable
                         volume.Mode = IndexMode.DirectoryScan;
                         _log.Warn((L10n.IsEnglish ? $"{volume.Root}: using a directory scan on this non-NTFS volume ({built.Count} entries)" : $"{volume.Root} 非 NTFS，已降级为目录扫描（{built.Count} 项）"));
                         Changed?.Invoke();
+                    }
+                    else
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        string detail = $"{volume.Root}: " + L10n.T("未能完成目录扫描", "Folder scan could not complete");
+                        observed?.Fail(detail);
+                        if (requireComplete) throw new IOException(detail);
                     }
                 }
                 else
@@ -405,6 +582,8 @@ public sealed class IndexService : IDisposable
                         (L10n.IsEnglish ? $"{volume.Root}: could not open the USN Journal" : $"{volume.Root} 无法打开 USN Journal"),
                         volume.AccessReason + Environment.NewLine + L10n.T("请尝试以管理员身份运行 DiskAtlas。", "Try running DiskAtlas as administrator."));
                     _log.Warn((L10n.IsEnglish ? $"{volume.Root}: could not open volume: {volume.AccessReason}" : $"{volume.Root} 无法打开：{volume.AccessReason}"));
+                    observed?.Fail($"{volume.Root}: {volume.AccessReason}");
+                    if (requireComplete) throw new IOException($"{volume.Root}: {volume.AccessReason}");
                     if (volume.IsFixed)
                     {
                         volume.Indexed = Engine.GetVolume(volume.Letter) != null;
@@ -416,9 +595,10 @@ public sealed class IndexService : IDisposable
                 var localProgress = new Progress<double>(p => PublishProgress(baseProgress + i * slice + p / 100.0 * slice));
                 var excluded = ExcludedSet();
                 var target = volume;
+                var workAdapter = new DirectProgress<ScanWork>(ReportWork);
                 // Full MFT enumeration is CPU/IO heavy; keep it off the UI thread.
                 var built = await Task.Run(
-                    () => Volumes.BuildFull(target, localProgress, ct, excluded),
+                    () => Volumes.BuildFull(target, localProgress, ct, excluded, workAdapter),
                     ct).ConfigureAwait(false);
                 if (built is null)
                 {
@@ -428,6 +608,9 @@ public sealed class IndexService : IDisposable
                     }
                     Problem?.Invoke((L10n.IsEnglish ? $"{volume.Root}: indexing failed" : $"{volume.Root} 索引失败"), L10n.T("已跳过该卷，可在托盘菜单重建索引后重试。", "This volume was skipped. Rebuild the index from the tray menu to try again."));
                     _log.Error((L10n.IsEnglish ? $"{volume.Root}: full indexing failed" : $"{volume.Root} 全量索引失败"));
+                    string detail = $"{volume.Root}: " + L10n.T("该卷未能建立索引", "Volume indexing did not complete");
+                    observed?.Fail(detail);
+                    if (requireComplete) throw new IOException(detail);
                     continue;
                 }
 
@@ -454,7 +637,8 @@ public sealed class IndexService : IDisposable
         Changed?.Invoke();
     }
 
-    private async Task BuildRestrictedAsync(IProgress<double>? progress, CancellationToken ct)
+    private async Task BuildRestrictedAsync(IProgress<double>? progress, CancellationToken ct,
+        bool requireComplete = false, ExitWorkRegistry.WorkLease? observed = null)
     {
         SetPhase(IndexPhase.DegradedScanning, RestrictedMode ? L10n.T("受限模式：正在扫描用户目录…", "Restricted mode: scanning user folders…") : L10n.T("正在扫描手动添加的目录…", "Scanning manually added folders…"));
         var roots = new List<string>();
@@ -475,17 +659,25 @@ public sealed class IndexService : IDisposable
             {
                 roots.Add(extra);
             }
+            else
+            {
+                string detail = L10n.T($"无法访问手动添加的目录：{extra}", $"Cannot access the manually added folder: {extra}");
+                observed?.Fail(detail);
+                if (requireComplete) throw new IOException(detail);
+            }
         }
 
         if (roots.Count == 0)
         {
+            if (requireComplete) throw new IOException(L10n.T("没有可扫描的目录。", "There are no accessible folders to scan."));
             return;
         }
 
         var adapter = new Progress<double>(p => PublishProgress(p));
         // No up-front total exists; report indeterminate rather than 0% for minutes.
         PublishIndeterminate();
-        var built = await Task.Run(() => Volumes.BuildScan('~', "用户目录", roots, ExcludedSet(), adapter, ct), ct).ConfigureAwait(false);
+        var built = await Task.Run(() => Volumes.BuildScan('~', "用户目录", roots, ExcludedSet(), adapter, ct,
+            new DirectProgress<ScanWork>(ReportActivity)), ct).ConfigureAwait(false);
         if (built is not null)
         {
             Engine.ReplaceVolume('~', built);
@@ -507,6 +699,14 @@ public sealed class IndexService : IDisposable
             pseudo.Indexed = true;
             pseudo.NodeCount = built.Count;
             _log.Info((L10n.IsEnglish ? $"Restricted-mode scan complete: {built.Count:N0} entries" : $"受限模式扫描完成：{built.Count:N0} 项"));
+        }
+
+        else
+        {
+            ct.ThrowIfCancellationRequested();
+            string detail = L10n.T("未能完成目录扫描。", "The folder scan did not complete.");
+            observed?.Fail(detail);
+            if (requireComplete) throw new IOException(detail);
         }
 
         progress?.Report(100);
@@ -557,36 +757,31 @@ public sealed class IndexService : IDisposable
     /// <summary>Synchronous incremental sync; re-entrant calls return immediately.</summary>
     public void SyncOnce()
     {
-        if (IsPaused || _buildLock.CurrentCount==0)
-        {
-            return;
-        }
-
-        if (Interlocked.CompareExchange(ref _syncRunning, 1, 0) != 0)
-        {
-            // Previous sync still running: drop instead of queueing up.
-            return;
-        }
-
+        if (IsPaused || ExitDrain || _disposed || !_buildLock.Wait(0)) return;
         try
         {
-            SyncOnceCore();
+            if (ExitDrain || ActiveRebuild != null ||
+                Interlocked.CompareExchange(ref _syncRunning, 1, 0) != 0) return;
+            try
+            {
+                if (RestrictedMode)
+                {
+                    RescanDegraded();
+                    return;
+                }
+                if (!Volumes.Volumes.Any(v => v.Indexed && v.Access is (VolumeAccess.Full or VolumeAccess.Limited) &&
+                        v.Mode is (IndexMode.Mft or IndexMode.UsnEnum))) return;
+                using var work = ExitWork.TryStart(WorkKind.FileIndex);
+                if (work != null) SyncOnceCore(work);
+            }
+            finally { Interlocked.Exchange(ref _syncRunning, 0); }
         }
-        finally
-        {
-            Interlocked.Exchange(ref _syncRunning, 0);
-        }
+        finally { _buildLock.Release(); }
     }
 
-    private void SyncOnceCore()
+    private void SyncOnceCore(ExitWorkRegistry.WorkLease work)
     {
         // A no-op poll every two seconds must not reset the user inactivity clock.
-        if (RestrictedMode)
-        {
-            RescanDegraded();
-            return;
-        }
-
         try
         {
             SetPhase(IndexPhase.Syncing, L10n.T("正在同步 USN Journal 增量…", "Syncing changes from the USN Journal…"));
@@ -596,12 +791,13 @@ public sealed class IndexService : IDisposable
 
             foreach (var volume in Volumes.Volumes)
             {
+                work.Token.ThrowIfCancellationRequested();
                 if (!volume.Indexed || volume.Access is not (VolumeAccess.Full or VolumeAccess.Limited) || volume.Mode is not (IndexMode.Mft or IndexMode.UsnEnum))
                 {
                     continue;
                 }
 
-                var result = Volumes.Sync(volume);
+                var result = Volumes.Sync(volume, new DirectProgress<ScanWork>(ReportActivity));
 
                 // Order matters: one batch can both apply changes and report a lost range; NeedsRebuild must win.
                 if (result.NeedsRebuild)
@@ -616,8 +812,9 @@ public sealed class IndexService : IDisposable
                     changed = true;
                     volume.LastSyncUtc = DateTime.UtcNow;
                 }
-                else if (!result.UpToDate && result.Error.Length > 0)
+                if (!result.NeedsRebuild && !result.UpToDate && result.Error.Length > 0)
                 {
+                    work.Fail(result.Error);
                     // Never swallow these errors: silent failures hide a sync that made no progress.
                     _log.Warn((L10n.IsEnglish ? $"{volume.Root}: incremental sync incomplete: {result.Error}" : $"{volume.Root} 增量同步未完成：{result.Error}"));
                 }
@@ -628,14 +825,19 @@ public sealed class IndexService : IDisposable
                 // Cooldown for auto-rebuild, or a broken journal loops rebuild to sync forever.
                 if (DateTime.UtcNow - _lastAutoRebuildUtc < TimeSpan.FromMinutes(5))
                 {
+                    work.Fail(L10n.T("增量索引未完成，仍需重建。", "Incremental indexing could not finish; a rebuild is pending."));
                     _log.Warn((L10n.IsEnglish ? $"The index needs a rebuild. Deferred to avoid repeat rebuilds: {rebuildReason}" : $"索引需要重建但处于冷却期，已跳过：{rebuildReason}"));
                     SetPhase(IndexPhase.Idle, ReadyStatus() + L10n.T("（待重建）", " (rebuild pending)"));
                     return;
                 }
 
-                _lastAutoRebuildUtc = DateTime.UtcNow;
-                SetPhase(IndexPhase.Rebuilding, (L10n.IsEnglish ? $"The index needs a rebuild: {rebuildReason}" : $"索引需要重建：{rebuildReason}"));
-                _ = RebuildAsync(CancellationToken.None);
+                if (BeginRebuild(RebuildKind.Files, work.Token, work) is not null)
+                    _lastAutoRebuildUtc = DateTime.UtcNow;
+                else
+                {
+                    work.Fail(L10n.T("增量索引未完成，仍需重建。", "Incremental indexing could not finish; a rebuild is pending."));
+                    SetPhase(IndexPhase.Idle, ReadyStatus());
+                }
                 return;
             }
 
@@ -644,12 +846,17 @@ public sealed class IndexService : IDisposable
             {
                 Touch();
                 // No TrimMemory here: a blocking full GC plus working-set trim every 2 s freezes the window.
-                SaveIndexDebounced();
+                SaveIndexDebounced(work);
                 Changed?.Invoke();
             }
         }
+        catch (OperationCanceledException)
+        {
+            SetPhase(IndexPhase.Idle, ReadyStatus());
+        }
         catch (Exception ex)
         {
+            work.Fail(ex.Message);
             _log.Error((L10n.IsEnglish ? $"Incremental sync failed: {ex.Message}" : $"增量同步失败：{ex.Message}"));
             SetPhase(IndexPhase.Idle, L10n.T("同步失败：", "Sync failed: ") + ex.Message);
         }
@@ -697,7 +904,7 @@ public sealed class IndexService : IDisposable
 
     /// <summary>Queries and real index work defer idle maintenance.</summary>
     public bool IsIdleFor(TimeSpan span) =>
-        !IsBusy && !Search.IsRunning && Volatile.Read(ref _syncRunning) == 0 &&
+        !IsBusy && !Content.IsBusy && !Content.OcrBusy && !Search.IsRunning && Volatile.Read(ref _syncRunning) == 0 &&
         Phase == IndexPhase.Idle &&
         Environment.TickCount64 - Interlocked.Read(ref _lastActivityTicks) >= (long)span.TotalMilliseconds;
 
@@ -802,6 +1009,8 @@ public sealed class IndexService : IDisposable
             return;
         }
 
+        using var work = ExitWork.TryStart(WorkKind.FileIndex);
+        if (work == null) return;
         try
         {
             _rescanRunning = true;
@@ -809,7 +1018,8 @@ public sealed class IndexService : IDisposable
             SetPhase(IndexPhase.DegradedScanning, L10n.T("正在重扫降级索引…", "Rescanning folders…"));
             PublishIndeterminate();
             var timer = System.Diagnostics.Stopwatch.StartNew();
-            var rescanned = Volumes.BuildScan(degraded.Letter, degraded.Root, ScanRoots(), ExcludedSet(), null, CancellationToken.None);
+            var rescanned = Volumes.BuildScan(degraded.Letter, degraded.Root, ScanRoots(), ExcludedSet(), null, work.Token,
+                new DirectProgress<ScanWork>(ReportActivity));
             timer.Stop();
             _lastRescanDuration = timer.Elapsed;
             _lastRescanStop = DateTime.UtcNow;
@@ -820,12 +1030,17 @@ public sealed class IndexService : IDisposable
                 degraded.LastSyncUtc = DateTime.UtcNow;
                 Engine.ReplaceVolume(degraded.Letter, rescanned);
                 degraded.NodeCount = rescanned.Count;
+                Volumes.NeedsCheckpoint = true;
                 _log.Info((L10n.IsEnglish ? $"Directory rescan complete: {rescanned.Count:N0} entries ({timer.ElapsedMilliseconds} ms); working set {Environment.WorkingSet / 1024 / 1024} MB" : $"降级索引重扫完成：{rescanned.Count:N0} 项（{timer.ElapsedMilliseconds} ms），工作集 {Environment.WorkingSet / 1024 / 1024} MB"));
                 Changed?.Invoke();
             }
+            else if (!work.Token.IsCancellationRequested)
+                work.Fail(L10n.T("目录扫描未能完成。", "The folder scan did not finish."));
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
+            work.Fail(ex.Message);
             _log.Warn(L10n.T("降级索引重扫失败：", "Directory rescan failed: ") + ex.Message);
         }
         finally
@@ -872,15 +1087,75 @@ public sealed class IndexService : IDisposable
 
     private DateTime _lastSave = DateTime.UtcNow;
 
-    private void SaveIndexDebounced()
+    private void SaveIndexDebounced(ExitWorkRegistry.WorkLease parent)
     {
         if (!Volumes.NeedsCheckpoint && DateTime.UtcNow - _lastSave < TimeSpan.FromMinutes(15))
         {
             return;
         }
 
+        var work = ExitWork.TryStart(WorkKind.FileIndex, parent.Token, parent);
+        if (work == null) return;
         _lastSave = DateTime.UtcNow;
-        _ = Task.Run(SaveIndex);
+        _ = Task.Run(async () =>
+        {
+            using (work)
+            {
+                bool locked = false;
+                try
+                {
+                    await _buildLock.WaitAsync(work.Token).ConfigureAwait(false);
+                    locked = true;
+                    SaveSnapshot(work.Token);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Volumes.NeedsCheckpoint = true;
+                    work.Fail(ex.Message);
+                    _log.Warn(ex.Message);
+                }
+                finally
+                {
+                    try { if (locked && Phase == IndexPhase.Saving) SetPhase(IndexPhase.Idle, ReadyStatus()); }
+                    finally { if (locked) _buildLock.Release(); }
+                }
+            }
+        });
+    }
+
+    internal Task<bool> SaveIndexFromUiAsync()
+    {
+        var work = ExitWork.TryStart(WorkKind.FileIndex);
+        if (work == null) return Task.FromResult(false);
+        return Task.Run(async () =>
+        {
+            using (work)
+            {
+                bool locked = false;
+                try
+                {
+                    await _buildLock.WaitAsync(work.Token).ConfigureAwait(false);
+                    locked = true;
+                    SaveSnapshot(work.Token);
+                    return true;
+                }
+                catch (OperationCanceledException) { return false; }
+                catch (Exception ex)
+                {
+                    Volumes.NeedsCheckpoint = true;
+                    work.Fail(ex.Message);
+                    _log.Warn(ex.Message);
+                    if (!ExitDrain) Problem?.Invoke(L10n.T("无法保存索引", "Could not save the index"), ex.Message);
+                    return false;
+                }
+                finally
+                {
+                    try { if (locked && Phase == IndexPhase.Saving) SetPhase(IndexPhase.Idle, ReadyStatus()); }
+                    finally { if (locked) _buildLock.Release(); }
+                }
+            }
+        });
     }
 
     public void SaveIndex()
@@ -891,6 +1166,7 @@ public sealed class IndexService : IDisposable
         {
             lock (_saveGate)
             {
+                if (_protectRebuildSnapshot || ExitDrain) return;
                 if (_saveRunning)
                 {
                     _savePending = true;
@@ -910,6 +1186,7 @@ public sealed class IndexService : IDisposable
                 lock (_saveGate)
                 {
                     _saveRunning = false;
+                    Monitor.PulseAll(_saveGate);
                 }
             }
 
@@ -931,24 +1208,7 @@ public sealed class IndexService : IDisposable
     {
         try
         {
-            long nodes = Engine.TotalNodes;
-            if (nodes == 0 && _hadContentOnce)
-            {
-                _log.Warn(L10n.T("索引为空，已跳过保存（避免覆盖已有索引文件）", "Did not save an empty index over the existing index file."));
-                return;
-            }
-            if (nodes > 0)
-            {
-                _hadContentOnce = true;
-            }
-
-            Touch();
-            SetPhase(IndexPhase.Saving, L10n.T("正在保存索引…", "Saving the index…"));
-            Infra.Paths.EnsureDirectories();
-            Volumes.NeedsCheckpoint=false;
-            IndexStore.Save(Engine, Infra.Paths.IndexFile, CancellationToken.None);
-            _lastSave=DateTime.UtcNow;
-            _log.Info((L10n.IsEnglish ? $"Saved index: {nodes:N0} entries; working set {Environment.WorkingSet / 1024 / 1024} MB" : $"索引已保存：{nodes:N0} 项，工作集 {Environment.WorkingSet / 1024 / 1024} MB"));
+            SaveSnapshot(CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -985,50 +1245,8 @@ public sealed class IndexService : IDisposable
         }
     }
 
-    public async Task RebuildAsync(CancellationToken external)
-    {
-        await _buildLock.WaitAsync(external).ConfigureAwait(false);
-        _buildCts = CancellationTokenSource.CreateLinkedTokenSource(external);
-        var ct = _buildCts.Token;
-
-        try
-        {
-            // Keep the previous volume searchable until its replacement is complete.
-            SetPhase(IndexPhase.Rebuilding, L10n.T("正在重建索引…", "Rebuilding the index…"));
-            Volumes.Discover(_config.Volumes.Count > 0 ? _config.Volumes.Select(v => v[0]) : null);
-            var usable = Volumes.Volumes.Where(IsIndexable).ToList();
-
-            if (RestrictedMode)
-            {
-                await BuildRestrictedAsync(null, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                await BuildAsync(usable, null, ct).ConfigureAwait(false);
-            }
-
-            ct.ThrowIfCancellationRequested();
-            SetPhase(IndexPhase.Saving, L10n.T("正在保存索引…", "Saving the index…"));
-            SaveIndex();
-            SetPhase(IndexPhase.Idle, ReadyStatus());
-            Changed?.Invoke();
-        }
-        catch (OperationCanceledException)
-        {
-            SetPhase(IndexPhase.Idle, L10n.T("重建已取消", "Rebuild cancelled"));
-        }
-        catch (Exception ex)
-        {
-            _log.Error((L10n.IsEnglish ? $"Index rebuild failed: {ex.Message}" : $"重建索引失败：{ex.Message}"));
-            SetPhase(IndexPhase.Idle, L10n.T("重建失败：", "Rebuild failed:") + ex.Message);
-        }
-        finally
-        {
-            _buildCts?.Dispose();
-            _buildCts = null;
-            _buildLock.Release();
-        }
-    }
+    public Task RebuildAsync(CancellationToken external) =>
+        BeginRebuild(RebuildKind.Files, external) is { } job ? job.Completion : Task.CompletedTask;
 
     public void CancelPending()
     {
@@ -1044,7 +1262,7 @@ public sealed class IndexService : IDisposable
     public void StartSyncTimer()
     {
         StopSyncTimer();
-        if (!_config.EnableUsnSync)
+        if (!_config.EnableUsnSync || ExitDrain)
         {
             return;
         }
@@ -1071,6 +1289,7 @@ public sealed class IndexService : IDisposable
         _disposed = true;
         StopSyncTimer();
         StopIdleTrimmer();
+        Content.Dispose();
         _buildLock.Dispose();
     }
 }

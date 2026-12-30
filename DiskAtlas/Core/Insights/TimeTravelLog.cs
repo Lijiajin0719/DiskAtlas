@@ -117,16 +117,18 @@ public sealed class TimeTravelLog : IDisposable
 
             try
             {
+                bool pruned = false;
                 // Day rollover prunes by rewriting the file.
                 if (DateTime.Today != _dayStamp)
                 {
                     _dayStamp = DateTime.Today;
-                    Prune();
+                    if (!pruned) { pruned = true; Prune(); }
                 }
 
                 // Size trigger, so frequent restarts cannot let the log grow unbounded.
-                if (_stream.Length > MaxLogBytes)
+                if (_stream.Length > MaxLogBytes && !pruned)
                 {
+                    pruned = true;
                     Prune();
                 }
 
@@ -149,8 +151,9 @@ public sealed class TimeTravelLog : IDisposable
                         (ushort)record.Attributes);
                     RecordedCount++;
 
-                    if (RecordedCount % 20_000 == 0)
+                    if (RecordedCount % 20_000 == 0 && !pruned)
                     {
+                        pruned = true;
                         Prune();
                     }
                 }
@@ -490,7 +493,7 @@ public sealed class TimeTravelLog : IDisposable
         return lines;
     }
 
-    /// <summary>Rewrites the log without expired records or per-volume overflow, in two streaming passes.</summary>
+    /// <summary>Rewrites the log without expired records or per-volume overflow via streaming compaction.</summary>
     private void Prune()
     {
         try
@@ -504,132 +507,7 @@ public sealed class TimeTravelLog : IDisposable
                 return;
             }
 
-            DateTime cutoff = DateTime.Now.AddDays(-RetentionDays);
-            string temp = FilePath + ".tmp";
-
-            // Pass 1: count survivors per volume to get the overflow count.
-            var dropOldest = new Dictionary<char, int>();
-            using (var counter = new FileStream(FilePath, FileMode.Open, FileAccess.Read,
-                       FileShare.ReadWrite | FileShare.Delete))
-            {
-                var survived = new Dictionary<char, int>();
-                Span<byte> header = stackalloc byte[20];
-                Span<byte> parent = stackalloc byte[8];
-
-                while (counter.Position < counter.Length)
-                {
-                    if (counter.Read(header) < 20)
-                    {
-                        break;
-                    }
-
-                    long fileTime = BinaryPrimitives.ReadInt64LittleEndian(header);
-                    char volume = (char)header[16];
-                    if (counter.Read(parent) < 8)
-                    {
-                        break;
-                    }
-
-                    int length = counter.ReadByte();
-                    int high = counter.ReadByte();
-                    if (length < 0 || high < 0)
-                    {
-                        break;
-                    }
-
-                    counter.Seek(length | (high << 8), SeekOrigin.Current);
-
-                    DateTime time;
-                    try
-                    {
-                        time = DateTime.FromFileTimeUtc(fileTime).ToLocalTime();
-                    }
-                    catch
-                    {
-                        continue;
-                    }
-
-                    if (time < cutoff)
-                    {
-                        continue;
-                    }
-
-                    survived[volume] = survived.TryGetValue(volume, out int n) ? n + 1 : 1;
-                }
-
-                int cap = MaxRecordsPerVolumeOverride;
-                foreach (var (volume, total) in survived)
-                {
-                    if (total > cap)
-                    {
-                        dropOldest[volume] = total - cap;
-                    }
-                }
-            }
-
-            // Pass 2: rewrite without expired and overflow records.
-            using (var input = new FileStream(FilePath, FileMode.Open, FileAccess.Read,
-                       FileShare.ReadWrite | FileShare.Delete))
-            using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                Span<byte> header = stackalloc byte[20];
-                Span<byte> parent = stackalloc byte[8];
-
-                while (input.Position < input.Length)
-                {
-                    long start = input.Position;
-                    if (input.Read(header) < 20)
-                    {
-                        break;
-                    }
-
-                    long fileTime = BinaryPrimitives.ReadInt64LittleEndian(header);
-                    char volume = (char)header[16];
-                    if (input.Read(parent) < 8)
-                    {
-                        break;
-                    }
-
-                    int length = input.ReadByte();
-                    int high = input.ReadByte();
-                    if (length < 0 || high < 0)
-                    {
-                        break;
-                    }
-
-                    int nameLength = length | (high << 8);
-                    input.Seek(nameLength, SeekOrigin.Current);
-
-                    DateTime time;
-                    try
-                    {
-                        time = DateTime.FromFileTimeUtc(fileTime).ToLocalTime();
-                    }
-                    catch
-                    {
-                        continue;
-                    }
-
-                    if (time < cutoff)
-                    {
-                        continue;
-                    }
-
-                    if (dropOldest.TryGetValue(volume, out int remaining) && remaining > 0)
-                    {
-                        dropOldest[volume] = remaining - 1;
-                        continue;
-                    }
-
-                    long end = input.Position;
-                    input.Position = start;
-                    var copy = new byte[end - start];
-                    input.ReadExactly(copy, 0, copy.Length);
-                    output.Write(copy, 0, copy.Length);
-                }
-            }
-
-            File.Move(temp, FilePath, overwrite: true);
+            HistoryCompaction.Compact(FilePath, MaxRecordsPerVolumeOverride);
             RecordedCount = 0;
         }
         catch (Exception ex)

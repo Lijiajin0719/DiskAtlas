@@ -353,7 +353,7 @@ public sealed class VolumeIndex
 
     /// <summary>
     /// Attribute collection generation: 0 = never collected Flags2, 5 = a full rebuild did.
-    /// A pre-v5 index rewritten in v5 format still has all-zero Flags2, so the file version cannot tell.
+    /// A migrated legacy index still has all-zero Flags2, so the file format version alone cannot tell.
     /// </summary>
     public byte AttributeSchema;
 
@@ -424,6 +424,7 @@ public sealed class VolumeIndex
 
     public int GetOrAddDirectory(string dir)
     {
+        if (FilenameIndexMaintenance.TryGetDirectory(this, dir, out int changed)) return changed;
         if (string.IsNullOrEmpty(dir))
         {
             dir = Root;

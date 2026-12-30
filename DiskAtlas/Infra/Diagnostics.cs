@@ -350,9 +350,9 @@ public static class Diagnostics
                 Check(L10n.T("索引保存/加载往返", "Save and reload an index"), outcome.Success && outcome.NodeCount == 1);
                 var loaded = engine2.GetVolume('T');
                 Check(L10n.T("往返后路径保持", "Preserve paths after reloading"), loaded is not null && loaded.Paths.Count == 1 && loaded.Paths[0] == "a.txt");
-                Check(L10n.T("v5 扩展属性字节往返", "Preserve v5 extended attribute bytes"), loaded is not null &&
+                Check(L10n.T("扩展属性字节往返", "Preserve extended attribute bytes"), loaded is not null &&
                       loaded.Nodes[0].Flags2 == (NodeFlags2.Encrypted | NodeFlags2.CloudPlaceholder));
-                Check(L10n.T("v5 属性采集代次往返", "Preserve the v5 attribute schema version"), loaded is not null && loaded.AttributeSchema == 5 &&
+                Check(L10n.T("属性采集代次往返", "Preserve the extended attribute schema version"), loaded is not null && loaded.AttributeSchema == 5 &&
                       engine2.ExtendedAttributesCollected);
 
                 byte[] bytes = File.ReadAllBytes(file);

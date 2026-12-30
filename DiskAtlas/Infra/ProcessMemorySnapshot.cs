@@ -2,16 +2,20 @@ using System.Runtime.InteropServices;
 
 namespace DiskAtlas.Infra;
 
-internal readonly record struct ProcessMemorySnapshot(long WorkingSetBytes, long? PrivateWorkingSetBytes)
+internal readonly record struct ProcessMemorySnapshot(long WorkingSetBytes, long? PrivateWorkingSetBytes,
+    long? PrivateCommitBytes = null)
 {
     public static ProcessMemorySnapshot Read()
     {
         uint size = (uint)Marshal.SizeOf<ProcessMemoryCountersEx2>();
         var counters = new ProcessMemoryCountersEx2 { Size = size };
         if (K32GetProcessMemoryInfo(new IntPtr(-1), ref counters, size) != 0 &&
-            counters.PrivateWorkingSet != 0 && counters.PrivateWorkingSet <= counters.WorkingSet)
+            counters.WorkingSet > 0)
         {
-            return new((long)counters.WorkingSet, (long)counters.PrivateWorkingSet);
+            long? resident = counters.PrivateWorkingSet > 0 && counters.PrivateWorkingSet <= counters.WorkingSet
+                ? (long)counters.PrivateWorkingSet : null;
+            long? commit = counters.PrivateCommit > 0 ? (long)counters.PrivateCommit : null;
+            return new((long)counters.WorkingSet, resident, commit);
         }
 
         return new(Environment.WorkingSet, null);

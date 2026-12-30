@@ -9,10 +9,12 @@ public sealed class DetailsSplitter : Control
     private const int DefaultPanelWidth = 320;
     private bool _hover;
     private bool _dragging, _tracking;
-    private int _startX;
-    private int _startWidth;
+    private int _startCoordinate;
+    private int _startWidth, _lastReportedWidth;
 
     internal bool ResizeLeftPane { get; init; }
+    internal bool Horizontal { get; init; }
+    // For a horizontal grip the value is the top pane's height, not a width.
     public Func<int>? GetWidth { get; set; }
 
     public event Action? ResetRequested;
@@ -58,22 +60,29 @@ public sealed class DetailsSplitter : Control
 
     private void ApplyMetrics()
     {
-        if (!ResizeLeftPane) Width = Math.Max(1, LogicalToDeviceUnits(SplitterWidth));
+        if (Horizontal)
+        {
+            Cursor = Cursors.HSplit;
+            AccessibleDescription = L10n.T("上下方向键每次调整十个逻辑像素，Home 或双击恢复默认高度。",
+                "Use Up or Down to adjust the height by 10 pixels. Press Home or double-click to reset.");
+        }
+        else if (!ResizeLeftPane) Width = Math.Max(1, LogicalToDeviceUnits(SplitterWidth));
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var theme = Theme.Current;
         bool highContrast = SystemInformation.HighContrast;
-        using var brush = new SolidBrush(highContrast ? SystemColors.Window : theme.Background);
+        using var brush = new SolidBrush(highContrast ? SystemColors.Window : Horizontal ? theme.Surface : theme.Background);
         e.Graphics.FillRectangle(brush, ClientRectangle);
         bool active = _hover || _tracking || (Focused && ShowFocusCues);
         int width = Math.Max(2,LogicalToDeviceUnits(active ? 3 : 2));
-        int height = Math.Min(Height,LogicalToDeviceUnits(36));
-        if (height <= width) return;
+        int span = Horizontal ? Width : Height;
+        int length = Math.Min(span, LogicalToDeviceUnits(36));
+        if (length <= width) return;
+        float a = (span - 1 - length + width) * .5f;
         // Only the details host has an extra native splitter pixel on the left.
-        float x = (Width - (ResizeLeftPane ? 1 : 2)) * .5f;
-        float y = (Height - 1 - height + width) * .5f;
+        float across = Horizontal ? (Height - 1) * .5f : (Width - (ResizeLeftPane ? 1 : 2)) * .5f;
         e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         // Neutral against both gutter backgrounds, with a 3.2:1 contrast at the core.
         int gray = theme.IsDark ? 102 : 137;
@@ -85,7 +94,15 @@ public sealed class DetailsSplitter : Control
             StartCap = System.Drawing.Drawing2D.LineCap.Round,
             EndCap = System.Drawing.Drawing2D.LineCap.Round
         };
-        e.Graphics.DrawLine(grip, x, y, x, Height - 1 - y);
+        if (Horizontal)
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+            using var rule = new Pen(highContrast ? SystemColors.WindowText : theme.Border);
+            e.Graphics.DrawLine(rule, 0, across, Width - 1, across);
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.DrawLine(grip, a, across, span - 1 - a, across);
+        }
+        else e.Graphics.DrawLine(grip, across, a, across, span - 1 - a);
     }
 
     protected override void OnMouseEnter(EventArgs e)
@@ -113,8 +130,8 @@ public sealed class DetailsSplitter : Control
         Focus();
         _tracking = true;
         _dragging = false;
-        _startX = PointToScreen(e.Location).X;
-        _startWidth = GetWidth?.Invoke() ?? 0;
+        _startCoordinate = ScreenCoordinate(e.Location);
+        _lastReportedWidth = _startWidth = GetWidth?.Invoke() ?? 0;
         Capture = true;
         DragStateChanged?.Invoke(true);
         Invalidate();
@@ -133,15 +150,24 @@ public sealed class DetailsSplitter : Control
             return;
         }
 
-        int dx = PointToScreen(location).X - _startX;
-        if (!_dragging && dx == 0)
+        int delta = ScreenCoordinate(location) - _startCoordinate;
+        if (!_dragging && delta == 0)
         {
             return;
         }
 
         _dragging = true;
-        WidthChanged?.Invoke(ResizeLeftPane ? _startWidth + dx : Math.Clamp(_startWidth - dx,
-            LogicalToDeviceUnits(MinPanelWidth), LogicalToDeviceUnits(MaxPanelWidth)));
+        int next = Horizontal || ResizeLeftPane ? _startWidth + delta : Math.Clamp(_startWidth - delta,
+            LogicalToDeviceUnits(MinPanelWidth), LogicalToDeviceUnits(MaxPanelWidth));
+        if (next == _lastReportedWidth) return;
+        _lastReportedWidth = next;
+        WidthChanged?.Invoke(next);
+    }
+
+    private int ScreenCoordinate(Point location)
+    {
+        Point screen = PointToScreen(location);
+        return Horizontal ? screen.Y : screen.X;
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -168,8 +194,10 @@ public sealed class DetailsSplitter : Control
         }
     }
 
+    private bool IsDirection(Keys key) => Horizontal ? key is Keys.Up or Keys.Down : key is Keys.Left or Keys.Right;
+
     protected override bool IsInputKey(Keys keyData) =>
-        (keyData & Keys.KeyCode) is Keys.Left or Keys.Right or Keys.Home or Keys.Escape || base.IsInputKey(keyData);
+        IsDirection(keyData & Keys.KeyCode) || (keyData & Keys.KeyCode) is Keys.Home or Keys.Escape || base.IsInputKey(keyData);
 
     protected override bool ProcessKeyMessage(ref Message m)
     {
@@ -182,16 +210,16 @@ public sealed class DetailsSplitter : Control
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (_tracking && e.KeyCode is Keys.Escape or Keys.Home or Keys.Left or Keys.Right)
+        if (_tracking && (IsDirection(e.KeyCode) || e.KeyCode is Keys.Escape or Keys.Home))
         {
             if (e.KeyCode == Keys.Escape) EndDrag(cancel: true);
         }
         else if (e.KeyCode == Keys.Home) ResetRequested?.Invoke();
-        else if (e.KeyCode is Keys.Left or Keys.Right)
+        else if (IsDirection(e.KeyCode))
         {
-            int delta = Math.Max(1, LogicalToDeviceUnits(10)) * (e.KeyCode == Keys.Left ? 1 : -1);
+            int delta = Math.Max(1, LogicalToDeviceUnits(10)) * (e.KeyCode is Keys.Left or Keys.Up ? 1 : -1);
             int current = GetWidth?.Invoke() ?? LogicalToDeviceUnits(DefaultPanelWidth);
-            KeyboardWidthRequested?.Invoke(ResizeLeftPane ? current - delta : Math.Clamp(current + delta,
+            KeyboardWidthRequested?.Invoke(Horizontal || ResizeLeftPane ? current - delta : Math.Clamp(current + delta,
                 LogicalToDeviceUnits(MinPanelWidth), LogicalToDeviceUnits(MaxPanelWidth)));
         }
         else { base.OnKeyDown(e); return; }

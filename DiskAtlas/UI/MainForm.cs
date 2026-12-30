@@ -80,11 +80,11 @@ public sealed class MainForm : Form
     private readonly InsightsPage _insightsPage;
     private readonly SettingsPage _settingsPage;
     private readonly LogPage _logPage;
+    private readonly FullTextPage _fullTextPage;
     private AgentStoragePage? _agentStoragePage;
     private BackgroundPage? _backgroundPage;
 
     private bool _allowClose;
-    private bool _inExit;
     private bool _bannerDismissed;
     private bool _refreshOwed;
     private bool _startupReadyObserved;
@@ -142,6 +142,7 @@ public sealed class MainForm : Form
         });
         _settingsPage = new SettingsPage(shell);
         _logPage = new LogPage(shell);
+        _fullTextPage = new FullTextPage(shell);
 
         // Align text measurement with the monitor DPI; at 150% unscaled values come out a third too small.
         SyncDpi();
@@ -218,6 +219,7 @@ public sealed class MainForm : Form
         AddPage(_host, _insightsPage);
         AddPage(_host, _settingsPage);
         AddPage(_host, _logPage);
+        AddPage(_host, _fullTextPage);
 
 
         _status.Dock = DockStyle.Bottom;
@@ -236,6 +238,12 @@ public sealed class MainForm : Form
             // Save geometry before minimize/close to tray (restore bounds when maximized).
             PersistWindowGeometry();
 
+            if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
+            {
+                _shell.StopForWindowsShutdown();
+                return;
+            }
+
             if (e.CloseReason == CloseReason.ApplicationExitCall)
             {
                 return;
@@ -252,7 +260,7 @@ public sealed class MainForm : Form
             if (!_allowClose)
             {
                 e.Cancel = true;
-                ExitApplication();
+                _shell.RaiseExit();
             }
         };
 
@@ -295,6 +303,7 @@ public sealed class MainForm : Form
             case LogPage log: log.ApplyTheme(); break;
             case AgentStoragePage agents: agents.ApplyTheme(); break;
             case BackgroundPage background: background.ApplyTheme(); break;
+            case FullTextPage fullText: fullText.ApplyTheme(); break;
         }
     }
 
@@ -410,6 +419,9 @@ public sealed class MainForm : Form
                     break;
                 case "log":
                     _logPage.RefreshNow();
+                    break;
+                case "fulltext":
+                    _fullTextPage.OnShown();
                     break;
             }
         });
@@ -529,6 +541,7 @@ public sealed class MainForm : Form
         LogPage => "log",
         AgentStoragePage => "agents",
         BackgroundPage => "background",
+        FullTextPage => "fulltext",
         _ => string.Empty,
     };
 
@@ -550,7 +563,7 @@ public sealed class MainForm : Form
         }
         else if (e.Control && e.KeyCode == Keys.Q)
         {
-            ExitApplication();
+            _shell.RaiseExit();
             e.Handled = true;
         }
         else if (e.Control && e.KeyCode >= Keys.D1 && e.KeyCode <= Keys.D8)
@@ -692,8 +705,9 @@ public sealed class MainForm : Form
             return;
         }
 
+        string activity = IndexActivityFormat.Describe(phase, _shell.Service.Activity);
         _status.Update(
-            status,
+            activity.Length == 0 ? status : status + " · " + activity,
             phase,
             _shell.Service.Engine.TotalNodes,
             _shell.Service.RestrictedMode,
@@ -790,13 +804,13 @@ public sealed class MainForm : Form
 
     private void OnProblem(string title, string detail)
     {
-        if (InvokeRequired)
+        void Notify()
         {
-            BeginInvoke(() => Ui.ShowError(this, title + Environment.NewLine + detail));
-            return;
+            if (!_shell.Service.ExitDrain)
+                Ui.ShowError(this, title + Environment.NewLine + detail);
         }
-
-        Ui.ShowError(this, title + Environment.NewLine + detail);
+        if (InvokeRequired) BeginInvoke((Action)Notify);
+        else Notify();
     }
 
     public void UpdateStatus(string text, IndexPhase phase = IndexPhase.Idle)
@@ -805,6 +819,8 @@ public sealed class MainForm : Form
             _shell.Service.RestrictedMode, _shell.Service.Paused);
         _sidebar.RefreshStatus();
     }
+
+    internal void RefreshFullTextTypeChoices() => _fullTextPage.RefreshTypeChoices();
 
     /// <summary>Re-runs the visible page's query with the latest config.</summary>
     public void RefreshVisiblePages()
@@ -817,6 +833,9 @@ public sealed class MainForm : Form
             case "recent":
                 _recentPage.RefreshNow();
                 break;
+            case "fulltext":
+                _fullTextPage.RefreshIfVisible();
+                break;
         }
     }
 
@@ -824,6 +843,12 @@ public sealed class MainForm : Form
     {
         ShowPage("search");
         _searchPage.SetQueryText(query);
+    }
+
+    internal void ShowFullTextSearch(string query)
+    {
+        ShowPage("fulltext");
+        _fullTextPage.SearchFromFloating(query);
     }
 
     /// <summary>Switches to search and focuses the box as a user would (empty box expands history); used by onboarding.</summary>
@@ -844,6 +869,7 @@ public sealed class MainForm : Form
         }
 
         if (!_shell.Service.IndexLoaded) _insightsPage.OnIndexChanged();
+        _fullTextPage.OnFileIndexCompleted();
         UpdateTitle();
     }
 
@@ -856,21 +882,11 @@ public sealed class MainForm : Form
         OnPhaseChanged(_shell.Service.Phase, _shell.Service.Status);
     }
 
-    private void ExitApplication()
+    internal void SaveWindowSettingsForExit()
     {
-        if (_inExit) return;
-        _inExit = true;
-        try
-        {
-            _searchPage.SaveColumnLayout();
-            _settingsPage.SaveSettings();
-        }
-        catch (Exception ex)
-        {
-            Infra.Log.Current.Warn(L10n.T("退出时保存配置失败：", "Could not save settings on exit: ") + ex.Message);
-        }
-
-        _shell.RaiseExit();
+        PersistWindowGeometry();
+        _searchPage.SaveColumnLayout();
+        _settingsPage.SaveSettings();
     }
 
     public void ForceExit()
@@ -1124,6 +1140,10 @@ public sealed class MainForm : Form
     /// <summary>Global hotkey handler. MOD_NOREPEAT only blocks held-key repeats; a 350 ms debounce covers double taps.</summary>
     protected override void WndProc(ref Message m)
     {
+        // Refresh only the currently visible scope; this notification does not index drives.
+        if (m.Msg == 0x0219 && _fullTextPage is { Visible: true, IsDisposed: false } page && IsHandleCreated)
+            BeginInvoke((Action)(() => { if (!page.IsDisposed && page.Visible) page.RefreshDriveScope(); }));
+
         if (m.Msg == 0x0047 && _liveResize) // WM_WINDOWPOSCHANGED
         {
             BeginFrame();

@@ -1,4 +1,5 @@
 using DiskAtlas.Core;
+using DiskAtlas.Core.Content;
 using DiskAtlas.Infra;
 
 namespace DiskAtlas.UI;
@@ -45,6 +46,11 @@ public sealed class SettingsPage : UserControl
     private CheckBox _showSystem = new();
 
     private CheckBox _chineseAssist = new();
+    private CheckBox _contentIndexEnabled = new();
+    private CheckBox _contentAutoSync = new();
+    private CheckBox _contentOcr = new();
+    private FluentButton _contentTypePicker = null!;
+    private Label _contentIndexStatus = null!;
 
     private CheckBox _allowPurge = new();
     private ThemedNumericBox _purgeAge = new();
@@ -104,7 +110,34 @@ public sealed class SettingsPage : UserControl
         }
 
         _service.PhaseChanged += OnIndexPhaseChanged;
-        Disposed += (_, _) => _service.PhaseChanged -= OnIndexPhaseChanged;
+        _service.Content.StatusChanged += OnContentStatus;
+        Disposed += (_, _) =>
+        {
+            _service.PhaseChanged -= OnIndexPhaseChanged;
+            _service.Content.StatusChanged -= OnContentStatus;
+        };
+    }
+
+    private void OnContentStatus(string text)
+    {
+        if (!IsHandleCreated || IsDisposed)
+        {
+            return;
+        }
+
+        try
+        {
+            BeginInvoke((Action)(() =>
+            {
+                if (!IsDisposed)
+                {
+                    _contentIndexStatus.Text = text;
+                }
+            }));
+        }
+        catch (InvalidOperationException)
+        {
+        }
     }
 
     /// <summary>Card grid, exposed for layout probes.</summary>
@@ -260,9 +293,9 @@ public sealed class SettingsPage : UserControl
                 _service.Paused ? ToastWindow.ToastAccent.Warning : ToastWindow.ToastAccent.Success,
                 _service.Paused ? AppIcon.Info : AppIcon.Check);
         });
-        AddBarButton(L10n.T("立即保存索引", "Save index"), () =>
+        AddBarButton(L10n.T("立即保存索引", "Save index"), async () =>
         {
-            _service.SaveIndex();
+            if (!await _service.SaveIndexFromUiAsync()) return;
             _shell.ShowToast(L10n.T("索引已立即保存", "Index saved"), L10n.T("已写入本地磁盘，下次启动直接加载。", "DiskAtlas will load the saved index on startup."),
                 null, null, ToastWindow.ToastAccent.Success, AppIcon.Check);
         });
@@ -282,6 +315,7 @@ public sealed class SettingsPage : UserControl
                 "Select drives to index. DiskAtlas uses MFT/USN on fixed NTFS drives and scans folders on other file systems."));
 
         _volumes.SelectionMode = SelectionMode.MultiExtended;
+        _volumes.AccessibleName = L10n.T("参与索引的卷", "Drives selected for indexing");
         _volumes.IntegralHeight = false;
         _volumes.AutoSize = false;
         _volumesFrame = new SettingsListFrame(_volumes);
@@ -434,6 +468,105 @@ public sealed class SettingsPage : UserControl
             _config.Save(Paths.ConfigFile);
             _shell.Main?.ApplyTheme();
         };
+
+        _contentIndexEnabled = AddCheckRow(card, L10n.T("启用全文搜索文字索引", "Enable full-text content index"),
+            L10n.T("“全文搜索”页使用独立的内容索引（复用文件索引的名称/路径，只额外保存正文与词条）；关闭后该页不读取也不建立文字索引。",
+                "The Full-text search page uses a content index (names and paths come from the file index; only text and terms are stored). Turn off to disable it."));
+        _contentAutoSync = AddCheckRow(card, L10n.T("自动同步文字索引", "Sync text index automatically"),
+            L10n.T("进入全文搜索时按文件索引的变更增量同步文字索引。", "Incrementally sync the text index when opening Full-text search."));
+        _contentOcr = AddCheckRow(card, L10n.T("OCR 识别图片和扫描 PDF", "OCR images and scanned PDFs"),
+            L10n.T("在本机识别图片、扫描 PDF 和部分 Office 文档内的嵌入图片。请在文件类型中勾选要识别的格式。",
+                "Recognize images, scanned PDFs and supported embedded images in Office files locally. Select the formats to recognize in File types."));
+        var typeButtons = AddButtonRow(card);
+        _contentTypePicker = AddActionButton(typeButtons, "", OpenContentTypePicker);
+        _contentTypePicker.Name = "SettingsFullTextFileTypes";
+        _contentTypePicker.AccessibleDescription = L10n.T("打开全文搜索文件类型选择窗口。", "Open the full-text file type selector.");
+        RefreshContentTypeSummary();
+        var contentButtons = AddButtonRow(card);
+        _contentIndexStatus = CreateDescriptionLabel(L10n.T("文字索引：按需建立。", "Text index: built on demand."));
+        AddToCard(card, _contentIndexStatus);
+        _metricActions.Add(() => _contentIndexStatus.Margin = new Padding(0, 0, 0, Px(6)));
+        _contentIndexStatus.Text = L10n.T($"当前：{_service.Content.IndexedDocs} 个文档 · {_service.Content.IndexedBytes / 1024.0 / 1024.0:0.0} MB",
+            $"Current: {_service.Content.IndexedDocs} docs · {_service.Content.IndexedBytes / 1024.0 / 1024.0:0.0} MB");
+        AddActionButton(contentButtons, L10n.T("重建文字索引", "Rebuild text index"), () =>
+        {
+            var job = _service.BeginRebuild(RebuildKind.Text);
+            if (job == null)
+            {
+                _contentIndexStatus.Text = L10n.T("已有索引任务正在运行。", "An index job is already running.");
+                return;
+            }
+            _contentIndexStatus.Text = L10n.T("正在重建文字索引…", "Rebuilding text index…");
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var result = await job.Completion;
+                    if (IsDisposed) return;
+                    BeginInvoke((Action)(() =>
+                    {
+                        if (!IsDisposed) _contentIndexStatus.Text = result.Detail;
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    if (!IsDisposed)
+                        try { BeginInvoke((Action)(() => { if (!IsDisposed) _contentIndexStatus.Text = L10n.T("重建失败：", "Rebuild failed: ") + ex.Message; })); } catch { }
+                }
+            });
+        });
+        _contentIndexEnabled.CheckedChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _config.ContentIndexEnabled = _contentIndexEnabled.Checked;
+            _config.Save(Paths.ConfigFile);
+        };
+        _contentAutoSync.CheckedChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _config.ContentIndexAutoSync = _contentAutoSync.Checked;
+            _config.Save(Paths.ConfigFile);
+        };
+        _contentOcr.CheckedChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _config.ContentOcrEnabled = _contentOcr.Checked;
+            _service.Content.OcrEnabled = _contentOcr.Checked;
+            _config.Save(Paths.ConfigFile);
+            _shell.Main?.RefreshFullTextTypeChoices();
+        };
+    }
+
+    private void RefreshContentTypeSummary()
+    {
+        var mode = _config.ContentIndexTypeMode;
+        int count = ContentTypePickerDialog.ConfiguredExtensions(mode, _config.ContentIndexCustomExtensions).Count();
+        string label = mode switch
+        {
+            ContentIndexTypeMode.All => L10n.T("全部", "All"),
+            ContentIndexTypeMode.Custom => L10n.T("自定义", "Custom"),
+            _ => L10n.T("默认", "Default"),
+        };
+        _contentTypePicker.Text = L10n.T($"全文搜索文件类型…\u3000{label} · {count:N0} 种", $"Full-text file types…  {label} · {count:N0}");
+        _contentTypePicker.AccessibleName = _contentTypePicker.Text;
+        _contentTypePicker.Parent?.PerformLayout();
+    }
+
+    private void OpenContentTypePicker()
+    {
+        using var dialog = new ContentTypePickerDialog(_shell);
+        if (dialog.ShowDialog(FindForm()) == DialogResult.OK && dialog.Choice is { } choice)
+            ApplyContentTypeSelection(choice.Mode, choice.Extensions);
+    }
+
+    private void ApplyContentTypeSelection(ContentIndexTypeMode mode, string[] extensions)
+    {
+        if (_service.ApplyContentTypeScope(mode, extensions))
+        {
+            _shell.SaveConfig();
+            RefreshContentTypeSummary();
+            _shell.Main?.RefreshFullTextTypeChoices();
+        }
     }
 
 
@@ -982,6 +1115,11 @@ public sealed class SettingsPage : UserControl
 
     private void Restart()
     {
+        if (_service.ExitWork.HasActive)
+        {
+            Ui.ShowInfo(FindForm(), L10n.T("请等待当前索引或搜索任务结束后再重启。", "Wait for the current indexing or search task before restarting."));
+            return;
+        }
         if (!AppRestart.TryStartReplacement())
         {
             Ui.ShowError(FindForm(), L10n.T("无法启动新进程，请手动重启 DiskAtlas。",
@@ -1230,7 +1368,8 @@ public sealed class SettingsPage : UserControl
 
         // Separate from the global ignore list; needs its own save because it applies immediately.
         AddSubsection(card, L10n.T("敏感文件自查忽略目录（只影响自查报告，不影响检索与清理）", "Folders excluded from privacy checks only"));
-        _privacyIgnored = new ThemedListBox { IntegralHeight = false, AutoSize = false };
+        _privacyIgnored = new ThemedListBox { IntegralHeight = false, AutoSize = false,
+            AccessibleName = L10n.T("敏感自查忽略目录", "Folders excluded from privacy checks") };
         var privacyFrame = new SettingsListFrame(_privacyIgnored);
         AddToCard(card, privacyFrame);
         var privacyList = _privacyIgnored;
@@ -1616,6 +1755,7 @@ public sealed class SettingsPage : UserControl
         {
             IntegralHeight = false,
             AutoSize = false,
+            AccessibleName = title,
         };
         var target = list;   // out parameters cannot be captured by a lambda
         var frame = new SettingsListFrame(target);
@@ -1673,6 +1813,10 @@ public sealed class SettingsPage : UserControl
         _showHidden.Checked = _config.ShowHiddenFiles;
         _showSystem.Checked = _config.ShowSystemFiles;
         _chineseAssist.Checked = _config.ChineseSearchAssist;
+        _contentIndexEnabled.Checked = _config.ContentIndexEnabled;
+        _contentAutoSync.Checked = _config.ContentIndexAutoSync;
+        _contentOcr.Checked = _config.ContentOcrEnabled;
+        RefreshContentTypeSummary();
         _allowPurge.Checked = _config.AllowPermanentRecyclePurge;
         _rowColoring.Checked = _config.RowColoring;
         _purgeAge.Value = ClampToControl(_purgeAge, _config.RecyclePurgeAgeDays);
@@ -1760,7 +1904,11 @@ public sealed class SettingsPage : UserControl
         Core.VolumeAccess.Limited => L10n.T("受限索引", "Limited index"),
         Core.VolumeAccess.Degraded => L10n.T("目录扫描降级", "Folder scan"),
         Core.VolumeAccess.NoPermission => L10n.T("无权限", "Access denied"),
-        Core.VolumeAccess.Unsupported => L10n.T("文件系统不支持", "Unsupported file system"),
+        Core.VolumeAccess.Unsupported when !volume.IsNtfs && !volume.IsNetwork && !string.IsNullOrEmpty(volume.FileSystem)
+            => L10n.T("不支持 MFT/USN；可手动添加目录扫描", "No MFT/USN; folder scan available"),
+        Core.VolumeAccess.Unknown when !volume.IsNtfs && !volume.IsNetwork && !string.IsNullOrEmpty(volume.FileSystem)
+            => L10n.T("可手动添加目录扫描", "Folder scan available"),
+        Core.VolumeAccess.Unsupported => L10n.T("索引不可用", "Indexing unavailable"),
         _ => L10n.T("未知状态", "Unknown"),
     };
 
@@ -1936,7 +2084,7 @@ public sealed class SettingsPage : UserControl
             _shell.ShowToast(L10n.T("设置已保存", "Settings saved"), L10n.T("正在后台重建索引，期间检索仍可使用。",
                 "Rebuilding the index in the background. You can still search."),
                 null, null, ToastWindow.ToastAccent.Primary, AppIcon.Refresh);
-            _ = _service.RebuildAsync(CancellationToken.None);
+            _shell.Rebuild(showProgress: false);
         }
         catch (Exception ex)
         {
@@ -2040,6 +2188,9 @@ public sealed class SettingsPage : UserControl
         _config.ShowHiddenFiles = _showHidden.Checked;
         _config.ShowSystemFiles = _showSystem.Checked;
         _config.ChineseSearchAssist = _chineseAssist.Checked;
+        _config.ContentIndexEnabled = _contentIndexEnabled.Checked;
+        _config.ContentIndexAutoSync = _contentAutoSync.Checked;
+        _config.ContentOcrEnabled = _contentOcr.Checked;
     }
 
 
@@ -2216,6 +2367,8 @@ public sealed class SettingsPage : UserControl
         var phase = _service.Phase;
         bool running = IsBuildPhase(phase);
         long nodes = _service.Engine.TotalNodes;
+        string activity = IndexActivityFormat.Describe(phase, _service.Activity);
+        string progress = activity.Length == 0 ? ProgressText() : ProgressText() + " · " + activity;
 
         if (_service.Paused)
         {
@@ -2224,12 +2377,14 @@ public sealed class SettingsPage : UserControl
         }
         else if (running)
         {
-            _header.Meta = $"● {_service.Status} · {ProgressText()}";
+            _header.Meta = $"● {_service.Status} · {progress}";
             _header.MetaColor = theme.Primary;
         }
         else if (phase == IndexPhase.Syncing)
         {
-            _header.Meta = L10n.T($"● 正在同步 · {nodes:N0} 项", $"● Syncing · {nodes:N0} items");
+            _header.Meta = activity.Length == 0
+                ? L10n.T($"● 正在同步 · {nodes:N0} 项", $"● Syncing · {nodes:N0} items")
+                : $"● {_service.Status} · {activity}";
             _header.MetaColor = theme.Primary;
         }
         else if (nodes > 0)
@@ -2256,14 +2411,14 @@ public sealed class SettingsPage : UserControl
             _saveRebuildButton.Invalidate();
         }
         _reindexStatus.Text = running
-            ? $"{_service.Status} · {ProgressText()}"
+            ? $"{_service.Status} · {progress}"
             : L10n.T("重建会重新读取各卷 MFT / USN 并覆盖本地索引，期间检索仍可使用。",
                 "Rebuilding replaces the saved index. You can still search while it runs.");
         _reindexStatus.ForeColor = running ? theme.Primary : theme.TextSecondary;
 
         _bar.StatusColor = running ? theme.Primary : Color.Empty;
         _bar.StatusText = running
-            ? L10n.T($"正在重建索引 · {ProgressText()}", $"Rebuilding index · {ProgressText()}")
+            ? L10n.T($"正在重建索引 · {progress}", $"Rebuilding index · {progress}")
             : L10n.T("设置改动自动保存", "Settings saved automatically");
 
         // Footer text length changes its wrapped height, so re-layout explicitly.

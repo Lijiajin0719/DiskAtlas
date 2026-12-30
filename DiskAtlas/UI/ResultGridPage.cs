@@ -802,7 +802,7 @@ public abstract class ResultGridPage : UserControl
                         : string.Empty;
                     string assistShort = result.AssistHits > 0 ? (L10n.IsEnglish ? $" · {result.AssistHits:N0} extra" : $" · 补充 {result.AssistHits:N0}") : string.Empty;
 
-                    // attr:cloud/encrypted/sparse/notindexed need a v5 index; on an old index the bits
+                    // attr:cloud/encrypted/sparse/notindexed require extended attributes; on a legacy index the bits
                     // are always 0 and must not be reported as absent files.
                     string attrNote = result.ExtendedAttributesUncollected
                         ? L10n.T("；本索引由 v4 及更早的索引文件加载，尚未采集加密/稀疏/云占位属性", "; this index was saved with v4 or earlier and lacks encryption, sparse file and cloud placeholder attributes. ") +

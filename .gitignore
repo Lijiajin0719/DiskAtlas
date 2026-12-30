@@ -7,6 +7,9 @@ dist/
 DiskAtlas.Tests/
 tools/
 DiskAtlas/Assets/app-icon-preview.png
+DiskAtlas-宣传视频/
+docs/showcase/
+docs/release-1.3.0-copy.md
 
 # Test and validation output
 TestResults/
